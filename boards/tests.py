@@ -1863,6 +1863,7 @@ class AlertPushTests(TestCase):
         resp = self.client.post(url, {"next": "https://evil.example/"})
         self.assertEqual(resp["Location"], "/account/#push")
         self.assertTrue(self.calls[-1]["data"]["title"].startswith("[TEST] "))
+        self.assertEqual(self.calls[-1]["data"]["tag"], "alert-test")  # never replaces a real alert's notification
         self.reply = 500
         resp = self.client.post(url, follow=True)
         self.assertContains(resp, "The test notification could not be sent")

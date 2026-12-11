@@ -2158,3 +2158,6 @@ msgstr "যোগ করা হয়েছে %(when)s"
 
 msgid "last notified %(when)s ago"
 msgstr "শেষ নোটিফিকেশন %(when)s আগে"
+
+msgid "Turning on… The first time, this can take up to a minute."
+msgstr "চালু হচ্ছে… প্রথমবার এক মিনিট পর্যন্ত লাগতে পারে।"

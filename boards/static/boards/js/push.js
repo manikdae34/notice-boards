@@ -129,6 +129,8 @@
       if (!on && !off) return;
       event.preventDefault();
       setBusy(widget, true);
+      const status = widget.querySelector("[data-push-status]");
+      if (status && on && widget.dataset.msgWorking) { status.textContent = widget.dataset.msgWorking; status.dataset.state = "working"; }
       try {
         await (on ? enable() : disable());
         if (widget.dataset.reload !== undefined) { location.reload(); return; }

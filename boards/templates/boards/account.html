@@ -33,7 +33,8 @@
            data-msg-unsupported="{% translate 'This browser can’t show push notifications. On iPhone and iPad, open this site in Safari, choose Share → Add to Home Screen, and turn them on from there.' %}"
            data-msg-insecure="{% translate 'Push notifications only work when the site is opened over HTTPS.' %}"
            data-msg-unconfigured="{% translate 'Push notifications aren’t set up on this server yet.' %}"
-           data-msg-failed="{% translate 'Could not turn notifications on:' %}">
+           data-msg-failed="{% translate 'Could not turn notifications on:' %}"
+     data-msg-working="{% translate 'Turning on… The first time, this can take up to a minute.' %}">
     <div class="card-head"><div><h2>{% icon "bell" "sm" %} {% translate "Alert notifications" %}</h2><p>{% translate "Get a notification on this phone or computer when an emergency alert starts." %}</p></div></div>
     <div class="card-body">
       <p class="push-status" data-push-status>{% translate "Checking this device…" %}</p>

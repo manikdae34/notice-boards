@@ -196,6 +196,44 @@ If a gateway setting is missing, the settings page names it. Failed texts
 are logged, with the last digits of the number hidden, and never stop the
 alert.
 
+An alert can also pop up a **push notification** on people's phones and
+computers, even when the site isn't open. Push is free, unlike SMS. Admins
+switch it on under *Settings → Emergency alert push notifications* and
+choose all admins or all members. Each person then turns it on for each
+device they use. They do this on the *Alert notifications* card on *My
+account*, or with the reminder on the dashboard (*Not now* hides the
+reminder for 30 days). The card lists the person's devices, marks the one
+they're using, and has *Send me a test* and a remove button for each
+device. A device that has been unsubscribed or has expired is removed
+automatically the next time an alert is sent.
+
+Notifications go out at the same moment, and from the same triggers, as the
+email and SMS, once per alert. They stay on screen until someone deals with
+them, and clicking one opens the dashboard. Each device gets the
+notification in the language it was using when it was turned on. A device
+that is offline for more than `PUSH_TTL` seconds (default one hour) skips
+that alert.
+
+Push needs a VAPID key pair, made once per site:
+
+```bash
+.venv/bin/python manage.py generate_vapid_keys   # prints two lines for .env
+```
+
+Put both lines in `.env`, with `PUSH_VAPID_SUBJECT=mailto:you@example.com`
+(or your site's `https://` address) so the push services can contact you,
+then restart. Keep the private key secret. New keys mean everyone has to
+turn notifications on again.
+
+Push works in Chrome, Edge, Firefox and Safari on computers and Android, and
+needs HTTPS (or `localhost` in development). On iPhone and iPad it works
+only after the site is added to the Home Screen from Safari's Share menu.
+The card explains this, and explains what to do when a browser blocks
+notifications. The server sends only to the known push services in
+`PUSH_ALLOWED_HOSTS` (Google, Mozilla, Apple, Microsoft), so it needs
+internet access to them. A made-up subscription can't make the server call
+any other address.
+
 Layouts live in `boards/layouts.py`; add one there and it shows up everywhere.
 Tenancy lives in `boards/tenancy.py`: middleware sets `request.org` and
 `request.role`, and every view filters by `request.org`. Uploaded files are
@@ -279,7 +317,8 @@ CI) override the file.
 
 What you need to fill in for production: `DJANGO_SECRET_KEY`,
 `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, the
-`DJANGO_EMAIL_*` settings, the `SMS_*` settings if you send alert texts, `NOTICEBOARD_SITE_URL`, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
+`DJANGO_EMAIL_*` settings, the `SMS_*` settings if you send alert texts, the
+`PUSH_VAPID_*` settings for push notifications, `NOTICEBOARD_SITE_URL`, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
 plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`). The
 app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
 secret key signs everyone out and voids open password-reset links.

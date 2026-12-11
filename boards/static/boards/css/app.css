@@ -626,4 +626,4 @@ a.user-chip:hover { background: rgba(255,255,255,.06); text-decoration: none; co
 .push-devices .push-this { display: none; margin-left: 4px; }
 .push-devices li.is-this-device .push-this { display: inline-flex; }
 .push-nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
-.push-nudge[hidden] { display: none; }
+.push-nudge[hidden], [data-push-when][hidden] { display: none; }

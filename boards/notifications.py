@@ -307,7 +307,7 @@ def push_payload(board, language, test=False):
             where += " · " + _("Until %(time)s.") % {"time": date_format(ends, "H:i" if same_day else "j M, H:i")}
         lines.append(where)
     return {"title": title, "body": "\n".join(lines), "url": f"{reverse('dashboard')}?org={org.pk}",
-            "tag": f"alert-{board.pk or 0}"}
+            "tag": "alert-test" if test else f"alert-{board.pk or 0}"}
 
 
 def _send_alert_push(board_id, subscription_ids):
