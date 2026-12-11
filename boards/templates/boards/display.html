@@ -21,7 +21,7 @@
       token: "{{ board.token }}",
       api: "{{ api_url|escapejs }}",
       preview: {{ preview|yesno:"true,false" }},
-      pollSeconds: {% if preview %}3{% else %}15{% endif %},
+      pollSeconds: {% if preview %}3{% else %}{{ poll_seconds }}{% endif %},
       t: {
         off: "{% filter escapejs %}{% translate 'This screen is switched off.' %}{% endfilter %}",
         emptySet: "{% filter escapejs %}{% translate 'This notice set has nothing to show right now.' %}{% endfilter %}",

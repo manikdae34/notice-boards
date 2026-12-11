@@ -2,12 +2,17 @@
 {% include "boards/_field.html" with field=form.name %}
 {% include "boards/_field.html" with field=form.description %}
 {% include "boards/_field.html" with field=form.mode %}
-<div class="form-row">
+{# Only the settings the chosen mode uses are shown. The fields stay in the page (hidden), so a re-shown form keeps them. #}
+<div class="form-row" data-mode="slideshow">
   {% include "boards/_field.html" with field=form.default_duration %}
+</div>
+<div class="form-row" data-mode="slideshow">
   {% include "boards/_field.html" with field=form.transition %}
 </div>
-<div class="form-row">
+<div class="form-row" data-mode="slideshow scroll">
   {% include "boards/_field.html" with field=form.fit %}
+</div>
+<div class="form-row" data-mode="scroll">
   {% include "boards/_field.html" with field=form.scroll_speed %}
 </div>
 {% include "boards/_switch.html" with field=form.show_captions hint="" %}

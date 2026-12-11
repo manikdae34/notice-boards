@@ -27,8 +27,17 @@
     </div>
     <div class="form-actions"><button class="btn btn-primary" name="save_password" value="1">{% translate "Change password" %}</button></div>
   </form>
-  <section class="card push-card" id="push" data-push data-reload
-           data-msg-on="{% translate 'On. This device shows a notification the moment an emergency alert starts, even when this page is closed.' %}"
+  {% if passkey_login_enabled %}
+  <a class="card passkey-card" href="{% url 'passkey_add' %}" style="display:flex;align-items:center;gap:16px;padding:20px 22px;color:inherit;grid-column:1/-1">
+    <span class="stat-icon">{% icon "fingerprint" %}</span>
+    <div class="grow">
+      <h2 style="margin-bottom:2px">{% translate "Passkeys" %}</h2>
+      <p class="small muted" style="margin:0">{% translate "Sign in with your fingerprint, face or screen lock, without typing a password." %}</p>
+    </div>
+    <span class="btn btn-sm">{% translate "Manage" %}</span>
+  </a>
+  {% endif %}
+  <section class="card push-card" id="push" data-push data-reload           data-msg-on="{% translate 'On. This device shows a notification the moment an emergency alert starts, even when this page is closed.' %}"
            data-msg-off="{% translate 'Off for this device.' %}"
            data-msg-denied="{% translate 'This browser is blocking notifications from this site. Allow them in the browser’s site settings (the icon next to the address), then reload this page.' %}"
            data-msg-unsupported="{% translate 'This browser can’t show push notifications. On iPhone and iPad, open this site in Safari, choose Share → Add to Home Screen, and turn them on from there.' %}"

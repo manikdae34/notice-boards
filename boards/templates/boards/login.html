@@ -1,5 +1,5 @@
 {% extends "boards/auth_base.html" %}
-{% load i18n nb %}
+{% load static i18n nb %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
 {% block auth_content %}
 <form method="post" data-no-double-submit>{% csrf_token %}
@@ -39,14 +39,36 @@
 
   {% load socialaccount %}
   {% get_providers as socialaccount_providers %}
-  {% if socialaccount_providers %}
+  {% if socialaccount_providers or passkey_login_enabled %}
     <div class="auth-divider">{% translate "or" %}</div>
     <ul class="social-list">
-      {% include "socialaccount/snippets/provider_list.html" with process="login" %}
+      {% if passkey_login_enabled %}
+      {# The passkey post is built by the script: a form cannot nest inside the sign-in form. #}
+      <li class="social-provider">
+        <button class="btn btn-ghost btn-block social-btn" type="button" id="passkey-login"
+                data-action="{% url 'mfa_login_webauthn' %}"
+                data-csrf="{{ csrf_token }}"
+                data-next="{{ redirect_field_value|default:'' }}"
+                title="{% translate 'Passkey' %}" aria-label="{% translate 'Sign in with a passkey' %}">
+          {% icon "fingerprint" %}
+        </button>
+        <span class="social-btn-name">{% translate "Passkey" %}</span>
+      </li>
+      {% endif %}
+      {% if socialaccount_providers %}
+        {% include "socialaccount/snippets/provider_list.html" with process="login" %}
+      {% endif %}
     </ul>
   {% endif %}
 
   <p class="auth-alt">{% translate "No account yet?" %} <a href="{% url 'register' %}">{% translate "Create one" %}</a></p>
   <p class="auth-alt" style="margin-top:8px"><a href="{% url 'activate' %}">{% translate "I have an activation code" %}</a></p>
 </form>
+{% endblock %}
+
+{% block auth_scripts %}
+{% if passkey_login_enabled %}
+<script src="{% static 'mfa/js/webauthn-json.js' %}"></script>
+<script src="{% static 'boards/js/passkey-login.js' %}"></script>
+{% endif %}
 {% endblock %}

@@ -358,7 +358,10 @@
   });
   $$("[data-close-dialog]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   $$("[data-open-dialog]").forEach((b) => b.addEventListener("click", () => $(b.dataset.openDialog).showModal()));
-  $$("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
+  // Clicking the backdrop closes a dialog. The photo cropper runs its own
+  // bookkeeping on close (it puts back the picture staged before), so it is
+  // left alone here.
+  $$("dialog:not([data-photo-dialog])").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
   /* ---------- copy to clipboard ---------- */
   document.addEventListener("click", async (e) => {
@@ -377,6 +380,20 @@
       ? $$(`input[type=radio][name="${input.name}"]`, input.form) : [input];
     group.forEach((r) => r.addEventListener("change", sync)); sync();
   });
+
+  /* ---------- notice set: show only the settings the mode uses ----------
+     A slideshow needs seconds and a transition; a scroll needs a speed. The
+     others stay in the page (hidden) so a re-shown form keeps its values. */
+  const modeSelect = $("select[name=mode]");
+  if (modeSelect) {
+    const rows = $$("[data-mode]");
+    const syncMode = () => {
+      const mode = modeSelect.value;
+      rows.forEach((row) => { row.hidden = !row.dataset.mode.split(" ").includes(mode); });
+    };
+    modeSelect.addEventListener("change", syncMode);
+    syncMode();
+  }
 
   /* ---------- alert sound on the board form ---------- */
   const soundBox = $("[data-alert-sound]");

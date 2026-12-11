@@ -1,15 +1,11 @@
 {% load i18n %}
 {% comment %}
-The "pick a file" row for a profile photo.
+The file input for a profile photo.
 
-Django's own clearable widget prints the file's path in the media folder,
-which is noise to somebody who only wants to choose a picture, so the
-current file is not named here. The picture beside the input shows it.
+Only the input itself is drawn. The "Remove the current photo" tick box is
+drawn by the photo field around it (_photo_field.html), next to the picture,
+so it sits where it belongs. Django's own clearable widget would print the
+path in the media folder here, which is noise to the person choosing a
+picture; the picture beside the input already shows what is saved.
 {% endcomment %}
-{% if widget.is_initial %}
-  <label class="photo-clear">
-    <input type="checkbox" name="{{ widget.checkbox_name }}" id="{{ widget.checkbox_id }}">
-    <span>{% translate "Remove the current photo" %}</span>
-  </label>
-{% endif %}
 <input type="{{ widget.type }}" name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>

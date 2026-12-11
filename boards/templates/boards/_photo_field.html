@@ -1,17 +1,63 @@
+{% load i18n nb %}
 {% comment %}
-The profile photo picker: the current picture (or initials) beside the file
-input, so it is clear what will change.
+The profile photo picker.
 
-Usage: {% include "boards/_photo_field.html" with field=details.photo person=user %}
+Choosing a picture opens a crop modal (Google/Facebook style) where it can be
+moved, zoomed and rotated inside a square. The cropped square is what the form
+sends. Without JavaScript the file input is used on its own, as before, and the
+picture is uploaded whole.
 {% endcomment %}
-<div class="field photo-field{% if field.errors %} has-error{% endif %}">
+<div class="photo-field{% if field.errors %} has-error{% endif %}" data-photo-crop
+     data-msg-unreadable="{% translate 'That file could not be opened. Try a JPG, PNG, GIF or WEBP picture.' %}"
+     data-msg-ready="{% translate 'Photo ready. Save your details to keep it.' %}">
   <label for="{{ field.id_for_label }}">{{ field.label }}</label>
   <div class="photo-row">
-    {% include "boards/_avatar.html" with person=person size="lg" %}
+    <div class="photo-preview" data-photo-preview>
+      {% include "boards/_avatar.html" with person=person size="lg" %}
+    </div>
     <div class="photo-controls">
+      {% if field.value %}
+        <label class="photo-clear" data-photo-clear>
+          <input type="checkbox" name="{{ field.html_name }}-clear" id="{{ field.id_for_label }}-clear">
+          <span>{% translate "Remove the current photo" %}</span>
+        </label>
+      {% endif %}
       {{ field }}
+      <button class="btn btn-sm btn-ghost photo-choose" type="button" data-photo-choose>
+        {% translate "Choose a photo" %}
+      </button>
       {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
     </div>
   </div>
   {{ field.errors }}
+
+  {# A plain <div>, not a <form>: this dialog sits inside the details form, and #}
+  {# an HTML form cannot be nested inside another one. #}
+  <dialog class="photo-dialog" data-photo-dialog aria-labelledby="{{ field.id_for_label }}-crop-title">
+      <div class="dialog-head">
+        <h2 id="{{ field.id_for_label }}-crop-title">{% translate "Crop your photo" %}</h2>
+        <button class="btn btn-ghost btn-icon" type="button" data-crop-close aria-label="{% translate 'Close' %}">{% icon "x" %}</button>
+      </div>
+      <div class="dialog-body">
+        <div class="crop-frame" data-crop-frame>
+          <canvas class="crop-canvas" data-crop-canvas tabindex="0"
+                  role="img" aria-label="{% translate 'Your picture. Drag to move it, or use the slider to zoom.' %}"></canvas>
+          <div class="crop-mask" aria-hidden="true"></div>
+        </div>
+        <div class="crop-controls">
+          <span class="crop-zoom-icon" aria-hidden="true">−</span>
+          <input class="crop-zoom" type="range" min="0" max="100" value="0" data-crop-zoom
+                 aria-label="{% translate 'Zoom' %}">
+          <span class="crop-zoom-icon" aria-hidden="true">+</span>
+          <button class="btn btn-sm btn-icon btn-ghost" type="button" data-crop-rotate
+                  title="{% translate 'Rotate' %}" aria-label="{% translate 'Rotate' %}">{% icon "rotate" "sm" %}</button>
+          <button class="btn btn-sm btn-ghost" type="button" data-crop-reset>{% translate "Reset" %}</button>
+        </div>
+        <p class="help crop-hint">{% translate "Drag to move. Pinch or use the slider to zoom. The square is what people see." %}</p>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" type="button" data-crop-close>{% translate "Cancel" %}</button>
+        <button class="btn btn-primary" type="button" data-crop-save>{% translate "Use this photo" %}</button>
+      </div>
+  </dialog>
 </div>

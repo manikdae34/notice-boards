@@ -1,0 +1,89 @@
+{% extends "boards/base.html" %}
+{% load static i18n nb humanize %}
+{% block title %}{% translate "Passkeys" %}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'account' %}">{% icon "left" "sm" %} {% translate "My account" %}</a>
+<div class="page-head">
+  <div><h1>{% translate "Passkeys" %}</h1>
+    <p>{% translate "Sign in with your fingerprint, face or screen lock instead of typing a password." %}</p></div>
+</div>
+
+<div class="grid grid-2" style="align-items:start;max-width:1080px">
+  <section class="card">
+    <div class="card-head"><div><h2>{% icon "fingerprint" "sm" %} {% translate "Your passkeys" %}</h2>
+      <p>{% translate "Each passkey is one device or security key. Removing one only affects that device." %}</p></div></div>
+    {% if passkeys %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Added" %}</th><th>{% translate "Last used" %}</th><th></th></tr></thead>
+      <tbody>
+      {% for k in passkeys %}
+        <tr>
+          <td data-label="{% translate 'Name' %}"><strong>{{ k.wrap.name }}</strong></td>
+          <td class="small muted nowrap" data-label="{% translate 'Added' %}">{{ k.created_at|naturaltime }}</td>
+          <td class="small muted nowrap" data-label="{% translate 'Last used' %}">{% if k.last_used_at %}{{ k.last_used_at|naturaltime }}{% else %}{% translate "Never" %}{% endif %}</td>
+          <td class="cell-actions"><div class="actions">
+            <form method="post" action="{% url 'passkey_remove' k.pk %}" data-confirm="{% translate 'Remove this passkey? That device will no longer be able to sign in on its own.' %}" data-confirm-button="{% translate 'Remove' %}">{% csrf_token %}
+              <button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Remove' %}">{% icon "trash" "sm" %}</button></form>
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{% icon "fingerprint" "lg" %}<h3>{% translate "No passkeys yet" %}</h3>
+      <p>{% translate "Add one below, then you can sign in with it from the sign-in page." %}</p></div>
+    {% endif %}
+  </section>
+
+  <section class="card" id="add">
+    <div class="card-head"><div><h2>{% translate "Add a passkey" %}</h2>
+      <p>{% translate "You will be asked for your fingerprint, face or screen lock." %}</p></div></div>
+    <div class="card-body">
+      {% if not ready %}
+        <div class="info-banner" style="margin-bottom:16px">{% icon "lock" %}<div>{% translate "For your security, confirm your password before adding a passkey." %}</div></div>
+        <form method="post" novalidate>{% csrf_token %}
+          <input type="hidden" name="action" value="confirm_password">
+          <div class="field{% if password_error %} has-error{% endif %}">
+            <label for="id_password">{% translate "Password" %}</label>
+            <span class="input-wrap has-trailing">
+              {% icon "lock" %}
+              <input type="password" name="password" id="id_password" autocomplete="current-password" autofocus required>
+              <button type="button" class="pw-toggle" data-pw-toggle="id_password" aria-pressed="false" aria-label="{% translate 'Show password' %}">
+                <svg class="icon" data-pw-icon="show" aria-hidden="true"><use href="#i-eye"></use></svg>
+                <svg class="icon" data-pw-icon="hide" aria-hidden="true" hidden><use href="#i-eye-off"></use></svg>
+              </button>
+            </span>
+            {% if password_error %}<span class="help" style="color:var(--danger)">{{ password_error }}</span>{% endif %}
+          </div>
+          <button class="btn btn-primary">{% icon "lock" "sm" %} {% translate "Continue" %}</button>
+        </form>
+      {% else %}
+        <div class="passkey-ready">
+          <div class="field">
+            <label for="id_passkey_name">{% translate "Name this passkey" %}</label>
+            <input class="input" type="text" id="id_passkey_name" maxlength="64" value="{% translate 'This device' %}" autocomplete="off">
+            <span class="help">{% translate "A name like “Office laptop” helps you tell your passkeys apart." %}</span>
+          </div>
+          <button class="btn btn-primary btn-block" type="button" id="passkey-create">
+            {% icon "fingerprint" "sm" %} {% translate "Add this passkey" %}
+          </button>
+          <p class="small muted" id="passkey-status" role="status" style="margin:12px 0 0"></p>
+          <form method="post" id="passkey-form" hidden>{% csrf_token %}
+            <input type="hidden" name="action" value="register">
+            <input type="hidden" name="name" id="passkey-form-name">
+            <input type="hidden" name="credential" id="passkey-form-credential">
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% if creation_options %}{{ creation_options|json_script:"passkey-creation-options" }}{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if ready %}
+<script src="{% static 'mfa/js/webauthn-json.js' %}"></script>
+<script src="{% static 'boards/js/passkeys.js' %}"></script>
+{% endif %}
+{% endblock %}

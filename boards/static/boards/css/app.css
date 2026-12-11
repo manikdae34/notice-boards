@@ -206,17 +206,41 @@ p { margin: 0 0 .75rem; }
 .avatar-initials { font-size: .78rem; letter-spacing: .01em; line-height: 1; }
 .avatar-lg { width: 62px; height: 62px; font-size: 1.25rem; }
 .avatar-lg.avatar-initials { font-size: 1.15rem; }
-/* The photo picker: the picture on the left, the file input on the right. */
+/* The photo picker: the picture on the left, the picker on the right. */
 .photo-field { display: block; }
 .photo-row { display: flex; align-items: center; gap: 16px; }
 .photo-controls { flex: 1; min-width: 0; }
+.photo-preview { flex: none; display: grid; place-items: center; }
 .photo-controls input[type=file] { width: 100%; font-size: .85rem; padding: 8px 10px; border: 1px solid var(--input-border); border-radius: var(--radius-sm); background: var(--input-bg); color: var(--text); }
 .photo-controls input[type=file]::file-selector-button { margin-right: 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; }
 .photo-controls input[type=file]::file-selector-button:hover { background: var(--surface); border-color: var(--border-strong); }
+/* When the cropper is running, the raw file input steps aside for the custom
+   button, so there are never two ways to pick a picture on one field. */
+.photo-field.is-enhanced .photo-controls input[type=file] { display: none; }
+.photo-choose { margin-top: 8px; }
+.photo-field:not(.is-enhanced) .photo-choose { display: none; }
 /* "Remove the current photo" is a small tick box above the picker. */
 .photo-clear { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: .82rem; color: var(--muted); cursor: pointer; }
 .photo-clear input { width: 15px; height: 15px; accent-color: var(--danger); cursor: pointer; }
 .photo-clear:hover { color: var(--text); }
+
+/* ---- profile photo crop modal (Google/Facebook style) ---- */
+.photo-dialog { width: min(440px, calc(100vw - 32px)); }
+/* The square is the crop. The picture can be moved and zoomed underneath it,
+   and a circular opening marks what the round avatar will actually show. */
+.crop-frame { position: relative; width: min(100%, 52vh); aspect-ratio: 1 / 1; margin: 0 auto; background: #0b0f17; border-radius: var(--radius-sm); overflow: hidden; touch-action: none; }
+.crop-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.crop-canvas:active { cursor: grabbing; }
+.crop-canvas:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+/* A translucent frame with a round hole: dark everywhere except the inscribed
+   circle. "closest-side" makes that circle exactly half the square, which is
+   where the avatar crops. */
+.crop-mask { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 9999px rgba(4, 7, 12, .46); -webkit-mask: radial-gradient(circle closest-side at center, transparent 99%, #000 100%); mask: radial-gradient(circle closest-side at center, transparent 99%, #000 100%); }
+.crop-mask::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85); }
+.crop-controls { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.crop-controls .crop-zoom { flex: 1; min-width: 0; accent-color: var(--primary); }
+.crop-zoom-icon { color: var(--muted); display: grid; place-items: center; flex: none; width: 16px; font-size: 1.05rem; font-weight: 700; line-height: 1; }
+.crop-hint { margin: 10px 0 0; text-align: center; }
 /* Light / dark / system theme switch (shown by app.js). */
 .theme-switch { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .theme-switch[hidden] { display: none; }
@@ -509,6 +533,9 @@ input[type=file]::file-selector-button:hover { background: var(--surface-2); bor
 input[type=file]:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; border-radius: 8px; }
 a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 16px; }
+/* A field row hidden by the mode picker: the grid display would otherwise beat
+   the browser's own [hidden] rule. */
+.form-row[hidden], .field[hidden] { display: none; }
 .form-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 16px 20px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
 /* The save bar sticks to the bottom of the window while the form is long. It
    floats over the page, so the page reserves room for it underneath — that way
@@ -952,6 +979,17 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 /* Logos stay on white (dark ink would vanish), but an empty slot shouldn't glare. */
 :root[data-theme="dark"] .logo-box .logo-preview:not(:has(img:not([hidden]))) { background: var(--surface-2); }
 :root[data-theme="dark"] .text-preview { box-shadow: inset 0 0 0 1px var(--border); }
+
+/* Full-page error screens (404, 500). They are self-contained: no sidebar, no
+   request context, so they still render when a request has failed half-way. */
+.error-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(180deg, var(--surface-2) 0%, var(--bg) 100%); }
+.error-card { position: relative; width: min(520px, 100%); text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: 48px 40px 40px; overflow: hidden; }
+.error-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent-gradient); }
+.error-code { display: block; font-family: var(--font-heading); font-size: 4.4rem; font-weight: 700; line-height: 1; letter-spacing: -.04em; color: var(--primary); opacity: .16; margin-bottom: 8px; }
+.error-card h1 { font-size: 1.5rem; margin-bottom: 10px; }
+.error-card p { color: var(--muted); max-width: 38ch; margin: 0 auto 26px; }
+.error-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+@media (max-width: 420px) { .error-card { padding: 36px 22px 30px; } .error-code { font-size: 3.4rem; } }
 
 /* Push notifications */
 .push-card { grid-column: 1 / -1; }

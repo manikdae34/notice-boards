@@ -1,0 +1,25 @@
+{% load static i18n nb %}<!DOCTYPE html>
+{% get_current_language as LANG %}
+<html lang="{{ LANG }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14100e">
+  <title>{% block title %}{% translate "Page not found" %}{% endblock %} · Notice Board</title>
+  <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
+  {% include "boards/_theme_head.html" %}
+</head>
+{# Error pages are deliberately self-contained. They use no request context and touch no database, so the 500 page still renders when a request has failed half-way through. #}
+<body>
+{% include "boards/_icons.html" %}
+<main class="error-page">
+  <div class="error-card">
+    <span class="error-code" aria-hidden="true">{% block code %}404{% endblock %}</span>
+    {% block body %}{% endblock %}
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{% extends "boards/error_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Page not found" %}{% endblock %}
+{% block body %}
+  <h1>{% translate "We can’t find that page" %}</h1>
+  <p class="muted">{% translate "The link may be broken or the page may have moved. Check the address, or head back to your dashboard." %}</p>
+  <div class="error-actions">
+    <a class="btn btn-primary" href="{% url 'dashboard' %}">{% icon "dashboard" "sm" %} {% translate "Go to dashboard" %}</a>
+    <a class="btn" href="{% url 'login' %}">{% translate "Sign in" %}</a>
+  </div>
+{% endblock %}

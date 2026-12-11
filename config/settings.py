@@ -43,6 +43,25 @@ if not DEBUG and SECRET_KEY == DEV_SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
 
+# --- HTTPS hardening ------------------------------------------------------
+# These are off by default so that `runserver` over plain HTTP keeps working.
+# Set DJANGO_HTTPS=1 in .env once the site is served over HTTPS; each of the
+# settings below is safe from then on. HSTS is opt-in on purpose: it tells
+# browsers to refuse plain HTTP for this site for DJANGO_HSTS_SECONDS, so it
+# should only be switched on once HTTPS is known to work.
+HTTPS = env_bool("DJANGO_HTTPS", False)
+SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", HTTPS)
+SESSION_COOKIE_SECURE = HTTPS
+CSRF_COOKIE_SECURE = HTTPS
+SECURE_HSTS_SECONDS = env_int("DJANGO_HSTS_SECONDS", 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("DJANGO_HSTS_INCLUDE_SUBDOMAINS", False)
+SECURE_HSTS_PRELOAD = env_bool("DJANGO_HSTS_PRELOAD", False)
+# Behind nginx (or another proxy) that terminates TLS, the request arrives as
+# HTTP and the proxy says it was secure in a header. Without this, Django
+# would think every request was insecure and redirect in a loop.
+if env_bool("DJANGO_BEHIND_PROXY", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -55,6 +74,10 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
+    # Sign in with a passkey (WebAuthn/FIDO2): the key is checked by
+    # django-allauth and the `fido2` library, so no cryptography is written
+    # here. Its own migrations are used as they come.
+    "allauth.mfa",
     # The social sign-in providers. Each one is listed here so that its own
     # page can be reached; a provider with no client id in the .env file is
     # simply never offered on the sign-in page.
@@ -94,6 +117,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "boards.context_processors.organization",
+                "boards.context_processors_passkeys.passkeys",
             ],
         },
     },
@@ -260,6 +284,30 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # A provider that is not set up has no page. allauth would answer with a
 # server error; this says "not found" instead.
 SOCIALACCOUNT_ADAPTER = "boards.social.NoticeBoardSocialAdapter"
+
+# --- signing in with a passkey ---------------------------------------------
+# A passkey is the phone's or computer's own fingerprint, face or PIN. The
+# browser handles the key; allauth and `fido2` check the signature on the
+# server. Only WebAuthn is turned on: the app wants a second way to sign in,
+# not TOTP apps or recovery codes, so those stay off and no extra pages exist.
+MFA_SUPPORTED_TYPES = ["webauthn"]
+# Signing in with nothing but the passkey, from the sign-in page. This is the
+# button next to the password box.
+MFA_PASSKEY_LOGIN_ENABLED = True
+# Creating a passkey as part of sign-up is left off: accounts must be approved
+# by an admin first, so a passkey is added afterwards from My account.
+MFA_PASSKEY_SIGNUP_ENABLED = False
+# Ask for the fingerprint/face/PIN when signing in, not merely when one is
+# available. A passkey that only proves it exists is not a second factor.
+MFA_WEBAUTHN_USER_VERIFICATION = "required"
+# How a passkey is labelled on the person's phone.
+MFA_TOTP_ISSUER = env("NOTICEBOARD_SITE_NAME", "Notice Board")
+MFA_ADAPTER = "boards.passkeys.NoticeBoardMFAAdapter"
+# Adding a passkey changes how the account can be reached, so a stolen, already
+# open session must not be able to do it: the person proves the password again
+# first. Real play "Add a passkey" runs that check inline, so it feels like one
+# step rather than being sent to a separate allauth page.
+MFA_REAUTHENTICATION_REQUIRED = True
 
 # The board editor shows a live preview of the display page in an iframe.
 X_FRAME_OPTIONS = "SAMEORIGIN"

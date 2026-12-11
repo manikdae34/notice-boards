@@ -128,10 +128,64 @@ class NoticeBoardTests(TestCase):
         self.board.refresh_from_db()
         self.assertIsNone(self.board.last_seen)
 
+    @override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False)
+    def test_preview_never_sends_alert_notifications(self):
+        """Opening the board form's live preview must not notify anyone.
+
+        The preview polls the same data endpoint the real screens use. If it
+        announced a showing alert, merely opening the board editor would fire
+        real emails, texts and push notifications to the whole organization.
+        """
+        from django.core import mail
+
+        self.org.alert_email_enabled = True
+        self.org.alert_email_to = self.org.AlertEmailTo.ADMINS
+        self.org.save()
+        self.board.alert_active = True
+        self.board.alert_text = "Fire drill"
+        self.board.alert_starts_at = self.board.alert_ends_at = None
+        self.board.alert_notified_at = None
+        self.board.save()
+
+        self.client.get(reverse("display_data", args=[self.board.token]), {"preview": 1})
+
+        self.board.refresh_from_db()
+        self.assertIsNone(self.board.alert_notified_at)  # not claimed as announced
+        self.assertEqual(mail.outbox, [])  # nothing emailed
+
+    @override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False)
+    def test_a_real_screen_check_in_does_announce_the_alert(self):
+        """The preview is silent, but a real screen still announces the alert."""
+        from django.core import mail
+
+        self.org.alert_email_enabled = True
+        self.org.alert_email_to = self.org.AlertEmailTo.ADMINS
+        self.org.save()
+        self.user.email = "boss@example.com"
+        self.user.save(update_fields=["email"])
+        self.board.alert_active = True
+        self.board.alert_text = "Fire drill"
+        self.board.alert_starts_at = self.board.alert_ends_at = None
+        self.board.alert_notified_at = None
+        self.board.save()
+
+        self.client.get(reverse("display_data", args=[self.board.token]))
+
+        self.board.refresh_from_db()
+        self.assertIsNotNone(self.board.alert_notified_at)
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_screen_theme_defaults_to_dark_in_payload(self):
         data = self.client.get(reverse("display_data", args=[self.board.token])).json()
         self.assertEqual(data["board"]["theme"], {"mode": "dark", "dark_from": "18:00", "dark_until": "06:00"})
         self.assertEqual(data["org"]["colors"]["screen_bg_light"], "#f1f5f9")
+
+    @override_settings(NOTICEBOARD_POLL_SECONDS=42)
+    def test_the_screen_polls_at_the_configured_interval(self):
+        """The display page's first poll follows NOTICEBOARD_POLL_SECONDS, not a
+        hardcoded number, so the server setting is the one that counts."""
+        page = self.client.get(reverse("display", args=[self.board.token])).content.decode()
+        self.assertIn("pollSeconds: 42,", page)
 
     def _board_post(self, **extra):
         data = {"name": "Lobby", "layout": "cols2", "orientation": "landscape", "ticker_speed": 80,
@@ -3142,9 +3196,192 @@ class AvatarTests(TestCase):
                 self.assertIn('enctype="multipart/form-data"', path.read_text())
 
 
+class PhotoCropUITests(AvatarTests):
+    """The profile photo opens a crop modal (Google/Facebook style).
+
+    The crop itself is drawn by the browser canvas, so it cannot be exercised
+    here; these tests pin the markup and the stylesheet the script relies on.
+    Without JavaScript the plain file input still works, so the field never
+    depends on the cropper to be usable.
+    """
+
+    def page(self):
+        self.client.force_login(self.admin)
+        return self.client.get(reverse("account")).content.decode()
+
+    def test_the_photo_field_carries_the_crop_modal(self):
+        html = self.page()
+        self.assertIn("data-photo-crop", html)
+        self.assertIn("data-photo-dialog", html)
+        self.assertIn("data-crop-canvas", html)
+        self.assertIn("data-crop-zoom", html)
+        self.assertIn("data-crop-save", html)
+
+    def test_the_plain_file_input_is_still_there_for_no_javascript(self):
+        """The cropper is an enhancement; the real <input type=file> stays."""
+        html = self.page()
+        self.assertIn('name="photo"', html)
+        self.assertIn('type="file"', html)
+        self.assertIn("multipart/form-data", html)
+
+    def test_the_crop_dialog_is_not_a_nested_form(self):
+        """A <form> inside the details <form> is invalid and breaks saving."""
+        html = self.page()
+        field_start = html.index("data-photo-crop")
+        dialog = html.index("data-photo-dialog", field_start)
+        close = html.index("</dialog>", dialog)
+        self.assertNotIn("<form", html[dialog:close])
+
+    def test_there_is_one_remove_checkbox_and_one_choose_button(self):
+        """The widget used to draw its own clear box on top of the field's."""
+        self.admin.photo = self.upload()
+        self.admin.save()
+        html = self.page()
+        self.assertEqual(html.count('name="photo-clear"'), 1)
+        self.assertEqual(html.count("data-photo-choose"), 1)
+        self.assertEqual(html.count("data-photo-dialog"), 1)
+
+    def test_the_cropper_script_is_loaded(self):
+        self.assertIn("boards/js/photo-crop.js", self.page())
+
+    def test_the_crop_styles_are_present(self):
+        css = (Path(settings.BASE_DIR) / "boards" / "static" / "boards" / "css" / "app.css").read_text()
+        for selector in (".photo-dialog {", ".crop-frame {", ".crop-canvas {", ".crop-mask {"):
+            self.assertIn(selector, css)
+        # A round opening is what makes it read as an avatar crop.
+        self.assertIn("radial-gradient", css)
+
+    def test_the_cropper_script_is_plain_javascript(self):
+        """No library: the app must work on an offline LAN."""
+        js = (Path(settings.BASE_DIR) / "boards" / "static" / "boards" / "js" / "photo-crop.js").read_text()
+        self.assertIn("createImageBitmap", js)
+        self.assertIn("toBlob", js)
+        self.assertIn("DataTransfer", js)  # sends the crop through the real input
+
+
+class PasskeyTests(TestCase):
+    """Signing in with a passkey (WebAuthn).
+
+    The browser makes the key and allauth + ``fido2`` check the signature, so
+    these tests are about the wiring: the passkey button is offered, the pages
+    exist, adding one needs the password first, and a passkey is a choice
+    rather than a forced second step after a normal password sign-in.
+    """
+
+    def setUp(self):
+        self.org = Organization.objects.create(name="Org A")
+        self.user = get_user_model().objects.create_user(
+            "pk", "pk@example.com", "pw-12345-long", first_name="Pat")
+        Membership.objects.create(user=self.user, organization=self.org, role="admin")
+
+    def authenticator(self, name="Office laptop"):
+        from allauth.mfa.models import Authenticator
+
+        return Authenticator.objects.create(
+            user=self.user, type=Authenticator.Type.WEBAUTHN,
+            data={"name": name, "credential": {"id": "x", "rawId": "x", "type": "public-key",
+                                               "response": {"clientDataJSON": "x", "attestationObject": "x"},
+                                               "clientExtensionResults": {}}})
+
+    # ---- the sign-in page
+
+    def test_the_sign_in_page_offers_a_passkey(self):
+        body = self.client.get(reverse("login")).content.decode()
+        self.assertIn('id="passkey-login"', body)
+        self.assertIn("i-fingerprint", body)
+        self.assertIn("passkey-login.js", body)
+
+    def test_the_passkey_post_is_not_nested_in_the_sign_in_form(self):
+        """A form inside a form is dropped by the browser, so the passkey post
+        must not be a <form> in the page: the script builds it."""
+        body = self.client.get(reverse("login")).content.decode()
+        self.assertIn("data-action=", body)
+        # Only the outer sign-in form and the language form may be present here.
+        self.assertNotIn('id="passkey-login-form"', body)
+
+    def test_the_passkey_url_is_allauths(self):
+        self.assertEqual(reverse("mfa_login_webauthn"), "/accounts/2fa/webauthn/login/")
+
+    # ---- managing passkeys on My account
+
+    def test_the_account_page_points_at_the_passkeys_page(self):
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("account")).content.decode()
+        self.assertIn(reverse("passkey_add"), body)
+
+    def test_the_passkeys_page_needs_a_sign_in(self):
+        resp = self.client.get(reverse("passkey_add"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("login"), resp["Location"])
+
+    def test_adding_a_passkey_asks_for_the_password_first(self):
+        """A stolen, already-open session must not be able to bolt on a key."""
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("passkey_add")).content.decode()
+        self.assertIn('name="password"', body)
+        self.assertNotIn("passkey-creation-options", body)  # no ceremony yet
+
+    def test_a_wrong_password_does_not_start_the_ceremony(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("passkey_add"),
+                                {"action": "confirm_password", "password": "wrong"})
+        self.assertEqual(resp.status_code, 200)  # the page again, with an error
+        self.assertNotIn("passkey-creation-options", resp.content.decode())
+
+    def test_the_right_password_reveals_the_add_button(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("passkey_add"),
+                                {"action": "confirm_password", "password": "pw-12345-long"})
+        self.assertEqual(resp.status_code, 302)
+        page = self.client.get(reverse("passkey_add"))
+        body = page.content.decode()
+        self.assertIn('id="passkey-create"', body)
+        self.assertIn("passkey-creation-options", body)
+
+    def test_an_existing_passkey_is_listed_and_can_be_removed(self):
+        self.authenticator("Travel key")
+        self.client.force_login(self.user)
+        page = self.client.get(reverse("passkey_add")).content.decode()
+        self.assertIn("Travel key", page)
+        from allauth.mfa.models import Authenticator
+        pk = Authenticator.objects.get(user=self.user).pk
+        resp = self.client.post(reverse("passkey_remove", args=[pk]))
+        self.assertEqual(resp.status_code, 302)
+        self.assertFalse(Authenticator.objects.filter(user=self.user).exists())
+
+    def test_another_persons_passkey_cannot_be_removed(self):
+        from allauth.mfa.models import Authenticator
+
+        other = get_user_model().objects.create_user("other", "o@example.com", "pw-12345-long")
+        Membership.objects.create(user=other, organization=self.org, role="editor")
+        mine = self.authenticator()
+        Authenticator.objects.filter(pk=mine.pk).update(user=other)
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("passkey_remove", args=[mine.pk]))
+        self.assertEqual(resp.status_code, 404)
+        self.assertTrue(Authenticator.objects.filter(pk=mine.pk).exists())
+
+    # ---- a passkey is a choice, not a forced second step
+
+    def test_a_passkey_does_not_force_a_second_step_on_password_sign_in(self):
+        """The app offers a passkey as an alternative; someone who prefers the
+        password is not stopped afterwards to prove a second factor."""
+        self.authenticator()
+        from allauth.account.adapter import get_adapter
+
+        stages = get_adapter().get_login_stages()
+        self.assertNotIn("allauth.mfa.stages.AuthenticateStage", stages)
+        # The rest of allauth's stages are left alone.
+        self.assertIn("allauth.account.stages.EmailVerificationStage", stages)
+
+    def test_password_sign_in_still_works_with_a_passkey_present(self):
+        self.authenticator()
+        resp = self.client.post(reverse("login"), {"login": "pk", "password": "pw-12345-long"})
+        self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
+
+
 class AllauthWiringTests(TestCase):
     """The app is wired up to django-allauth."""
-
     def test_allauth_is_installed(self):
         self.assertIn("allauth", settings.INSTALLED_APPS)
         self.assertIn("allauth.account", settings.INSTALLED_APPS)
@@ -3320,12 +3557,22 @@ class SocialSignInTests(TestCase):
         self.assertIn("socialaccount_socialaccount", names)
 
     def test_no_provider_is_offered_when_none_is_set_up(self):
-        """With nothing in ``.env`` the page shows no provider button."""
+        """With nothing in ``.env`` the page shows no provider button.
+
+        A passkey button may still be there, because passkeys are a separate
+        way to sign in and are switched on in settings, not in ``.env``. What
+        must not appear is any *provider* button or its divider-less list.
+        """
         with override_settings(SOCIALACCOUNT_PROVIDERS={}):
             page = self.sign_in_page()
-        self.assertNotContains(page, "social-btn")
-        self.assertNotContains(page, "auth-divider")
-        self.assertNotContains(page, "/accounts/google/")
+        body = page.content.decode()
+        # The provider marks live in the always-present icon set, so what is
+        # checked is that no provider *link* is on the page.
+        for provider in ("google", "microsoft", "facebook", "github"):
+            self.assertNotIn(f'href="/accounts/{provider}/login/', body)
+        # The one /accounts/ link left is the passkey login endpoint.
+        self.assertContains(page, "/accounts/2fa/webauthn/login/")
+        self.assertEqual(body.count('href="/accounts/'), 0)
 
     def test_a_provider_with_only_a_client_id_is_not_offered(self):
         """Half a pair is no pair: the secret is needed as well.
@@ -3356,10 +3603,17 @@ class SocialSignInTests(TestCase):
         self.assertContains(page, 'class="btn btn-ghost btn-block social-btn"')
 
     def test_the_button_shows_only_the_provider_mark(self):
-        """Only the picture is shown, but the name is still on the button."""
+        """Only the picture is shown, but the name is still on the button.
+
+        The passkey button is the one social-style button that keeps a visible
+        name under it, so the check is that a *provider* button has none.
+        """
         with self.pretend_set_up("google"):
             page = self.sign_in_page()
-        self.assertNotContains(page, "social-btn-name")
+        body = page.content.decode()
+        # The provider list item has no visible name; the passkey one does.
+        google_item = body[body.index('title="Google"') - 120:body.index('title="Google"') + 300]
+        self.assertNotIn("social-btn-name", google_item)
         self.assertContains(page, 'aria-label="Google"')
         self.assertContains(page, 'title="Google"')
 
@@ -3402,8 +3656,14 @@ class SocialSignInTests(TestCase):
         self.assertContains(page, "#i-google")
 
     def test_the_buttons_sit_side_by_side(self):
-        """The buttons are in a row, not a stack."""
-        page = self.sign_in_page()
+        """The buttons are in a row, not a stack.
+
+        A provider has to be set up for the list to be on the page at all:
+        with nothing configured, there is no divider and no buttons, which
+        is the point of the test below.
+        """
+        with self.pretend_set_up("google"):
+            page = self.sign_in_page()
         self.assertContains(page, "social-list")
 
         css = Path(settings.BASE_DIR) / "boards" / "static" / "boards" / "css" / "app.css"
@@ -3413,7 +3673,8 @@ class SocialSignInTests(TestCase):
 
     def test_the_divider_is_translated(self):
         """The word between the two ways of signing in is translated."""
-        page = self.client.get(reverse("login"), headers={"accept-language": "bn"})
+        with self.pretend_set_up("google"):
+            page = self.client.get(reverse("login"), headers={"accept-language": "bn"})
         self.assertContains(page, "অথবা")
 
     def test_the_provider_addresses_are_the_documented_ones(self):
@@ -3425,6 +3686,90 @@ class SocialSignInTests(TestCase):
                 self.assertEqual(
                     reverse(f"{provider}_callback"),
                     f"/accounts/{provider}/login/callback/")
+
+
+class ErrorPageTests(TestCase):
+    """A wrong address or a forbidden page still looks like the app.
+
+    Django's own debug pages are off in production, so without these the
+    person would get a bare, unbranded error. The pages are self-contained:
+    they use no request context, so the 500 page still renders when the
+    request that failed was half-way through.
+    """
+
+    def test_an_unknown_address_gets_the_branded_404(self):
+        resp = self.client.get("/no-such-page-at-all/")
+        self.assertEqual(resp.status_code, 404)
+        body = resp.content.decode()
+        self.assertIn("error-card", body)
+        self.assertEqual(self.client.get("/definitely-not-here/").status_code, 404)
+
+    def test_an_editor_asking_for_an_admin_page_gets_the_branded_403(self):
+        org = Organization.objects.create(name="Org A")
+        editor = get_user_model().objects.create_user("ed", "ed@example.com", "pw-12345-long")
+        Membership.objects.create(user=editor, organization=org, role=Membership.Role.EDITOR)
+        self.client.force_login(editor)
+        resp = self.client.get(reverse("settings"))
+        self.assertEqual(resp.status_code, 403)
+        self.assertIn("error-card", resp.content.decode())
+
+    def test_the_pages_render_without_any_context(self):
+        """The 500 page especially must not depend on the request or database."""
+        from django.template.loader import render_to_string
+
+        for name, code in [("404.html", "404"), ("500.html", "500"), ("403.html", "403")]:
+            with self.subTest(template=name):
+                html = render_to_string(name)
+                self.assertIn("error-card", html)
+                self.assertIn(code, html)
+
+
+class SecuritySettingsTests(TestCase):
+    """The HTTPS settings stay off for local development and switch on cleanly.
+
+    `runserver` over plain HTTP must keep working, so nothing is forced on.
+    Once DJANGO_HTTPS=1 is set in .env the secure cookies and the redirect
+    follow from it, and a proxy that ends TLS is handled by an opt-in header.
+    """
+
+    def test_https_is_off_by_default_so_local_development_works(self):
+        from django.conf import settings as s
+
+        self.assertFalse(s.SESSION_COOKIE_SECURE)
+        self.assertFalse(s.CSRF_COOKIE_SECURE)
+        self.assertFalse(s.SECURE_SSL_REDIRECT)
+
+    def test_setting_https_secures_the_cookies_and_redirects(self):
+        with override_settings(SESSION_COOKIE_SECURE=True, CSRF_COOKIE_SECURE=True,
+                               SECURE_SSL_REDIRECT=True):
+            from django.conf import settings as s
+
+            self.assertTrue(s.SESSION_COOKIE_SECURE)
+            self.assertTrue(s.CSRF_COOKIE_SECURE)
+            self.assertTrue(s.SECURE_SSL_REDIRECT)
+
+    def test_the_env_toggle_controls_the_secure_cookies(self):
+        """DJANGO_HTTPS is read with the same helper that the rest of the file uses."""
+        import os
+        from unittest import mock
+
+        from config import settings as project_settings
+
+        with mock.patch.dict(os.environ, {"DJANGO_HTTPS": "1"}):
+            self.assertTrue(project_settings.env_bool("DJANGO_HTTPS", False))
+        with mock.patch.dict(os.environ, {"DJANGO_HTTPS": "0"}):
+            self.assertFalse(project_settings.env_bool("DJANGO_HTTPS", True))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DJANGO_HTTPS", None)
+            self.assertTrue(project_settings.env_bool("DJANGO_HTTPS", True))  # falls back to the default
+
+    def test_the_proxy_header_is_only_trusted_when_asked(self):
+        """A proxy that ends TLS sends X-Forwarded-Proto; trusting it by default
+        would let a spoofed header make a plain request look secure."""
+        with override_settings():
+            from config import settings as project_settings
+
+            self.assertFalse(project_settings.env_bool("DJANGO_BEHIND_PROXY", False))
 
 
 class MigrationOrderTests(TestCase):

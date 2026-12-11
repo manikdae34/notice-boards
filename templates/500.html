@@ -1,0 +1,11 @@
+{% extends "boards/error_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Something went wrong" %}{% endblock %}
+{% block code %}500{% endblock %}
+{% block body %}
+  <h1>{% translate "Something went wrong" %}</h1>
+  <p class="muted">{% translate "A problem on our side stopped this page from loading. It has been logged, so nothing was lost. Please try again in a moment." %}</p>
+  <div class="error-actions">
+    <a class="btn btn-primary" href="/">{% icon "dashboard" "sm" %} {% translate "Back to the dashboard" %}</a>
+  </div>
+{% endblock %}

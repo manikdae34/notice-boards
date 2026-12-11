@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_accounts as accounts, views_push
+from . import views, views_accounts as accounts, views_passkeys, views_push
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -50,6 +50,8 @@ urlpatterns = [
     path("switch/", accounts.switch_organization, name="switch_organization"),
     path("no-organization/", accounts.no_organization, name="no_organization"),
     path("account/", accounts.account, name="account"),
+    path("account/passkeys/", views_passkeys.passkey_add, name="passkey_add"),
+    path("account/passkeys/<int:pk>/remove/", views_passkeys.passkey_remove, name="passkey_remove"),
 
     path("display/<uuid:token>/", views.display, name="display"),
     path("display/<uuid:token>/data/", views.display_data, name="display_data"),

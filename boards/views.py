@@ -601,17 +601,21 @@ def display(request, token):
         "board": board,
         "api_url": request.build_absolute_uri(f"/display/{token}/data/"),
         "preview": bool(request.GET.get("preview")),
+        "poll_seconds": settings.NOTICEBOARD_POLL_SECONDS,
     })
 
 
 @never_cache
 def display_data(request, token):
     board = get_object_or_404(Board.objects.select_related("organization"), token=token)
-    if not request.GET.get("preview"):
+    preview = bool(request.GET.get("preview"))
+    if not preview:
         Board.objects.filter(pk=board.pk).update(last_seen=timezone.now(),
                                                  last_seen_ip=request.META.get("REMOTE_ADDR"))
-    # A scheduled alert that just started emails and texts from here, since screens check in every few seconds.
-    notifications.send_if_due(board, base_url=request.build_absolute_uri("/").rstrip("/"))
+        # A scheduled alert that just started emails and texts from here, since screens check in every few
+        # seconds. The admin's live preview must never do this: opening the board form would otherwise send
+        # real emails, texts and push notifications to everyone in the organization.
+        notifications.send_if_due(board, base_url=request.build_absolute_uri("/").rstrip("/"))
     payload = build_display_payload(board, request)
     if request.GET.get("v") == payload["version"]:
         return JsonResponse({"version": payload["version"], "unchanged": True,

@@ -1,13 +1,15 @@
 """allauth's account adapter, pointed at this app's rules.
 
-allauth knows how to run a sign-in and a sign-up. Two things about this app
+allauth knows how to run a sign-in and a sign-up. Three things about this app
 are its own, and live here:
 
 - the username is worked out from the email address, the way the app has
   always built it, instead of being typed in by the person;
 - a brand new account cannot be used until the address is proved, so the
   person is not signed in after signing up: they are sent to the page that
-  asks for the six-digit code.
+  asks for the six-digit code;
+- a passkey is another way to sign in, not a compulsory second step, so the
+  step that would demand one after the password is left out.
 
 Everything else — the credential handling, the rate limiting, the session,
 the login stages — is allauth's own, untouched.
@@ -22,6 +24,19 @@ from .auth import username_from_email
 
 class NoticeBoardAccountAdapter(DefaultAccountAdapter):
     """allauth's account adapter, pointed at this app's rules."""
+
+    def get_login_stages(self):
+        """The login stages, minus the one that would force a passkey.
+
+        allauth treats a registered passkey as two-factor authentication and
+        makes every later password sign-in go through a second step. This app
+        offers a passkey as a choice on the sign-in page instead: someone with
+        one can use it, and someone who prefers their password is not stopped
+        to prove a second factor. So the authenticate stage is dropped here,
+        while the passkey login page itself stays available.
+        """
+        return [stage for stage in super().get_login_stages()
+                if stage != "allauth.mfa.stages.AuthenticateStage"]
 
     def populate_username(self, request, user):
         """Give the account the username its email address implies.

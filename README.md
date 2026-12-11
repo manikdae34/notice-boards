@@ -90,7 +90,7 @@ existing user its admin.
 |---|---|
 | **Person** (`User`) | The app's own user model, so a person can have a profile photo. Coloured initials stand in when there is no picture. |
 | **Content library** (`Asset`) | Images, videos and text notices. Drag-and-drop multi-upload, tags, storage quota. |
-| **Notice set** (`Playlist`) | Ordered contents with a play mode: *slideshow*, *continuous scroll* (good for long report images) or *single*. Per-item duration, caption and show-from/until schedule. |
+| **Notice set** (`Playlist`) | Ordered contents with a play mode: *slideshow*, *continuous scroll* (good for long report images) or *single*. Per-item duration, caption and show-from/until schedule. The "How it plays" panel shows only the settings the chosen mode uses: seconds and a transition for a slideshow, a scroll speed for a scroll. |
 | **Notice board** (`Board`) | One physical screen: a layout (8 to choose from, up to 4 zones), a notice set per zone, header with logos, clock/date (English or Bengali), headline, scrolling ticker, emergency alert. |
 | **Organization** | A tenant: branding shared by its boards, storage quota, members. |
 | **Membership** | A user's role (admin or editor) in one organization. |
@@ -325,7 +325,9 @@ case-sensitive). An exact username match is tried first, so usernames that
 contain "@" keep working. Email sign-in needs the address to belong to exactly
 one account: the account and member forms refuse an address another account
 already uses, and if two older accounts share one, those people sign in with
-their username instead. The logic is in `boards/auth.py`.
+their username instead. The logic is in `boards/auth.py`. The sign-in page also
+offers a **passkey** (fingerprint, face or screen lock) and, when set up, social
+sign-in — see below.
 
 ### Signing in with Google, Microsoft, Facebook or GitHub
 
@@ -366,6 +368,34 @@ waits for an admin to give it a role, exactly like any other sign-up.
 > The `socialaccount` tables are part of the migrations, so run `manage.py
 > migrate` after upgrading.
 
+### Signing in with a passkey
+
+The sign-in page also offers a **Passkey** button. A passkey is the phone's or
+computer's own fingerprint, face or screen lock: the browser makes the key and
+signs a challenge, and the server checks the signature. It is tried in place of
+a password, and it never leaves the device, so there is no password to steal or
+reuse.
+
+A passkey is a **choice, not a forced second factor**. Someone who has one may
+sign in with it; someone who prefers the password still signs in with one step.
+(allauth would otherwise treat a passkey as two-factor authentication and make
+every later password sign-in prove a second factor; the app leaves that step
+out on purpose — see `get_login_stages` in `boards/allauth_adapter.py`.)
+
+To add one, open **My account → Passkeys**. For safety, the password is asked
+for first: a session left open on a shared machine must not be able to attach a
+key to the account. The passkey then shows up on the sign-in page, and each
+device can be named and removed from the same page.
+
+Passkeys need **HTTPS**, or `http://localhost` while developing; browsers
+refuse them on any other plain-http address. The machinery is django-allauth's
+`mfa` app and the `fido2` library — the app supplies only the pages
+(`boards/views_passkeys.py`, `boards/passkeys.py`) and does no cryptography of
+its own. There are no `.env` settings to fill in.
+
+> The `mfa` tables are part of the migrations, so run `manage.py migrate` after
+> upgrading, and `pip install -r requirements.txt` for `fido2`.
+
 ## Your profile photo
 
 A person can have their own picture. It is uploaded on the **My account** page,
@@ -374,11 +404,20 @@ shown wherever that person appears: the header at the top of the screen, the
 members list, the sign-up request list, and beside their name on the member's
 own page.
 
+Choosing a picture opens a crop modal, the way Google and Facebook do it: the
+picture can be dragged, zoomed (slider, pinch or mouse wheel) and rotated a
+quarter turn at a time inside a square, and a circular opening shows exactly
+what the round avatar will keep. *Use this photo* cuts it to a square and puts
+that through the form; *Cancel* changes nothing. The crop is done in the
+browser, so no upload happens until the form is saved. The picker is plain
+JavaScript with a canvas (`boards/static/boards/js/photo-crop.js`) — no library,
+so it works on an offline LAN — and without JavaScript the plain file input is
+used and the picture is uploaded whole.
+
 The picture is stored under `media/avatars/<user id>/`, so each person's
-folder holds only their own. A square picture works best, since the circle
-crops it. JPG, PNG, GIF and WEBP are accepted, up to **5 MB**; a larger file or
-a different kind of file is refused with a message rather than being quietly
-dropped.
+folder holds only their own. JPG, PNG, GIF and WEBP are accepted, up to
+**5 MB**; a larger file or a different kind of file is refused with a message
+rather than being quietly dropped.
 
 **Nobody is ever a blank circle.** A person with no picture gets their
 initials instead — "AK" for Abdul Karim — on a colour worked out from their
@@ -494,6 +533,17 @@ What you need to fill in for production: `DJANGO_SECRET_KEY`,
 plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`). The
 app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
 secret key signs everyone out and voids open password-reset links.
+
+### Serving over HTTPS
+
+Once the site is behind HTTPS, set `DJANGO_HTTPS=1`: the session and CSRF
+cookies become secure-only and plain HTTP is redirected to HTTPS. If nginx or
+another proxy ends TLS and passes the real scheme in `X-Forwarded-Proto`, also
+set `DJANGO_BEHIND_PROXY=1` so Django does not redirect in a loop. HSTS is a
+separate, deliberate choice: `DJANGO_HSTS_SECONDS` (e.g. `31536000` for a year)
+tells browsers to refuse plain HTTP for the site, so only set it once HTTPS is
+known to work. All three default to off, so `runserver` over plain HTTP keeps
+working in development.
 
 The activation code and link stop working after `DJANGO_ACTIVATION_TIMEOUT`
 seconds (a day by default), and lock after `DJANGO_ACTIVATION_MAX_ATTEMPTS`
