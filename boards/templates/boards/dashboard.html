@@ -16,7 +16,8 @@
 
 {% if push_nudge %}
 <div class="info-banner push-nudge" data-push-nudge data-push data-reload hidden
-     data-msg-failed="{% translate 'Could not turn notifications on:' %}">
+     data-msg-failed="{% translate 'Could not turn notifications on:' %}"
+     data-msg-working="{% translate 'Turning on… The first time, this can take up to a minute.' %}">
   <div class="row" style="gap:10px;align-items:flex-start">{% icon "bell" %}<div><strong>{% translate "Get emergency alerts on this device" %}</strong>
     <div class="small" data-push-status></div>
     <div class="small">{% translate "A notification pops up the moment an alert starts, even when this page is closed." %}</div></div></div>
