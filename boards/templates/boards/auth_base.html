@@ -5,10 +5,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#0f1f2e">
+  <meta name="theme-color" content="#14100e">
   <title>{% block title %}{% translate "Sign in" %}{% endblock %} · Notice Board</title>
   <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
   {% include "boards/_theme_head.html" %}
 </head>
@@ -20,17 +20,35 @@
     <div>
       <h2>{% translate "Every screen in your office, updated from one place." %}</h2>
       <p>{% translate "Upload notices, arrange them into sets, choose a layout, and every board picks up the change in seconds." %}</p>
+      <ul class="auth-points">
+        <li>{% icon "check" "sm" %}<span>{% translate "Live preview on every screen" %}</span></li>
+        <li>{% icon "check" "sm" %}<span>{% translate "Emergency alerts that push at once" %}</span></li>
+        <li>{% icon "check" "sm" %}<span>{% translate "Set times, layouts and notice sets" %}</span></li>
+      </ul>
     </div>
-    <span class="small" style="color:#8fbfb8">© {% now "Y" %}</span>
+    <span class="small auth-copy">© {% now "Y" %}</span>
   </div>
   <div class="auth-form">
     <div class="auth-box">{% block auth_content %}{% endblock %}</div>
-    <form class="lang-switch lang-light" action="{% url 'set_language' %}" method="post" style="position:fixed;bottom:18px;right:18px;width:200px">{% csrf_token %}
+    <form class="lang-switch lang-light auth-lang" action="{% url 'set_language' %}" method="post">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
       <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
     </form>
   </div>
 </div>
+<script>
+  window.NB_AUTH_I18N = {
+    show: "{% translate 'Show password' %}",
+    hide: "{% translate 'Hide password' %}",
+    tooShort: "{% translate 'Too short' %}",
+    weak: "{% translate 'Weak' %}",
+    fair: "{% translate 'Fair' %}",
+    strong: "{% translate 'Strong' %}",
+    match: "{% translate 'The two passwords match.' %}",
+    noMatch: "{% translate 'The two passwords do not match yet.' %}"
+  };
+</script>
+<script src="{% static 'boards/js/auth.js' %}"></script>
 </body>
 </html>

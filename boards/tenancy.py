@@ -16,7 +16,8 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 
-from .models import Membership, Organization, RegistrationRequest
+from .activation import get_activation, is_activated
+from .models import AccountActivation, Membership, Organization, RegistrationRequest
 
 SESSION_KEY = "nb_org_id"
 
@@ -45,8 +46,12 @@ class CurrentOrganizationMiddleware:
         request.role = None
         request.memberships = []
         request.registration = None
+        request.activation = None
+        request.account_activated = True
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
+            request.activation = get_activation(user)
+            request.account_activated = is_activated(user)
             options = available_organizations(user)
             request.memberships = options
             wanted = request.session.get(SESSION_KEY)
@@ -66,7 +71,23 @@ class CurrentOrganizationMiddleware:
                 # No membership yet: they may still be waiting for a role.
                 request.registration = (RegistrationRequest.objects.select_related("organization")
                                         .filter(user=user, status=RegistrationRequest.Status.PENDING).first())
+                if request.registration is None and self._signed_up(user):
+                    # Signed up, but have not yet said which organization they
+                    # work for: send them back to that step.
+                    request.registration = True
         return self.get_response(request)
+
+    @staticmethod
+    def _signed_up(user):
+        """True when this person created their own account and has not yet
+        said where they work.
+
+        Only they need to say which organization they work for. Somebody an
+        admin added already has a membership, so they never get here, and
+        somebody whose request was turned down has already said it.
+        """
+        return (AccountActivation.objects.filter(user=user).exists()
+                and not RegistrationRequest.objects.filter(user=user).exists())
 
 
 def org_required(view):
@@ -77,6 +98,10 @@ def org_required(view):
         if request.org is None:
             if request.user.is_superuser:
                 return redirect("organization_list")
+            if not getattr(request, "account_activated", True):
+                # The address has not been proved yet: send them there,
+                # whatever their organization situation is.
+                return redirect("activate")
             if getattr(request, "registration", None) is not None:
                 # Signed up, but no admin has given them a role yet.
                 return redirect("registration_pending")

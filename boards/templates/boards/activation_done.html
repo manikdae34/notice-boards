@@ -1,0 +1,10 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Account activated" %}{% endblock %}
+{% block auth_content %}
+<div class="auth-status">{% icon "check" "lg" %}</div>
+<h1 style="margin-bottom:6px">{% translate "Your account is active" %}</h1>
+<p class="muted">{% translate "Your email address is confirmed. You can sign in now." %}</p>
+<a class="btn btn-primary btn-block" href="{% url 'login' %}?next={% url 'registration_pending' %}" style="margin-top:20px">{% translate "Sign in" %}</a>
+<p class="small muted" style="margin-top:16px;text-align:center">{% translate "Next, tell us which office you work for." %}</p>
+{% endblock %}

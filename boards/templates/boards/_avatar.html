@@ -1,0 +1,12 @@
+{% comment %}
+The picture of a person: their photo if they have one, otherwise their
+initials on a colour worked out from their name.
+
+Usage: {% include "boards/_avatar.html" with person=user size="top" %}
+Sizes: "top" (the header), "soft" (a list row), "lg" (a big circle).
+{% endcomment %}
+{% if person.photo %}
+<img class="avatar avatar-{{ size|default:'soft' }} avatar-photo" src="{{ person.photo.url }}" alt="" loading="lazy">
+{% else %}
+<span class="avatar avatar-{{ size|default:'soft' }} avatar-initials" style="background:{{ person.avatar_bg }};box-shadow:0 0 0 2px {{ person.avatar_ring }}66" aria-hidden="true">{{ person.initials }}</span>
+{% endif %}

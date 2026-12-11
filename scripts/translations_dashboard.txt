@@ -1,0 +1,7 @@
+Storage used|স্টোরেজ ব্যবহার
+activation code|সক্রিয়করণ কোড
+link nonce|লিংক নন্স
+wrong codes tried|ভুল কোডের চেষ্টা
+We sent an activation code to %(address)s.|আমরা %(address)s ঠিকানায় একটি সক্রিয়করণ কোড পাঠিয়েছি।
+Where do you work?|আপনি কোথায় কাজ করেন?
+Note|নোট

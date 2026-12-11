@@ -1,0 +1,17 @@
+{% comment %}
+The profile photo picker: the current picture (or initials) beside the file
+input, so it is clear what will change.
+
+Usage: {% include "boards/_photo_field.html" with field=details.photo person=user %}
+{% endcomment %}
+<div class="field photo-field{% if field.errors %} has-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <div class="photo-row">
+    {% include "boards/_avatar.html" with person=person size="lg" %}
+    <div class="photo-controls">
+      {{ field }}
+      {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
+    </div>
+  </div>
+  {{ field.errors }}
+</div>

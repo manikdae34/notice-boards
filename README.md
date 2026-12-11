@@ -51,8 +51,17 @@ that admin manages their own people. Create the first platform admin with
 ### Signing up
 
 People do not have to wait to be invited. Anyone can create an account at
-`/register/` — pick the office or department you work for, say what you would
-like to do there, and you are signed in immediately.
+`/register/` with just three things: their **name**, their **email address**
+and a **password**. The username is built automatically from the first part of
+the email address — `rina.khan@example.com` becomes `rina.khan` — so nobody has
+to invent a name or remember it. If that name is already taken, a number is
+added (`rina.khan2`, `rina.khan3`). People can also sign in with their email
+address instead of their username.
+
+The new account is emailed a six-digit code and a link. The person uses one of
+them to prove the address belongs to them (see **Activating your account**
+below). Only after that does the site ask which office or department they
+work for and what they would like to do there.
 
 Signing up **does not grant access**. The account exists, but no membership
 does, so the person lands on a "waiting for review" page instead of the
@@ -79,12 +88,14 @@ existing user its admin.
 
 | Concept | What it is |
 |---|---|
+| **Person** (`User`) | The app's own user model, so a person can have a profile photo. Coloured initials stand in when there is no picture. |
 | **Content library** (`Asset`) | Images, videos and text notices. Drag-and-drop multi-upload, tags, storage quota. |
 | **Notice set** (`Playlist`) | Ordered contents with a play mode: *slideshow*, *continuous scroll* (good for long report images) or *single*. Per-item duration, caption and show-from/until schedule. |
 | **Notice board** (`Board`) | One physical screen: a layout (8 to choose from, up to 4 zones), a notice set per zone, header with logos, clock/date (English or Bengali), headline, scrolling ticker, emergency alert. |
 | **Organization** | A tenant: branding shared by its boards, storage quota, members. |
 | **Membership** | A user's role (admin or editor) in one organization. |
 | **Registration request** (`RegistrationRequest`) | A person's self-registration, waiting for an admin to decide the role. |
+| **Account activation** (`AccountActivation`) | The email proof for a self-registered account: a hashed code and a one-time link. No row means no activation needed. |
 
 Screens load `/display/<token>/` (no login, the token is the secret) and poll
 `/display/<token>/data/` every 15 s. Only changed parts are re-rendered, the
@@ -251,10 +262,49 @@ variables in `app.css`: `:root` holds the light values and
 `:root[data-theme="dark"]` the dark ones. Screen displays always use the
 organization's own branding colours.
 
+### How the app looks
+
+The admin app wears one visual language across every page: soft layered
+shadows instead of hard borders, generous corner radii, a single indigo
+accent used only where you are meant to press something, and quiet text
+links that do not shout. The sign-in and sign-up pages carry a brand panel on
+the left so they read as a product rather than a form.
+
+The whole palette is CSS custom properties in `app.css`, so a brand change is
+one edit:
+
+| Token | What it controls |
+|---|---|
+| `--accent-gradient` | The primary button, the brand mark, the sign-in panel, the progress fill |
+| `--accent-glow` | The coloured shadow under the primary button |
+| `--shadow` / `--shadow-lg` | Card depth and the lift on hover |
+| `--radius` / `--radius-sm` | Card and control corner rounding |
+| `--link` | Links in running text — quieter than the accent, so buttons stand out |
+| `--primary` / `--primary-soft` | Tinted accents, focus rings, selected states |
+
+`--accent-gradient` is the one to change when the brand colour changes. The
+dark theme redefines the same tokens, so nothing falls back to a light value
+by accident.
+
+### The app shell
+
+The admin app is a two-part frame: a sidebar on the left and a content area
+on the right, with a sticky header running across the top of the content area.
+
+The header leads, on the left, with the things that are about you — the
+profile avatar (which links to your account page), the alert-history bell and
+the light/dark/system theme switcher. The search field sits on the right, next
+to the language switcher.
+
+The sidebar holds nothing but navigation, plus the organization switcher at the
+top and **Log out** at the bottom. On a desktop it can be collapsed to an icon
+rail with **Ctrl+B**; on a phone it becomes a drawer behind the menu button in
+the header.
+
 ## Finding things quickly
 
-Press **Ctrl+K** (**⌘K** on Mac), or click **Search** in the sidebar, to open
-the command palette. Start typing to search the current organization's
+Press **Ctrl+K** (**⌘K** on Mac), or click the **Search** field in the header,
+to open the command palette. Start typing to search the current organization's
 boards, notice sets and contents by name, description, tag or text; arrow keys
 move through the results and **Enter** opens one. With an empty box it lists
 pages and common actions (*New board*, *Write a text notice*, *Upload
@@ -276,6 +326,127 @@ contain "@" keep working. Email sign-in needs the address to belong to exactly
 one account: the account and member forms refuse an address another account
 already uses, and if two older accounts share one, those people sign in with
 their username instead. The logic is in `boards/auth.py`.
+
+### Signing in with Google, Microsoft, Facebook or GitHub
+
+The sign-in page can also offer a button for Google, Microsoft, Facebook or
+GitHub. Put the **Client ID** and **Client Secret** from the provider's own
+page into `.env`:
+
+```bash
+SOCIAL_GOOGLE_CLIENT_ID=...
+SOCIAL_GOOGLE_SECRET=...
+SOCIAL_MICROSOFT_CLIENT_ID=...
+SOCIAL_MICROSOFT_SECRET=...
+SOCIAL_FACEBOOK_CLIENT_ID=...
+SOCIAL_FACEBOOK_SECRET=...
+SOCIAL_GITHUB_CLIENT_ID=...
+SOCIAL_GITHUB_SECRET=...
+```
+
+**Leave a pair blank to keep that provider switched off.** A provider with no
+client id is not offered on the sign-in page at all, so the page stays tidy
+when only one of them is set up. The secrets live only in `.env` — they are
+never written to the database and never appear in a page.
+
+Whichever provider is used, the **callback address** to register with the
+provider is this one:
+
+```
+https://your-server/accounts/google/login/callback/     # google
+https://your-server/accounts/microsoft/login/callback/  # microsoft
+https://your-server/accounts/facebook/login/callback/   # facebook
+https://your-server/accounts/github/login/callback/     # github
+```
+
+Someone who arrives through one of these has already proved their email
+address with the provider, so no six-digit code is needed. The account still
+waits for an admin to give it a role, exactly like any other sign-up.
+
+> The `socialaccount` tables are part of the migrations, so run `manage.py
+> migrate` after upgrading.
+
+## Your profile photo
+
+A person can have their own picture. It is uploaded on the **My account** page,
+or by an organization admin on the **Manage** page of a member. The picture is
+shown wherever that person appears: the header at the top of the screen, the
+members list, the sign-up request list, and beside their name on the member's
+own page.
+
+The picture is stored under `media/avatars/<user id>/`, so each person's
+folder holds only their own. A square picture works best, since the circle
+crops it. JPG, PNG, GIF and WEBP are accepted, up to **5 MB**; a larger file or
+a different kind of file is refused with a message rather than being quietly
+dropped.
+
+**Nobody is ever a blank circle.** A person with no picture gets their
+initials instead — "AK" for Abdul Karim — on a colour worked out from their
+username, so the same person keeps the same colour from one day to the next.
+The colour and the initials live on the user model, so they show up in the
+header and the lists without anybody having to do anything.
+
+Replacing a picture takes the old file off the disk, and so does removing it
+or deleting the account, so the media folder does not fill up with pictures
+nobody can see any more.
+
+> The app carries its own user model (`boards.User`) rather than Django's, so
+> that a person can have a photo at all. This is set by
+> `AUTH_USER_MODEL` in `config/settings.py` and **cannot be changed after the
+> first migration has run** — Django will not allow it. Migration
+> `0014_app_user_model` makes the table and
+> `0016_move_users_to_the_app_model` copies the old accounts across, so
+> upgrading in place keeps every user, membership and password.
+
+> **allauth's migrations are copied into the project.** They live in
+> `boards/allauth_migrations/` and are pointed at by `MIGRATION_MODULES` in
+> `config/settings.py`. The copies are allauth's own files with one change:
+> the two migrations that read the user table wait for the app's migration
+> that makes it, so a database set up before the app had its own user model
+> can still be upgraded. When allauth is upgraded, copy its new migration
+> files over the same way.
+
+## Activating your account
+
+An account somebody creates for themselves is not usable until its email
+address is proved. Signing up sends a six-digit code and a link to that
+address; either one will do:
+
+- **The link** opens the site and activates the account there and then.
+- **The code** is typed on the activation page, `/activate/`. The page asks
+  for the email address as well, so the code can be typed on a different
+  device or in a different browser from the one that signed up.
+
+Until then the account cannot sign in. The sign-in page says so, but only
+when the password was right, so a stranger cannot learn whether an address
+has an account.
+
+The code stops working after **24 hours** (`DJANGO_ACTIVATION_TIMEOUT`, in
+seconds). After **5 wrong codes** (`DJANGO_ACTIVATION_MAX_ATTEMPTS`) the code
+locks and a new one has to be asked for. Asking for a new code is limited to
+**5 per email address** and **10 per IP address** per hour, so it cannot be
+used to flood somebody's inbox or to guess at codes. Asking for a new code
+gives a new code and makes every older link useless.
+
+The plain code is never stored. Only a slow password hash of it is kept, so a
+copy of the database cannot be used to work out the codes — a six-digit code
+has only a million possible values, which a fast hash would not protect.
+
+Accounts an admin creates under **Members** need no activation: the address
+was never in doubt, and those people can sign in straight away.
+
+If the mail server is down when somebody signs up, the account is still
+created and the page says the email did not go out. Nothing is lost: the
+person asks for a new code and tries again.
+
+The activation link is built from `NOTICEBOARD_SITE_URL`, so set that in
+production. Without it the link is built from the address in the request,
+which works but follows whatever host name the browser used.
+
+The cache-based limits (like the password-reset ones) are per process by
+default; with several gunicorn workers, point `CACHES` at Redis or the
+database so the limits are shared. The count of wrong codes is kept in the
+database, so it is correct however many workers there are.
 
 ## Forgot password
 
@@ -318,10 +489,16 @@ CI) override the file.
 What you need to fill in for production: `DJANGO_SECRET_KEY`,
 `DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, the
 `DJANGO_EMAIL_*` settings, the `SMS_*` settings if you send alert texts, the
-`PUSH_VAPID_*` settings for push notifications, `NOTICEBOARD_SITE_URL`, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
+`PUSH_VAPID_*` settings for push notifications, `NOTICEBOARD_SITE_URL`, the
+`SOCIAL_*` settings if you offer social sign-in, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
 plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`). The
 app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
 secret key signs everyone out and voids open password-reset links.
+
+The activation code and link stop working after `DJANGO_ACTIVATION_TIMEOUT`
+seconds (a day by default), and lock after `DJANGO_ACTIVATION_MAX_ATTEMPTS`
+wrong codes (5 by default). Both are set in `.env`; see "Activating your
+account" above.
 
 ## Production notes
 

@@ -1,61 +1,66 @@
-"""Public registration: sign yourself up, then wait for an admin to give you a role.
+"""The second step of sign-up: say which organization you work for, and wait
+for an admin to give you a role.
 
-Filling in the form creates the account and a pending request. No access is
-granted until an admin of the organization reviews it, so a signup can never
-give anybody a foothold in an organization on their own.
+The sign-up itself is done by django-allauth (see `boards/allauth_adapter.py`
+and `boards/forms.py`). The account it creates cannot be used until the email
+address is proved with the six-digit code, so this page comes after that.
+
+No access is granted until an admin of the organization reviews the request,
+so a signup can never give anybody a foothold in an organization on their own.
 """
 
-import logging
-
 from django.contrib import messages
-from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
-from .forms import RegisterForm
+from .activation import is_activated
+from .forms import JoinOrganizationForm
 from .models import Membership, Organization, RegistrationRequest
 
-logger = logging.getLogger(__name__)
 
+def offering_organizations():
+    """Organizations a new person can ask to join.
 
-def register(request):
-    """Sign up for an account.
-
-    The form asks which organization the person wants to join and what they
-    would like to do there. An admin of that organization decides the real
-    role afterwards.
+    An organization with no admin yet cannot approve anybody, so it is not offered.
     """
-    if request.user.is_authenticated:
-        return redirect("dashboard")
-
-    # An organization with no admin yet cannot approve anybody, so it is not offered.
-    organizations = Organization.objects.filter(
+    return Organization.objects.filter(
         is_active=True, memberships__role=Membership.Role.ADMIN).distinct()
-    form = RegisterForm(request.POST or None, organizations=organizations)
-
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            reg = form.save()
-        login(request, reg.user)
-        messages.success(request, _("Your account is ready. An admin will review your request and set your role."))
-        return redirect("registration_pending")
-
-    return render(request, "boards/register.html", {
-        "form": form,
-        "no_org": not organizations.exists(),
-    })
 
 
 @login_required
 def registration_pending(request):
-    """Where a signed-in person with no role yet lands."""
+    """Where a signed-in person with no role yet lands.
+
+    Before an admin has reviewed the request, this page asks which organization
+    the person works for and what they would like to do there.
+    """
+    if not is_activated(request.user):
+        return redirect("activate")
+
     request_row = (RegistrationRequest.objects.select_related("organization")
                    .filter(user=request.user).first())
-    if request_row is None:
+    if request_row is not None and request_row.status != RegistrationRequest.Status.PENDING:
+        # Approved or turned down: the normal pages apply.
         return redirect("dashboard")
-    if request_row.status != RegistrationRequest.Status.PENDING:
-        # Approved: they have a membership now, so the normal pages apply.
-        return redirect("dashboard")
-    return render(request, "boards/registration_pending.html", {"request": request_row})
+
+    organizations = offering_organizations()
+    form = JoinOrganizationForm(request.POST or None, organizations=organizations)
+
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            if request_row is None:
+                form.save(request.user)
+            else:
+                request_row.organization = form.cleaned_data["organization"]
+                request_row.requested_role = form.cleaned_data["requested_role"]
+                request_row.save(update_fields=["organization", "requested_role"])
+        messages.success(request, _("Your request is sent. An admin will review it and set your role."))
+        return redirect("registration_pending")
+
+    return render(request, "boards/registration_pending.html", {
+        "request": request_row,
+        "form": form,
+        "no_org": not organizations.exists(),
+    })

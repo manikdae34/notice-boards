@@ -3,12 +3,49 @@
 {% block title %}{% translate "Waiting for approval" %}{% endblock %}
 {% block content %}
 <div class="card" style="max-width:620px;margin:60px auto"><div class="empty">
-  <div class="auth-status warn" style="margin:0 auto 18px">{% icon "clock" "lg" %}</div>
-  <h3>{% translate "Your request is waiting for review" %}</h3>
-  <p>{% blocktranslate with name=request.organization.name %}An admin of {{ name }} will look at your request and decide what you can do. You will get access as soon as they approve it.{% endblocktranslate %}</p>
-  <div class="badge badge-warning" style="margin-bottom:18px">{% blocktranslate with role=request.get_requested_role_display %}Asked for: {{ role }}{% endblocktranslate %}</div>
-  <p class="small muted">{% translate "You can sign in and come back at any time to check." %}</p>
-  <div class="actions" style="justify-content:center">
+  {% if request %}
+    <div class="auth-status warn" style="margin:0 auto 18px">{% icon "clock" "lg" %}</div>
+    <h3>{% translate "Your request is waiting for review" %}</h3>
+    <p>{% blocktranslate with name=request.organization.name %}An admin of {{ name }} will look at your request and decide what you can do. You will get access as soon as they approve it.{% endblocktranslate %}</p>
+    <div class="badge badge-warning" style="margin-bottom:18px">{% blocktranslate with role=request.get_requested_role_display %}Asked for: {{ role }}{% endblocktranslate %}</div>
+    <p class="small muted">{% translate "You can sign in and come back at any time to check." %}</p>
+  {% else %}
+    <div class="auth-status" style="margin:0 auto 18px">{% icon "info" "lg" %}</div>
+    <h3>{% translate "Where do you work?" %}</h3>
+    <p class="muted">{% translate "Your email address is confirmed. Now tell us which office you work for. An admin of your organization reviews the request and decides what you can do." %}</p>
+
+    {% if no_org %}
+      <div class="alert-banner">{% icon "info" %} {% translate "No organization is accepting sign-ups yet. Ask your office to add you as a member instead." %}</div>
+    {% else %}
+      <form method="post" novalidate style="text-align:left">{% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="field{% if form.organization.errors %} has-error{% endif %}">
+          <label for="id_organization">{% translate "Organization" %}</label>
+          <select name="organization" id="id_organization" required>
+            <option value="">{% translate "Choose your office or department…" %}</option>
+            {% for org in form.fields.organization.queryset %}
+              <option value="{{ org.pk }}" {% if form.organization.value|stringformat:"s" == org.pk|stringformat:"s" %}selected{% endif %}>{{ org.name }}</option>
+            {% endfor %}
+          </select>
+          {% if form.organization.errors %}{{ form.organization.errors }}{% else %}<span class="help">{% translate "Which office or department you work for." %}</span>{% endif %}
+        </div>
+
+        <div class="field{% if form.requested_role.errors %} has-error{% endif %}">
+          <span class="label">{% translate "What would you like to do?" %}</span>
+          <label class="role-option"><input type="radio" name="requested_role" value="editor" {% if form.requested_role.value == "editor" %}checked{% endif %}>
+            <div><strong>{% translate "Editor" %}</strong><span>{% translate "Upload notices, build notice sets, and change what plays on existing boards." %}</span></div></label>
+          <label class="role-option"><input type="radio" name="requested_role" value="admin" {% if form.requested_role.value == "admin" %}checked{% endif %}>
+            <div><strong>{% translate "Admin" %}</strong><span>{% translate "Also create and delete boards, set branding, and manage members." %}</span></div></label>
+          {% if form.requested_role.errors %}{{ form.requested_role.errors }}{% else %}<span class="help">{% translate "An admin reviews every request and decides the final role." %}</span>{% endif %}
+        </div>
+
+        <button class="btn btn-primary btn-block">{% translate "Send request" %}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+
+  <div class="actions" style="justify-content:center;margin-top:18px">
     <a class="btn" href="{% url 'account' %}">{% icon "edit" "sm" %} {% translate "My details" %}</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost">{% icon "logout" "sm" %} {% translate "Log out" %}</button></form>
   </div>

@@ -22,7 +22,7 @@
     <tbody>
     {% for r in requests %}
       <tr>
-        <td data-label="{% translate 'Person' %}"><div class="row"><span class="avatar avatar-soft">{{ r.user.get_username|first }}</span>
+        <td data-label="{% translate 'Person' %}"><div class="row">{% include "boards/_avatar.html" with person=r.user size="soft" %}
           <div><strong>{{ r.user.get_full_name|default:r.user.get_username }}</strong>
           <div class="small muted">{{ r.user.get_username }}{% if r.user.email %} · {{ r.user.email }}{% endif %}{% if r.user.profile.phone %} · {{ r.user.profile.phone }}{% endif %}</div></div></div></td>
         <td data-label="{% translate 'Asked for' %}">{% if r.status == "approved" %}

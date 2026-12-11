@@ -1,0 +1,31 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Check your email" %}{% endblock %}
+{% block auth_content %}
+<div class="auth-status">{% icon "mail" "lg" %}</div>
+<h1 style="margin-bottom:6px">{% translate "Check your email" %}</h1>
+{% if send_failed %}
+  <div class="alert-banner">{% icon "alert" %} {% translate "The email could not be sent. Ask for a new code below and try again." %}</div>
+{% endif %}
+{% if email %}
+  <p class="muted">{% blocktranslate with address=email %}We sent an activation code to {{ address }}.{% endblocktranslate %}</p>
+{% else %}
+  <p class="muted">{% translate "We sent an activation code to your email address." %}</p>
+{% endif %}
+<p class="muted">{% translate "Open the link in that email, or type the six-digit code on the activation page. The code stops working after a day." %}</p>
+
+<div class="row" style="gap:10px;margin-top:20px">
+  <a class="btn btn-primary" href="{% url 'activate' %}" style="flex:1">{% translate "Enter the code" %}</a>
+  <a class="btn" href="{% url 'login' %}" style="flex:1">{% translate "Back to sign in" %}</a>
+</div>
+
+<form method="post" action="{% url 'activation_resend' %}" style="margin-top:24px">{% csrf_token %}
+  <p class="small muted" style="margin-bottom:8px">{% translate "Nothing arrived, or the code expired?" %}</p>
+  <div class="field{% if resend_form.email.errors %} has-error{% endif %}">
+    <label for="id_resend_email">{% translate "Email" %}</label>
+    <input type="email" name="email" id="id_resend_email" autocomplete="email" maxlength="254" required value="">
+    {{ resend_form.email.errors }}
+  </div>
+  <button class="btn btn-block">{% translate "Send a new code" %}</button>
+</form>
+{% endblock %}

@@ -1,0 +1,25 @@
+Show password|পাসওয়ার্ড দেখান
+Hide password|পাসওয়ার্ড লুকান
+Enter a password|একটি পাসওয়ার্ড লিখুন
+The two passwords match.|দুটি পাসওয়ার্ড মিলেছে।
+The two passwords do not match yet.|দুটি পাসওয়ার্ড এখনো মেলেনি।
+Too short|খুব ছোট
+Weak|দুর্বল
+Fair|মোটামুটি ভালো
+Strong|শক্তিশালী
+At least 8 characters|কমপক্ষে ৮টি অক্ষর
+At least one number|কমপক্ষে একটি সংখ্যা
+A capital letter and a small letter|একটি বড় হাতের অক্ষর ও একটি ছোট হাতের অক্ষর
+A symbol, like ! or ?|একটি চিহ্ন, যেমন ! বা ?
+or|অথবা
+Three fields, that's all. Your username is made from your email address.|মাত্র তিনটি ঘর, এর বেশি নয়। আপনার ইউজারনেম আপনার ইমেইল ঠিকানা থেকে তৈরি হয়।
+Activate|সক্রিয় করুন
+Activate account|অ্যাকাউন্ট সক্রিয় করুন
+Activate your account|আপনার অ্যাকাউন্ট সক্রিয় করুন
+Activate my account|আমার অ্যাকাউন্ট সক্রিয় করুন
+Account activated|অ্যাকাউন্ট সক্রিয় হয়েছে
+Activate your Notice Board account|আপনার নোটিস বোর্ড অ্যাকাউন্ট সক্রিয় করুন
+Send a new code|নতুন কোড পাঠান
+This link cannot be used|এই লিংকটি আর ব্যবহার করা যাবে না
+Not activated|সক্রিয় হয়নি
+Create account|অ্যাকাউন্ট তৈরি করুন

@@ -10,7 +10,7 @@
   </div>
   <div class="page-actions">
     <a class="btn" href="{% url 'library' %}">{% icon "upload" %} {% translate "Upload content" %}</a>
-    {% if is_org_admin %}<a class="btn btn-primary" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "New board" %}</a>{% endif %}
+    {% if is_org_admin %}<a class="btn btn-accent" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "New board" %}</a>{% endif %}
   </div>
 </div>
 
@@ -43,16 +43,41 @@
 </div>
 {% endwith %}{% endfor %}
 
-<div class="grid grid-4" style="margin-bottom:24px">
-  <div class="card stat"><div class="stat-icon">{% icon "monitor" %}</div><div><div class="stat-value"><span data-online-count>{{ online_count }}</span> / {{ boards|length }}</div><div class="stat-label">{% translate "Screens online" %}</div></div></div>
-  <div class="card stat"><div class="stat-icon blue">{% icon "layers" %}</div><div><div class="stat-value">{{ playlist_count }}</div><div class="stat-label">{% translate "Notice sets" %}</div></div></div>
-  <div class="card stat"><div class="stat-icon purple">{% icon "image" %}</div><div><div class="stat-value">{{ asset_count }}</div><div class="stat-label">{% translate "Contents in library" %}</div></div></div>
-  <div class="card stat"><div class="stat-icon warn">{% icon "hdd" %}</div><div style="flex:1"><div class="stat-value">{{ organization.storage_percent }}%</div><div class="stat-label">{% blocktranslate with used=organization.storage_used_bytes|filesizeformat quota=organization.storage_quota_mb %}{{ used }} of {{ quota }} MB{% endblocktranslate %}</div>
-    <div class="progress{% if organization.storage_percent > 90 %} danger{% elif organization.storage_percent > 75 %} warn{% endif %}" style="margin-top:6px"><div style="width:{{ organization.storage_percent|stringformat:'s' }}%"></div></div></div></div>
+<div class="dash-stats">
+  <div class="card stat">
+    <div class="stat-icon">{% icon "monitor" %}</div>
+    <div class="stat-text">
+      <div class="stat-label">{% translate "Screens online" %}</div>
+      <div class="stat-value"><span data-online-count>{{ online_count }}</span> <span class="stat-of">/ {{ boards|length }}</span></div>
+    </div>
+  </div>
+  <div class="card stat">
+    <div class="stat-icon blue">{% icon "layers" %}</div>
+    <div class="stat-text">
+      <div class="stat-label">{% translate "Notice sets" %}</div>
+      <div class="stat-value">{{ playlist_count }}</div>
+    </div>
+  </div>
+  <div class="card stat">
+    <div class="stat-icon purple">{% icon "image" %}</div>
+    <div class="stat-text">
+      <div class="stat-label">{% translate "Contents in library" %}</div>
+      <div class="stat-value">{{ asset_count }}</div>
+    </div>
+  </div>
+  <div class="card stat stat-has-bar">
+    <div class="stat-icon warn">{% icon "hdd" %}</div>
+    <div class="stat-text">
+      <div class="stat-label">{% translate "Storage used" %}</div>
+      <div class="stat-value">{{ organization.storage_percent }}%</div>
+      <div class="stat-sub">{% blocktranslate with used=organization.storage_used_bytes|filesizeformat quota=organization.storage_quota_mb %}{{ used }} of {{ quota }} MB{% endblocktranslate %}</div>
+      <div class="progress{% if organization.storage_percent > 90 %} danger{% elif organization.storage_percent > 75 %} warn{% endif %}"><div style="width:{{ organization.storage_percent|stringformat:'s' }}%"></div></div>
+    </div>
+  </div>
 </div>
 
-<div class="grid split">
-  <div class="stack">
+<div class="dash-body">
+  <div class="dash-main">
   <div class="card">
     <div class="card-head"><div><h2>{% translate "Screens" %}</h2><p>{% translate "A screen is online when its display page has checked in within the last 90 seconds." %}</p></div><a class="btn btn-sm" href="{% url 'board_list' %}">{% translate "All boards" %}</a></div>
     {% if boards %}
@@ -88,30 +113,7 @@
     {% endif %}
   </div>
 
-  <div class="card">
-    <div class="card-head"><div><h2>{% translate "Recent alerts" %}</h2><p>{% translate "Every time an emergency alert is switched on, scheduled, changed or switched off." %}</p></div>
-      <a class="btn btn-sm" href="{% url 'alert_history' %}">{% translate "Full history" %}</a></div>
-    {% if recent_alert_events %}
-    <ul class="list-plain alert-events">{% for e in recent_alert_events %}{% include "boards/_alert_event.html" %}{% endfor %}</ul>
-    {% else %}
-    <div class="empty" style="padding:28px 20px">{% icon "check" "lg" %}<p style="margin:0">{% translate "No emergency alerts yet." %}</p></div>
-    {% endif %}
-  </div>
-  </div>
-
-  <div class="stack">
-    <div class="card">
-      <div class="card-head"><h2>{% translate "Getting started" %}</h2></div>
-      <div class="card-body">
-        <ol class="list-plain" style="counter-reset:s">
-          <li>{% if asset_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">1</span>{% endif %}<a href="{% url 'library' %}">{% translate "Upload images, videos or write text notices" %}</a></li>
-          <li>{% if playlist_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">2</span>{% endif %}<a href="{% url 'playlist_create' %}">{% translate "Group them into a notice set" %}</a></li>
-          <li>{% if boards %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">3</span>{% endif %}{% if is_org_admin %}<a href="{% url 'board_create' %}">{% translate "Create a board, pick a layout, assign sets" %}</a>{% else %}<span>{% translate "Create a board, pick a layout, assign sets" %}</span>{% endif %}</li>
-          <li>{% if online_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">4</span>{% endif %}<span>{% translate "Open the board's screen link on the TV" %}</span></li>
-        </ol>
-      </div>
-    </div>
-
+  <div class="dash-sub">
     {% if expiring or unused_count or empty_playlists %}
     <div class="card">
       <div class="card-head"><h2>{% translate "Needs attention" %}</h2></div>
@@ -140,6 +142,31 @@
       </div>
     </div>
     {% endif %}
+  </div>
+  </div>
+
+  <div class="dash-side">
+    <div class="card">
+      <div class="card-head"><div><h2>{% translate "Getting started" %}</h2></div></div>
+      <div class="card-body">
+        <ol class="list-plain" style="counter-reset:s">
+          <li>{% if asset_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">1</span>{% endif %}<a href="{% url 'library' %}">{% translate "Upload images, videos or write text notices" %}</a></li>
+          <li>{% if playlist_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">2</span>{% endif %}<a href="{% url 'playlist_create' %}">{% translate "Group them into a notice set" %}</a></li>
+          <li>{% if boards %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">3</span>{% endif %}{% if is_org_admin %}<a href="{% url 'board_create' %}">{% translate "Create a board, pick a layout, assign sets" %}</a>{% else %}<span>{% translate "Create a board, pick a layout, assign sets" %}</span>{% endif %}</li>
+          <li>{% if online_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">4</span>{% endif %}<span>{% translate "Open the board's screen link on the TV" %}</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><div><h2>{% translate "Recent alerts" %}</h2><p>{% translate "Every time an emergency alert is switched on, scheduled, changed or switched off." %}</p></div>
+        <a class="btn btn-sm" href="{% url 'alert_history' %}">{% translate "Full history" %}</a></div>
+      {% if recent_alert_events %}
+      <ul class="list-plain alert-events">{% for e in recent_alert_events %}{% include "boards/_alert_event.html" %}{% endfor %}</ul>
+      {% else %}
+      <div class="empty" style="padding:28px 20px">{% icon "check" "lg" %}<p style="margin:0">{% translate "No emergency alerts yet." %}</p></div>
+      {% endif %}
+    </div>
   </div>
 </div>
 {% endblock %}

@@ -2,5 +2,7 @@ Django>=6.0,<6.1
 Pillow>=11
 python-dotenv>=1.0
 pywebpush>=2.0  # browser push notifications for emergency alerts
+certifi>=2024.2.2  # CA bundle for outgoing mail; the system store is not always usable
+django-allauth>=65.23.1,<66  # sign-in and sign-up
 # For PostgreSQL (DJANGO_DB_ENGINE=postgresql):
 # psycopg[binary]>=3.2

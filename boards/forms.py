@@ -1,15 +1,22 @@
+import logging
 import os
+import re
 
+from allauth.account.forms import BaseSignupForm, LoginForm as AllauthBaseLoginForm
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .activation import ACTIVATION_FAILED_KEY, ACTIVATION_SESSION_KEY, issue_code
 from .auth import users_with_email
 from .layouts import zone_count
+from .notifications import send_activation_email
 from . import sms
 from .models import Asset, Board, Membership, Organization, Playlist, PlaylistItem, Profile, RegistrationRequest
+
+logger = logging.getLogger(__name__)
 
 
 def clean_phone_value(raw):
@@ -22,6 +29,59 @@ def clean_phone_value(raw):
         raise forms.ValidationError(_("This doesn't look like a mobile number. Write it like 01711-223344 "
                                       "or +8801711223344."))
     return number
+
+
+# How big a profile photo may be. Photos are shown as small circles, so there
+# is no reason to accept a large file.
+PHOTO_MAX_MB = 5
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+
+
+class PhotoInput(forms.ClearableFileInput):
+    """A file picker that says "Remove" instead of showing the stored path.
+
+    Django's own clearable widget prints the file's name in the media folder,
+    which is noise to somebody who just wants to pick a picture. The picture
+    beside the input already shows what is saved.
+    """
+
+    template_name = "boards/widgets/photo_input.html"
+
+    def __init__(self, attrs=None):
+        default = {"accept": "image/jpeg,image/png,image/gif,image/webp"}
+        if attrs:
+            default.update(attrs)
+        super().__init__(attrs=default)
+
+
+def photo_field():
+    """The file picker for a profile photo."""
+    return forms.ImageField(
+        label=_("Profile photo"), required=False,
+        widget=PhotoInput(),
+        help_text=_("A square picture works best. JPG, PNG, GIF or WEBP, up to 5 MB."))
+
+
+def clean_photo(upload):
+    """Check that a photo is an image small enough to keep.
+
+    A file that is already stored (the person did not pick a new one) has no
+    size and no type of its own, so it is passed straight through.
+    """
+    if upload is None:
+        return upload
+    if not upload:
+        # The tick box was ticked to remove the picture.
+        return upload
+    if not getattr(upload, "content_type", ""):
+        # Already on disk from an earlier visit: nothing new to check.
+        return upload
+    if upload.size > PHOTO_MAX_MB * 1024 * 1024:
+        raise forms.ValidationError(_("That photo is larger than %(mb)s MB."),
+                                    params={"mb": PHOTO_MAX_MB})
+    if upload.content_type not in PHOTO_TYPES:
+        raise forms.ValidationError(_("Please choose a JPG, PNG, GIF or WEBP picture."))
+    return upload
 
 
 def phone_field():
@@ -465,9 +525,14 @@ class MemberRoleForm(forms.ModelForm):
 
 
 class AccountDetailsForm(forms.ModelForm):
-    """Name, email and mobile number of an account. The email is where "forgot password" links go."""
+    """Name, email, photo and mobile number of an account.
+
+    The email is where "forgot password" links go; the photo is the picture
+    shown beside the person's name.
+    """
 
     phone = phone_field()
+    photo = photo_field()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -475,7 +540,7 @@ class AccountDetailsForm(forms.ModelForm):
 
     class Meta:
         model = get_user_model()
-        fields = ["first_name", "email"]
+        fields = ["first_name", "email", "photo"]
         labels = {"first_name": _("Full name"), "email": _("Email")}
         help_texts = {"email": _("Used to sign in and to send a reset link if the password is forgotten.")}
 
@@ -490,6 +555,9 @@ class AccountDetailsForm(forms.ModelForm):
             return self.fields["phone"].initial
         return clean_phone_value(self.cleaned_data.get("phone"))
 
+    def clean_photo(self):
+        return clean_photo(self.cleaned_data.get("photo"))
+
     def save(self, commit=True):
         user = super().save(commit)
         if commit:
@@ -497,49 +565,62 @@ class AccountDetailsForm(forms.ModelForm):
         return user
 
 
-class RegisterForm(forms.Form):
-    """The public sign-up form.
+class AllauthLoginForm(AllauthBaseLoginForm):
+    """The sign-in form.
 
-    Anyone can fill this in. It creates the account and a pending request, but
-    it does not grant access: an admin of the chosen organization decides the
-    role before the person can work.
+    allauth's own login form, so the credential handling is allauth's: the box
+    is matched as a username or as an email address, the attempt is counted
+    against allauth's rate limit, and the attempt is recorded.
+
+    The field keeps allauth's name ("login") but is shown as
+    "Username or email", which is what it accepts.
     """
 
-    username = forms.CharField(label=_("Username"), max_length=150,
-                                help_text=_("Letters, numbers and @ . + - _ only."))
-    first_name = forms.CharField(label=_("Full name"), max_length=150)
-    email = forms.EmailField(label=_("Email"),
-                              help_text=_("We use this to send you a reset link if you forget your password."))
-    phone = phone_field()
-    organization = forms.ModelChoiceField(
-        label=_("Organization"), queryset=Organization.objects.none(),
-        help_text=_("Which office or department you work for."))
-    requested_role = forms.ChoiceField(
-        label=_("What would you like to do?"), choices=Membership.Role.choices, initial=Membership.Role.EDITOR,
-        widget=forms.RadioSelect,
-        help_text=_("An admin reviews every request and decides the final role."))
-    password1 = forms.CharField(label=_("Password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
-    password2 = forms.CharField(label=_("Repeat password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
-
-    def __init__(self, *args, organizations=None, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if organizations is not None:
-            self.fields["organization"].queryset = organizations
+        field = self.fields["login"]
+        field.label = _("Username or email")
+        field.max_length = 254
+        field.widget.attrs.update({
+            "placeholder": _("Username or email"),
+            "autocomplete": "username",
+            "maxlength": "254",
+        })
 
-    def clean_username(self):
-        username = self.cleaned_data["username"].strip()
-        if get_user_model().objects.filter(username__iexact=username).exists():
-            raise forms.ValidationError(_("This username is taken. Try another one."))
-        return username
+
+class AllauthSignupForm(BaseSignupForm):
+    """The public sign-up form.
+
+    The same four things the app has always asked for: a name, an email
+    address, a password, and the password again. The username is worked out
+    from the email address, so nobody has to invent one and remember it.
+
+    This subclasses allauth's *base* signup form rather than its `SignupForm`
+    on purpose. `SignupForm` would replace these two password fields with
+    allauth's own, which carry the list of password rules as help text under
+    the box; the app shows that list as a strength meter instead.
+
+    The account is created straight away, but it does not grant access: the
+    person then says which organization they work for, and an admin of that
+    organization decides the role before they can work.
+    """
+
+    # allauth's signup view reads this off the form.
+    by_passkey = False
+
+    first_name = forms.CharField(label=_("Full name"), max_length=150)
+    email = forms.EmailField(label=_("Email"))
+    password1 = forms.CharField(label=_("Password"),
+                                 widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    password2 = forms.CharField(label=_("Repeat password"),
+                                widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
 
     def clean_email(self):
+        """One address, one account. The comparison ignores the case."""
         email = self.cleaned_data["email"].strip()
         if users_with_email(email).exists():
             raise forms.ValidationError(_("Another account already uses this email address."))
         return email
-
-    def clean_phone(self):
-        return clean_phone_value(self.cleaned_data.get("phone"))
 
     def clean(self):
         data = super().clean()
@@ -553,13 +634,75 @@ class RegisterForm(forms.Form):
                 self.add_error("password1", e)
         return data
 
-    def save(self):
-        """Create the account and the pending request. Returns the request."""
+    def custom_signup(self, request, user):
+        """Give the new account its activation code, and email it.
+
+        allauth calls this once the account has been saved. The code and the
+        email are the app's own: the account cannot be used until the address
+        has been proved.
+        """
+        super().custom_signup(request, user)
+        _row, code = issue_code(user)
+        request.session[ACTIVATION_SESSION_KEY] = user.email
+        try:
+            send_activation_email(user, code, request)
+            request.session.pop(ACTIVATION_FAILED_KEY, None)
+        except Exception:
+            # The account and its code are kept: a mail server having a bad
+            # day must not destroy an account or leave the address taken by
+            # a ghost. The person is told to ask for a new code.
+            logger.exception("Could not send the activation email to %s", user.email)
+            request.session[ACTIVATION_FAILED_KEY] = True
+
+
+class JoinOrganizationForm(forms.Form):
+    """The second step of sign-up: which office, and what the person wants to do.
+
+    The account already exists by now. Filling this in sends a request to an
+    admin of that organization, who decides the real role.
+    """
+
+    organization = forms.ModelChoiceField(
+        label=_("Organization"), queryset=Organization.objects.none(),
+        help_text=_("Which office or department you work for."))
+    requested_role = forms.ChoiceField(
+        label=_("What would you like to do?"), choices=Membership.Role.choices, initial=Membership.Role.EDITOR,
+        widget=forms.RadioSelect,
+        help_text=_("An admin reviews every request and decides the final role."))
+
+    def __init__(self, *args, organizations=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if organizations is not None:
+            self.fields["organization"].queryset = organizations
+
+    def save(self, user):
+        """Record the request. Returns the request."""
         data = self.cleaned_data
-        user = get_user_model().objects.create_user(
-            username=data["username"], password=data["password1"], email=data["email"],
-            first_name=data["first_name"])
-        if data.get("phone"):
-            Profile.objects.update_or_create(user=user, defaults={"phone": data["phone"]})
         return RegistrationRequest.objects.create(
             user=user, organization=data["organization"], requested_role=data["requested_role"])
+
+
+class ActivateForm(forms.Form):
+    """The six-digit code somebody emailed us, and which account it is for.
+
+    The address is asked for as well, so the code can be typed on a different
+    device or in a different browser from the one that signed up.
+    """
+
+    email = forms.EmailField(label=_("Email"), max_length=254)
+    code = forms.CharField(
+        label=_("Activation code"), max_length=6, min_length=6,
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "autocomplete": "one-time-code",
+                                      "class": "otp-input", "maxlength": "6"}))
+
+    def clean_code(self):
+        code = re.sub(r"\D", "", self.cleaned_data["code"])  # people paste "123 456"
+        if len(code) != 6:
+            raise forms.ValidationError(_("The code has six digits."))
+        return code
+
+
+class ResendActivationForm(forms.Form):
+    """Just the address, for asking for a new code."""
+
+    email = forms.EmailField(label=_("Email"), max_length=254)

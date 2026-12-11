@@ -1,0 +1,1 @@
+{% load i18n %}{% translate "Activate your Notice Board account" %}

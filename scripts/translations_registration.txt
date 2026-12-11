@@ -1,0 +1,6 @@
+Your email address is confirmed. Now tell us which office you work for. An admin of your organization reviews the request and decides what you can do.|আপনার ইমেইল ঠিকানা নিশ্চিত হয়েছে। এখন জানান আপনি কোন দপ্তরে কাজ করেন। আপনার প্রতিষ্ঠানের একজন অ্যাডমিন আবেদনটি দেখে আপনার ভূমিকা ঠিক করবেন।
+Send request|আবেদন পাঠান
+My details|আমার তথ্য
+Turn down|প্রত্যাখ্যান করুন
+A short word for the person|ব্যক্তির নাম
+Your request is sent. An admin will review it and set your role.|আপনার আবেদন পাঠানো হয়েছে। একজন অ্যাডমিন তা দেখে আপনার ভূমিকা ঠিক করবেন।

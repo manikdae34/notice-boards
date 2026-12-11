@@ -36,6 +36,9 @@ def switch_organization(request):
 def no_organization(request):
     if request.org is not None:
         return redirect("dashboard")
+    if not getattr(request, "account_activated", True):
+        # The address has not been proved yet: that comes first.
+        return redirect("activate")
     if getattr(request, "registration", None) is not None:
         return redirect("registration_pending")
     return render(request, "boards/no_organization.html")
@@ -44,7 +47,12 @@ def no_organization(request):
 @login_required
 def account(request):
     """The signed-in person's own name, email and password."""
-    details = AccountDetailsForm(request.POST if "save_details" in request.POST else None, instance=request.user)
+    # The photo arrives as a file, so the form needs request.FILES as well as
+    # request.POST; without it the picture is silently dropped.
+    details = AccountDetailsForm(
+        request.POST if "save_details" in request.POST else None,
+        request.FILES if "save_details" in request.POST else None,
+        instance=request.user)
     form = PasswordChangeForm(request.user, request.POST if "save_password" in request.POST else None)
     if "save_details" in request.POST and details.is_valid():
         details.save()
@@ -77,7 +85,7 @@ def _can_manage_account(request, user):
 
 @admin_required
 def member_list(request):
-    members = (request.org.memberships.select_related("user", "user__profile")
+    members = (request.org.memberships.select_related("user", "user__profile", "user__activation")
                .order_by("-role", "user__first_name", "user__username"))
     form = NewMemberForm(request.POST or None, organization=request.org,
                          can_attach_existing=request.user.is_superuser)
@@ -100,7 +108,10 @@ def member_edit(request, pk):
     role_form = MemberRoleForm(request.POST if "save_role" in request.POST else None, instance=membership)
     can_reset = _can_manage_account(request, user) and not is_self
     pw_form = SetPasswordForm(user, request.POST if "save_password" in request.POST else None)
-    details = AccountDetailsForm(request.POST if "save_details" in request.POST else None, instance=user)
+    details = AccountDetailsForm(
+        request.POST if "save_details" in request.POST else None,
+        request.FILES if "save_details" in request.POST else None,
+        instance=user)
 
     if "save_role" in request.POST and role_form.is_valid():
         if is_self:

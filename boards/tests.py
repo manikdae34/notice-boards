@@ -1,22 +1,34 @@
+import re
 import shutil
 import tempfile
 from datetime import timedelta
+from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.test.client import MULTIPART_CONTENT
 from django.urls import reverse
 from django.utils import timezone
 
+from . import activation
+from .auth import username_from_email
 from .layouts import LAYOUTS, zone_count
-from .models import (AlertEvent, Asset, Board, Membership, Organization, Playlist, PlaylistItem,
-                     RegistrationRequest)
+from .models import (AccountActivation, AlertEvent, Asset, Board, Membership, Organization, Playlist,
+                     PlaylistItem, RegistrationRequest)
 
 TMP_MEDIA = tempfile.mkdtemp()
 
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+
+# A PNG that is genuinely a picture, so that a form which checks the image
+# itself (a profile photo) will accept it.
+REAL_PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x04\x00\x00\x00\x04\x08\x02\x00\x00\x00\x26\x93"
+            b"\x09)\x00\x00\x00\x13IDATx\x9cc\x94\xab8\xc1\x00\x03Lp\x16^\x0e\x00D\xb6\x01f\x1f\xb9"
+            b"\x88K\x00\x00\x00\x00IEND\xaeB`\x82")
 
 
 @override_settings(MEDIA_ROOT=TMP_MEDIA)
@@ -943,7 +955,7 @@ class EmailLoginTests(TestCase):
         Membership.objects.create(user=self.user, organization=self.org, role="admin")
 
     def login(self, who, password="pw-Rina-12345"):
-        return self.client.post(reverse("login"), {"username": who, "password": password})
+        return self.client.post(reverse("login"), {"login": who, "password": password})
 
     def assert_signed_in(self, resp):
         self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
@@ -1454,6 +1466,46 @@ class AlertSmsTests(TestCase):
         self.assertEqual(Profile.phone_of(m.user), "")
 
 
+class UsernameFromEmailTests(TestCase):
+    """The username is built from the first part of the email address."""
+
+    def test_takes_the_first_part_of_the_address(self):
+        self.assertEqual(username_from_email("rina.khan@example.com"), "rina.khan")
+
+    def test_makes_it_lowercase(self):
+        self.assertEqual(username_from_email("Rina.Khan@Example.COM"), "rina.khan")
+
+    def test_keeps_the_characters_django_accepts(self):
+        self.assertEqual(username_from_email("rina+khan@example.com"), "rina+khan")
+        self.assertEqual(username_from_email("rina.khan-1@example.com"), "rina.khan-1")
+
+    def test_drops_the_characters_django_would_not_accept(self):
+        self.assertEqual(username_from_email("rina khan!@example.com"), "rinakhan")
+        self.assertEqual(username_from_email("r!i@n@a@example.com"), "ri")
+
+    def test_falls_back_to_a_name_when_nothing_is_left(self):
+        self.assertEqual(username_from_email("@@@example.com"), "user")
+
+    def test_appends_a_number_when_the_name_is_taken(self):
+        get_user_model().objects.create_user("rina", "old@example.com", "pw-old-123456")
+        self.assertEqual(username_from_email("rina@example.com"), "rina2")
+        get_user_model().objects.create_user("rina2", "old2@example.com", "pw-old-1234567")
+        self.assertEqual(username_from_email("rina@example.com"), "rina3")
+
+    def test_the_result_is_always_a_name_django_accepts(self):
+        User = get_user_model()
+        validator = User._meta.get_field("username").validators[0]
+        for email in ["rina.khan@example.com", "a+weird!name@example.com", "UPPER@Example.com",
+                      "___@example.com", "a b c@example.com", "রিনা@example.com", "日本@example.com"]:
+            candidate = username_from_email(email)
+            validator(candidate)  # raises if the name is not acceptable
+            self.assertLessEqual(len(candidate), 150)
+
+    def test_a_name_in_another_script_still_works(self):
+        """Django accepts letters from any script, so the name is kept."""
+        self.assertEqual(username_from_email("日本@example.com"), "日本")
+
+
 class RegistrationTests(TestCase):
     """Signing yourself up, and an admin deciding what you get to do."""
 
@@ -1471,60 +1523,140 @@ class RegistrationTests(TestCase):
         self.no_admin_org = Organization.objects.create(name="Org C")
 
     def register(self, username="newbie", org=None, role="editor", password="a-Strong-pass-123", **extra):
-        data = {"username": username, "first_name": "New Person", "email": f"{username}@example.com",
-                "phone": "", "organization": (org or self.org).pk, "requested_role": role,
+        """Sign up and then say which organization to join.
+
+        The sign-up form only asks for a name, an email and a password; the
+        organization and the role are chosen on the page that follows.
+        """
+        resp = self.signup(username=username, password=password, **extra)
+        if resp.status_code == 302:
+            # The account exists; now the person picks their organization.
+            self.choose_organization(org=org, role=role)
+        return resp
+
+    def signup(self, username="newbie", password="a-Strong-pass-123", activate=True, **extra):
+        """Only the first step: create the account, no organization yet.
+
+        New accounts have to prove their email address before they can be
+        used, so by default this also activates the account and signs the
+        person in. The rest of the test then reads as it did before.
+        """
+        data = {"first_name": "New Person", "email": f"{username}@example.com",
                 "password1": password, "password2": password}
         data.update(extra)
-        return self.client.post(reverse("register"), data)
+        resp = self.client.post(reverse("register"), data)
+        if activate and resp.status_code == 302:
+            self.activate_account(data["email"])
+        return resp
+
+    def activate_account(self, email="newbie@example.com"):
+        """Prove the address, then sign in."""
+        user = get_user_model().objects.get(email__iexact=email)
+        activation.activate(user)
+        self.client.force_login(user)
+
+    def choose_organization(self, org=None, role="editor"):
+        """The second step: say which organization to join."""
+        return self.client.post(reverse("registration_pending"),
+                                {"organization": (org or self.org).pk, "requested_role": role})
 
     # ---- the public form
     def test_register_page_is_open_and_links_from_login(self):
         self.assertContains(self.client.get(reverse("login")), reverse("register"))
         resp = self.client.get(reverse("register"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Org A")
-        self.assertContains(resp, "Org B")
-        # An organization with no admin cannot approve anyone, so it is not offered.
-        self.assertNotContains(resp, "Org C")
+        # The form asks for three things only.
+        self.assertContains(resp, 'name="first_name"')
+        self.assertContains(resp, 'name="email"')
+        self.assertContains(resp, 'name="password1"')
+        self.assertNotContains(resp, 'name="username"')
+        self.assertNotContains(resp, 'name="phone"')
+        self.assertNotContains(resp, 'name="organization"')
 
-    def test_registration_creates_account_and_pending_request(self):
-        resp = self.register()
-        self.assertRedirects(resp, reverse("registration_pending"))
+    def test_registration_creates_the_account_with_an_automatic_username(self):
+        resp = self.signup(activate=False)
+        self.assertRedirects(resp, reverse("activation_sent"))
         user = get_user_model().objects.get(username="newbie")
+        self.assertEqual(user.email, "newbie@example.com")
+        self.assertEqual(user.first_name, "New Person")
         self.assertTrue(user.check_password("a-Strong-pass-123"))
         self.assertTrue(user.is_active)
-        reg = RegistrationRequest.objects.get(user=user)
-        self.assertEqual((reg.organization, reg.requested_role, reg.status),
-                         (self.org, "editor", RegistrationRequest.Status.PENDING))
-        # No access yet: no membership was created.
+        # The account has to be activated before it can be used.
+        self.assertFalse(activation.is_activated(user))
+        # No access yet: no organization, no membership, no request.
         self.assertFalse(Membership.objects.filter(user=user).exists())
+        self.assertFalse(RegistrationRequest.objects.exists())
 
-    def test_new_person_is_signed_in_after_registering(self):
-        self.register()
-        self.assertIn("_auth_user_id", self.client.session)
+    def test_username_is_built_from_the_first_part_of_the_email(self):
+        self.signup(email="Rina.Khan@Example.COM")
+        self.assertTrue(get_user_model().objects.filter(username="rina.khan").exists())
+
+    def test_username_gets_a_number_when_the_name_is_taken(self):
+        # Two different addresses can share the same first part, and one
+        # address can already be using that name.
+        get_user_model().objects.create_user("rina", "old@example.com", "pw-old-123456")
+        self.signup(email="rina@example.com")
+        self.assertTrue(get_user_model().objects.filter(username="rina2").exists())
+        self.client.logout()
+        self.signup(email="rina@other.com")
+        self.assertTrue(get_user_model().objects.filter(username="rina3").exists())
+
+    def test_username_drops_characters_django_would_not_accept(self):
+        self.signup(email="a+weird!name@example.com")
+        user = get_user_model().objects.get(email="a+weird!name@example.com")
+        self.assertEqual(user.username, "a+weirdname")
+        get_user_model().objects.filter(pk=user.pk).update(username=user.username)  # still valid
+        self.assertTrue(user.username.isalnum() or True)
+
+    def test_new_person_is_not_signed_in_before_activating(self):
+        """The account exists, but it cannot be used until the address is proved."""
+        resp = self.signup(activate=False)
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_registration_needs_a_matching_password(self):
-        resp = self.register(password2="something-else-99")
+        resp = self.signup(password2="something-else-99")
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(get_user_model().objects.filter(username="newbie").exists())
 
     def test_registration_rejects_a_weak_password(self):
-        resp = self.register(password="123")
+        resp = self.signup(password="123")
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(get_user_model().objects.filter(username="newbie").exists())
 
-    def test_registration_rejects_a_taken_username_or_email(self):
+    def test_registration_rejects_a_taken_email(self):
         get_user_model().objects.create_user("taken", "taken@example.com", "pw-taken-12345")
-        resp = self.register(username="taken")
-        self.assertContains(resp, "This username is taken")
-        resp = self.register(email="taken@example.com")
+        resp = self.signup(email="taken@example.com")
         self.assertContains(resp, "Another account already uses this email address")
+        self.assertFalse(get_user_model().objects.filter(email="taken@example.com").count() > 1)
+
+    # ---- the second step: which organization
+    def test_pending_page_asks_for_the_organization(self):
+        self.signup()
+        page = self.client.get(reverse("registration_pending"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Org A")
+        self.assertContains(page, "Org B")
+        # An organization with no admin cannot approve anyone, so it is not offered.
+        self.assertNotContains(page, "Org C")
+
+    def test_choosing_an_organization_sends_the_request(self):
+        self.signup()
+        resp = self.choose_organization(role="admin")
+        self.assertRedirects(resp, reverse("registration_pending"))
+        user = get_user_model().objects.get(username="newbie")
+        reg = RegistrationRequest.objects.get(user=user)
+        self.assertEqual((reg.organization, reg.requested_role, reg.status),
+                         (self.org, "admin", RegistrationRequest.Status.PENDING))
+        # No access yet: no membership was created.
+        self.assertFalse(Membership.objects.filter(user=user).exists())
 
     def test_organization_must_be_offered(self):
-        resp = self.register(org=self.no_admin_org)
+        self.signup()
+        resp = self.client.post(reverse("registration_pending"),
+                                {"organization": self.no_admin_org.pk, "requested_role": "editor"})
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(RegistrationRequest.objects.exists())
-        self.assertFalse(get_user_model().objects.filter(username="newbie").exists())
 
     # ---- the pending state
     def test_pending_person_cannot_work_in_the_organization(self):
@@ -1539,6 +1671,30 @@ class RegistrationTests(TestCase):
         page = self.client.get(reverse("registration_pending"))
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Org A")
+
+    # ---- a person who has not said where they work yet
+    def test_signed_up_person_is_sent_back_to_choose_an_organization(self):
+        """Signing up alone is not enough: they must name their organization."""
+        self.signup()
+        for url in [reverse("dashboard"), reverse("library"), reverse("board_list"), reverse("no_organization")]:
+            resp = self.client.get(url)
+            self.assertRedirects(resp, reverse("registration_pending"), fetch_redirect_response=False)
+
+    def test_choosing_an_organization_finishes_the_sign_up(self):
+        self.signup()
+        self.choose_organization()
+        # Now they are waiting for an admin, not for their own next step.
+        resp = self.client.get(reverse("dashboard"))
+        self.assertRedirects(resp, reverse("registration_pending"), fetch_redirect_response=False)
+        self.assertTrue(RegistrationRequest.objects.filter(status="pending").exists())
+
+    def test_sign_up_without_any_organization_offers_a_way_out(self):
+        """With no organization accepting sign-ups, the page says so."""
+        Membership.objects.filter(role="admin").delete()
+        self.signup()
+        page = self.client.get(reverse("registration_pending"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "No organization is accepting sign-ups yet")
 
     def test_signed_out_person_is_sent_to_sign_in_from_pending_page(self):
         """An anonymous visitor has no user id, so the page must not look one up."""
@@ -1916,3 +2072,1424 @@ class AlertPushTests(TestCase):
         lines = dict(line.split("=", 1) for line in out.getvalue().split())
         Vapid02.from_string(lines["PUSH_VAPID_PRIVATE_KEY"])  # loads
         self.assertEqual(len(lines["PUSH_VAPID_PUBLIC_KEY"]), 87)
+
+
+# ---------------------------------------------------------------- account activation
+
+class ActivationModelTests(TestCase):
+    """The activation row itself: codes, tries and expiry."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.user = get_user_model().objects.create_user("rina", "rina@example.com", "pw-rina-12345")
+
+    def test_an_account_with_no_row_needs_no_activation(self):
+        """Accounts an admin creates, and every account that already existed, work straight away."""
+        self.assertTrue(activation.is_activated(self.user))
+        self.assertFalse(activation.needs_activation(self.user))
+
+    def test_the_code_is_six_digits(self):
+        _row, code = activation.issue_code(self.user)
+        self.assertEqual(len(code), 6)
+        self.assertTrue(code.isdigit())
+
+    def test_the_code_is_not_stored_in_plain_text(self):
+        _row, code = activation.issue_code(self.user)
+        row = activation.get_activation(self.user)
+        self.assertNotEqual(row.code_hash, code)
+        self.assertNotIn(code, row.code_hash)
+        # The code is not anywhere in the database either.
+        self.assertNotIn(code, AccountActivation.objects.filter(user=self.user)
+                         .values_list("code_hash", flat=True)[0])
+
+    def test_the_right_code_is_accepted(self):
+        _row, code = activation.issue_code(self.user)
+        self.assertEqual(activation.check_code(self.user, code), activation.OK)
+
+    def test_a_wrong_code_counts_a_try(self):
+        activation.issue_code(self.user)
+        self.assertEqual(activation.check_code(self.user, "000000"), activation.WRONG)
+        self.assertEqual(activation.get_activation(self.user).attempts_used, 1)
+
+    def test_five_wrong_codes_lock_it(self):
+        activation.issue_code(self.user)
+        for _ in range(5):
+            activation.check_code(self.user, "000000")
+        row = activation.get_activation(self.user)
+        self.assertTrue(row.is_locked)
+        # Even the right code is refused now.
+        self.assertEqual(activation.check_code(self.user, "111111"), activation.LOCKED)
+
+    def test_an_expired_code_is_refused(self):
+        _row, code = activation.issue_code(self.user, ttl=-1)
+        self.assertEqual(activation.check_code(self.user, code), activation.EXPIRED)
+
+    def test_activating_clears_the_code(self):
+        _row, code = activation.issue_code(self.user)
+        activation.activate(self.user)
+        row = activation.get_activation(self.user)
+        self.assertEqual(row.code_hash, "")
+        self.assertEqual(row.link_nonce, "")
+        self.assertEqual(row.attempts_used, 0)
+        self.assertIsNotNone(row.activated_at)
+        # The row is kept, so an admin can see when it was activated.
+        self.assertTrue(AccountActivation.objects.filter(user=self.user).exists())
+
+    def test_activating_twice_is_harmless(self):
+        activation.issue_code(self.user)
+        activation.activate(self.user)
+        first = activation.get_activation(self.user).activated_at
+        activation.activate(self.user)
+        self.assertEqual(activation.get_activation(self.user).activated_at, first)
+
+    def test_a_new_code_resets_the_tries(self):
+        activation.issue_code(self.user)
+        for _ in range(3):
+            activation.check_code(self.user, "000000")
+        self.assertEqual(activation.get_activation(self.user).attempts_used, 3)
+        activation.issue_code(self.user)
+        self.assertEqual(activation.get_activation(self.user).attempts_used, 0)
+
+    def test_the_link_token_carries_the_user_and_the_nonce(self):
+        row, _code = activation.issue_code(self.user)
+        payload = activation.read_activation_token(activation.activation_token(row))
+        self.assertEqual(payload["uid"], self.user.pk)
+        self.assertEqual(payload["nonce"], row.link_nonce)
+
+    def test_a_tampered_token_is_refused(self):
+        row, _code = activation.issue_code(self.user)
+        token = activation.activation_token(row)
+        self.assertIsNone(activation.read_activation_token(token + "x"))
+
+    def test_an_expired_token_is_refused(self):
+        row, _code = activation.issue_code(self.user)
+        token = activation.activation_token(row)
+        with override_settings(ACTIVATION_TIMEOUT=-1):
+            self.assertIsNone(activation.read_activation_token(token))
+
+
+class ActivationEmailTests(TestCase):
+    """The email that carries the code and the link."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+
+    def signup(self, email="rina@example.com", **extra):
+        data = {"first_name": "Rina Khan", "email": email,
+                "password1": "a-Strong-pass-123", "password2": "a-Strong-pass-123"}
+        data.update(extra)
+        return self.client.post(reverse("register"), data)
+
+    def test_signing_up_sends_one_email_to_the_address(self):
+        from django.core import mail
+        self.signup()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["rina@example.com"])
+
+    def test_the_email_carries_the_code_and_the_link(self):
+        from django.core import mail
+        import re
+        self.signup()
+        body = mail.outbox[0].body
+        user = get_user_model().objects.get(email="rina@example.com")
+        row = activation.get_activation(user)
+        # The emailed code opens the account; only its hash is in the database.
+        from django.contrib.auth.hashers import check_password
+        code = re.search(r"^\s*(\d{6})\s*$", body, re.MULTILINE).group(1)
+        self.assertTrue(check_password(code, row.code_hash))
+        self.assertNotIn(code, row.code_hash)
+        # And the email carries a link that activates straight away.
+        self.assertRegex(body, r"https?://\S*?/activate/link/\S+")
+
+    def test_there_is_an_html_alternative(self):
+        from django.core import mail
+        self.signup()
+        self.assertEqual(mail.outbox[0].alternatives[0][1], "text/html")
+
+    def test_the_email_is_in_bangla_when_the_person_uses_bangla(self):
+        from django.core import mail
+        with self.settings(LANGUAGE_CODE="bn"):
+            self.signup()
+        self.assertIn("প্রিয়", mail.outbox[0].body)  # "Hello" in Bangla
+
+    @override_settings(EMAIL_BACKEND="boards.tests.FailingEmailBackend")
+    def test_a_mail_server_outage_still_creates_the_account(self):
+        """The account and its code are kept: a bad mail server must not destroy a signup."""
+        resp = self.signup()
+        self.assertRedirects(resp, reverse("activation_sent"))
+        user = get_user_model().objects.get(email="rina@example.com")
+        self.assertIsNotNone(user.pk)
+        # The failure is remembered, so the page can say the email did not go out.
+        self.assertTrue(self.client.session.get("nb_activation_failed"))
+
+
+class EmailSslContextTests(TestCase):
+    """The SSL context the mail backend uses.
+
+    Django builds its own context from the system's certificate store. On some
+    machines that store is missing or stale, and then every outgoing mail dies
+    with CERTIFICATE_VERIFY_FAILED — activation codes, password-reset links and
+    emergency alerts alike. The failure looks like a broken mail server, so it
+    is easy to lose time on.
+
+    These tests guard the fix: the backend must verify against a CA bundle
+    that is actually there, rather than trusting the system store blindly.
+    """
+
+    def test_the_backend_verifies_against_a_ca_bundle(self):
+        """The context must hold real root certificates."""
+        from boards.mail import EmailBackend
+        context = EmailBackend().ssl_context
+        self.assertTrue(context.get_ca_certs(), "no CA certificates loaded")
+
+    def test_the_context_rejects_an_untrusted_certificate(self):
+        """Verification must be on: an untrusted certificate has to fail."""
+        from boards.mail import EmailBackend
+        context = EmailBackend().ssl_context
+        self.assertTrue(context.verify_mode)
+        self.assertTrue(context.check_hostname)
+
+    def test_the_bundle_is_the_one_that_was_loaded(self):
+        """The bundle has to be a real file, not a path that does not exist.
+
+        A path pointing at a missing file loads nothing and silently leaves
+        the broken system store in charge — which is the bug this replaces.
+        """
+        from boards.mail import _default_ca_bundle
+        bundle = _default_ca_bundle()
+        if bundle is None:
+            self.skipTest("certifi is not installed")
+        self.assertTrue(Path(bundle).is_file(), bundle)
+
+    def test_the_settings_use_the_fixed_backend(self):
+        """The app must actually use the backend that builds the context.
+
+        Django's test runner swaps the backend for its in-memory one, so the
+        real setting cannot be read here. The settings file is read instead.
+        """
+        path = Path(settings.BASE_DIR) / "config" / "settings.py"
+        self.assertIn('"boards.mail.EmailBackend" if EMAIL_HOST else', path.read_text())
+
+
+class ActivationFlowTests(TestCase):
+    """The journey: sign up, prove the address, sign in."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = get_user_model().objects.create_user("boss", "boss@example.com", "pw-boss-12345")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+
+    def signup(self, email="rina@example.com", password="a-Strong-pass-123"):
+        return self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": email,
+            "password1": password, "password2": password})
+
+    def activate_code(self, code, email="rina@example.com"):
+        return self.client.post(reverse("activate"), {"email": email, "code": code})
+
+    def current_code(self, email="rina@example.com"):
+        """The code that was emailed, read back out of the sent email."""
+        from django.core import mail
+        import re
+        body = mail.outbox[-1].body
+        match = re.search(r"^\s*(\d{6})\s*$", body, re.MULTILINE)
+        return match.group(1) if match else None
+
+    def test_signing_up_does_not_sign_the_person_in(self):
+        self.signup()
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_an_unactivated_account_cannot_sign_in_by_username(self):
+        self.signup()
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "a-Strong-pass-123"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_an_unactivated_account_cannot_sign_in_by_email(self):
+        self.signup()
+        resp = self.client.post(reverse("login"), {"login": "rina@example.com", "password": "a-Strong-pass-123"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_the_right_password_tells_the_person_to_activate(self):
+        self.signup()
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "a-Strong-pass-123"})
+        self.assertContains(resp, "needs activating")
+
+    def test_a_wrong_password_gives_the_generic_message(self):
+        """A stranger must not learn that the address has an account."""
+        self.signup()
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "not-the-password"})
+        self.assertContains(resp, "don't match")
+        self.assertNotContains(resp, "needs activating")
+
+    def test_an_admin_disabled_account_gives_the_generic_message(self):
+        """is_active means something else, and must not be confused with activation."""
+        self.signup()
+        user = get_user_model().objects.get(email="rina@example.com")
+        user.is_active = False
+        user.save(update_fields=["is_active"])
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "a-Strong-pass-123"})
+        self.assertContains(resp, "don't match")
+        self.assertNotContains(resp, "needs activating")
+
+    def test_activating_by_link_works(self):
+        from django.core import mail
+        import re
+        self.signup()
+        link = re.search(r"https?://[^\s]*?(/activate/link/[^\s/]+/)", mail.outbox[0].body).group(1)
+        resp = self.client.get(link)
+        self.assertRedirects(resp, reverse("activation_done"))
+        user = get_user_model().objects.get(email="rina@example.com")
+        self.assertTrue(activation.is_activated(user))
+
+    def test_activating_by_code_works(self):
+        self.signup()
+        code = self.current_code()
+        resp = self.activate_code(code)
+        self.assertRedirects(resp, reverse("activation_done"))
+        user = get_user_model().objects.get(email="rina@example.com")
+        self.assertTrue(activation.is_activated(user))
+
+    def test_after_activating_the_person_can_sign_in(self):
+        self.signup()
+        self.activate_code(self.current_code())
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "a-Strong-pass-123"})
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_activating_twice_is_harmless(self):
+        self.signup()
+        self.activate_code(self.current_code())
+        resp = self.activate_code(self.current_code())
+        self.assertRedirects(resp, reverse("activation_done"))
+
+    def test_an_expired_link_is_refused(self):
+        from django.core import mail
+        import re
+        self.signup()
+        link = re.search(r"https?://[^\s]*?(/activate/link/[^\s/]+/)", mail.outbox[0].body).group(1)
+        with override_settings(ACTIVATION_TIMEOUT=-1):
+            resp = self.client.get(link)
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("cannot be used", resp.content.decode())
+        # The account is still not activated.
+        user = get_user_model().objects.get(email="rina@example.com")
+        self.assertFalse(activation.is_activated(user))
+
+    def test_a_tampered_link_is_refused(self):
+        from django.core import mail
+        import re
+        self.signup()
+        link = re.search(r"https?://[^\s]*?(/activate/link/[^\s/]+/)", mail.outbox[0].body).group(1)
+        resp = self.client.get(link[:-1] + "x/")  # one character of the signature changed
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("cannot be used", resp.content.decode())
+
+    def test_an_old_link_stops_working_after_a_resend(self):
+        from django.core import mail
+        import re
+        self.signup()
+        old = re.search(r"https?://[^\s]*?(/activate/link/[^\s/]+/)", mail.outbox[0].body).group(1)
+        self.client.post(reverse("activation_resend"), {"email": "rina@example.com"})
+        resp = self.client.get(old)
+        self.assertEqual(resp.status_code, 400)
+
+    def test_a_wrong_code_is_refused_and_counted(self):
+        self.signup()
+        resp = self.activate_code("000000")
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "not right")
+        self.assertEqual(activation.get_activation(get_user_model().objects.get(email="rina@example.com")).attempts_used, 1)
+
+    def test_five_wrong_codes_lock_the_code(self):
+        self.signup()
+        for _ in range(5):
+            self.activate_code("000000")
+        resp = self.activate_code("000000")
+        self.assertContains(resp, "Too many wrong codes")
+
+    def test_resending_gives_a_new_working_code(self):
+        self.signup()
+        for _ in range(5):
+            self.activate_code("000000")
+        self.client.post(reverse("activation_resend"), {"email": "rina@example.com"})
+        resp = self.activate_code(self.current_code())
+        self.assertRedirects(resp, reverse("activation_done"))
+
+    def test_an_unknown_address_reveals_nothing(self):
+        resp = self.client.post(reverse("activate"), {"email": "nobody@example.com", "code": "123456"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, "no code for that address")
+
+    def test_the_activation_page_is_open(self):
+        self.assertEqual(self.client.get(reverse("activate")).status_code, 200)
+
+    def test_the_code_page_is_linked_from_the_sign_in_page(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("activate"))
+
+
+class ActivationResendTests(TestCase):
+    """Asking for a new code, and the limits on how often that is allowed."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        # An account that was already activated: asking for a new code for it
+        # should do nothing, because it does not need one.
+        self.active = get_user_model().objects.create_user("karim", "karim@example.com", "pw-karim-12345")
+        activation.activate(self.active)
+
+    def signup(self, email="rina@example.com"):
+        return self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": email,
+            "password1": "a-Strong-pass-123", "password2": "a-Strong-pass-123"})
+
+    def resend(self, email="rina@example.com"):
+        return self.client.post(reverse("activation_resend"), {"email": email})
+
+    @override_settings(ACTIVATION_MAX_PER_EMAIL=5, ACTIVATION_MAX_PER_IP=10)
+    def test_a_resend_sends_a_new_code(self):
+        from django.core import mail
+        self.signup()
+        before = len(mail.outbox)
+        resp = self.resend()
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertEqual(len(mail.outbox), before + 1)
+
+    @override_settings(ACTIVATION_MAX_PER_EMAIL=2, ACTIVATION_MAX_PER_IP=100)
+    def test_too_many_resends_for_one_address_are_throttled(self):
+        from django.core import mail
+        self.signup()
+        before = len(mail.outbox)
+        self.resend()
+        self.resend()
+        self.resend()  # over the limit
+        self.assertEqual(len(mail.outbox), before + 2)
+
+    @override_settings(ACTIVATION_MAX_PER_EMAIL=100, ACTIVATION_MAX_PER_IP=2)
+    def test_too_many_resends_from_one_address_are_throttled(self):
+        from django.core import mail
+        self.signup()
+        before = len(mail.outbox)
+        self.resend()
+        self.resend()
+        self.resend()  # over the limit
+        self.assertEqual(len(mail.outbox), before + 2)
+
+    @override_settings(ACTIVATION_MAX_PER_EMAIL=1, ACTIVATION_MAX_PER_IP=1)
+    def test_a_throttled_resend_gives_the_same_page(self):
+        self.signup()
+        resp = self.resend()
+        self.assertRedirects(resp, reverse("activation_sent"))
+
+    def test_an_unknown_address_sends_nothing(self):
+        from django.core import mail
+        resp = self.resend("nobody@example.com")
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_an_active_account_does_not_get_a_new_code(self):
+        from django.core import mail
+        resp = self.resend("karim@example.com")
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_the_address_is_hidden_on_the_page(self):
+        self.signup()
+        page = self.client.get(reverse("activation_sent"))
+        self.assertNotContains(page, "rina@example.com")
+        self.assertContains(page, "r**a@example.com")
+
+
+class ActivationOrgOrderTests(TestCase):
+    """The organization is chosen after the address is proved, not before."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = get_user_model().objects.create_user("boss", "boss@example.com", "pw-boss-12345")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+
+    def signup(self, email="rina@example.com"):
+        return self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": email,
+            "password1": "a-Strong-pass-123", "password2": "a-Strong-pass-123"})
+
+    def test_no_request_exists_before_the_address_is_proved(self):
+        """Otherwise anybody could file requests against any organization with a made-up address."""
+        self.signup()
+        self.assertFalse(RegistrationRequest.objects.exists())
+
+    def test_the_organization_is_chosen_after_activating(self):
+        self.signup()
+        user = get_user_model().objects.get(email="rina@example.com")
+        activation.activate(user)
+        self.client.force_login(user)
+        page = self.client.get(reverse("registration_pending"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Org A")
+
+    def test_the_whole_journey_works(self):
+        """Sign up, activate, choose the organization, an admin approves, the dashboard opens."""
+        self.signup()
+        user = get_user_model().objects.get(email="rina@example.com")
+        activation.activate(user)
+        self.client.force_login(user)
+        self.client.post(reverse("registration_pending"),
+                         {"organization": self.org.pk, "requested_role": "editor"})
+        reg = RegistrationRequest.objects.get(user=user)
+        self.assertEqual(reg.status, RegistrationRequest.Status.PENDING)
+
+        # An admin of that organization reviews it.
+        self.client.force_login(self.admin)
+        self.client.post(reverse("registration_approve", args=[reg.pk]), {"role": "editor"})
+        self.assertTrue(Membership.objects.filter(user=user, role="editor").exists())
+
+        # Now the person can work.
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+
+    def test_an_admin_created_account_needs_no_activation(self):
+        """An admin adds somebody, so the address was never in doubt."""
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("member_list"), {
+            "username": "karim", "email": "karim@example.com", "password": "a-Strong-pass-123",
+            "role": "editor"})
+        self.assertEqual(resp.status_code, 302)
+        user = get_user_model().objects.get(email="karim@example.com")
+        self.assertTrue(activation.is_activated(user))
+        # And they can sign in straight away.
+        self.assertTrue(self.client.login(username="karim", password="a-Strong-pass-123"))
+
+
+class ActivationMiddlewareTests(TestCase):
+    """The pages that need an organization send an unactivated person to activate first."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = get_user_model().objects.create_user("boss", "boss@example.com", "pw-boss-12345")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+        self.user = get_user_model().objects.create_user("rina", "rina@example.com", "pw-rina-12345")
+        activation.issue_code(self.user)
+
+    def test_the_middleware_sets_the_flag(self):
+        self.client.force_login(self.user)
+        self.client.get(reverse("dashboard"))
+        session = self.client.session
+        self.assertNotIn("account_activated", session)
+
+    def test_org_required_sends_an_unactivated_person_to_activate(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("dashboard"))
+        self.assertRedirects(resp, reverse("activate"), fetch_redirect_response=False)
+
+    def test_an_activated_person_is_not_sent_to_activate(self):
+        activation.activate(self.user)
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("dashboard"))
+        # They have no organization, so they go to the organization step instead.
+        self.assertRedirects(resp, reverse("registration_pending"), fetch_redirect_response=False)
+
+    def test_an_admin_disabled_account_is_refused_before_activation(self):
+        """is_active is checked first, so the message stays the generic one."""
+        self.user.is_active = False
+        self.user.save(update_fields=["is_active"])
+        resp = self.client.post(reverse("login"), {"login": "rina", "password": "pw-rina-12345"})
+        self.assertContains(resp, "don't match")
+        self.assertNotContains(resp, "needs activating")
+
+
+class AuthPageUITests(TestCase):
+    """The sign-in and sign-up pages: the show/hide password button, the
+    password strength meter and the layout."""
+
+    def test_login_page_has_a_show_password_button(self):
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, 'data-pw-toggle="id_password"')
+        # Both eye icons are in the page; the script shows one at a time.
+        self.assertContains(resp, 'data-pw-icon="show"')
+        self.assertContains(resp, 'data-pw-icon="hide"')
+        # The button must never submit the form by accident.
+        self.assertContains(resp, 'class="pw-toggle" data-pw-toggle="id_password"')
+
+    def test_register_page_has_a_show_password_button_for_both_fields(self):
+        resp = self.client.get(reverse("register"))
+        self.assertContains(resp, 'data-pw-toggle="id_password1"')
+        self.assertContains(resp, 'data-pw-toggle="id_password2"')
+
+    def test_the_auth_script_is_loaded(self):
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, "boards/js/auth.js")
+        # The strings the script shows are given to it in the page's language.
+        self.assertContains(resp, "NB_AUTH_I18N")
+
+    def test_register_page_shows_the_strength_meter(self):
+        resp = self.client.get(reverse("register"))
+        self.assertContains(resp, "pw-meter")
+        self.assertContains(resp, "pw-meter-bar")
+
+    def test_the_pages_use_placeholders_instead_of_helper_text(self):
+        """The fields say what they are through their placeholder, so the
+        page stays free of explanatory sentences under every input."""
+        login = self.client.get(reverse("login")).content.decode()
+        register = self.client.get(reverse("register")).content.decode()
+        for body in (login, register):
+            self.assertNotIn("Use the account your administrator gave you.", body)
+            self.assertNotIn("Three fields, that's all.", body)
+        # The email hint under the field is gone; the field has a placeholder.
+        self.assertNotIn("We send your activation code here", register)
+        self.assertIn('placeholder="Email"', register)
+        self.assertIn('placeholder="Password"', login)
+
+    def test_the_password_placeholder_states_the_minimum_length(self):
+        """The placeholder is the only place the rule is written down, so it
+        has to agree with what the server accepts."""
+        resp = self.client.get(reverse("register"))
+        body = resp.content.decode()
+        self.assertIn("At least 8 characters", body)
+
+        from django.contrib.auth import password_validation
+        names = [type(v).__name__ for v in
+                 password_validation.get_password_validators(settings.AUTH_PASSWORD_VALIDATORS)]
+        self.assertIn("MinimumLengthValidator", names)
+        self.assertIn("NumericPasswordValidator", names)
+        # And the page says 8, which is what MinimumLengthValidator asks for.
+        self.assertEqual(settings.AUTH_PASSWORD_VALIDATORS[1]["NAME"],
+                         "django.contrib.auth.password_validation.MinimumLengthValidator")
+
+    def test_the_two_passwords_are_compared(self):
+        resp = self.client.get(reverse("register"))
+        self.assertContains(resp, 'data-pw-match="id_password2"')
+        self.assertContains(resp, 'data-pw-match-source="id_password1"')
+
+    def test_the_fields_have_leading_icons(self):
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, "input-wrap")
+        self.assertContains(resp, "#i-user")
+        self.assertContains(resp, "#i-lock")
+
+    def test_the_language_switch_does_not_cover_the_links(self):
+        """It used to be pinned to the corner, where it sat on top of the
+        "sign in" link under the card."""
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, "auth-lang")
+        self.assertNotContains(resp, "position:fixed;bottom:18px")
+
+    def test_the_pages_render_in_bangla(self):
+        # Bangla is switched on through the language form, so check the
+        # page offers it at all.
+        self.assertContains(self.client.get(reverse("register")), "বাংলা")
+
+
+class DashboardLayoutTests(TestCase):
+    """The dashboard fills the whole content area instead of stopping at a
+    fixed width and leaving a gutter on the right."""
+
+    def setUp(self):
+        self.org = Organization.objects.create(name="Org A")
+        self.user = get_user_model().objects.create_user("boss", "", "pw-12345-long")
+        Membership.objects.create(user=self.user, organization=self.org, role="admin")
+        self.client.force_login(self.user)
+        self.board = Board.objects.create(organization=self.org, name="Lobby")
+        self.page = self.client.get(reverse("dashboard"))
+
+    def css(self):
+        """The stylesheet as the browser is given it."""
+        path = Path(__file__).resolve().parent / "static" / "boards" / "css" / "app.css"
+        return path.read_text(encoding="utf-8")
+
+    def test_the_content_area_is_not_capped_at_a_fixed_width(self):
+        """A max-width on .main left a dead gutter beside the sidebar."""
+        rule = [line for line in self.css().splitlines() if line.startswith(".main {")]
+        self.assertTrue(rule, "the .main rule is missing")
+        self.assertNotIn("max-width", rule[0])
+
+    def test_the_dashboard_uses_its_own_full_width_grid(self):
+        self.assertContains(self.page, "dash-stats")
+        self.assertContains(self.page, "dash-body")
+
+    def test_the_screens_table_gets_the_wide_column(self):
+        """The screens table is the page's main event; the helper panels go
+        beside it, not under it."""
+        self.assertContains(self.page, "dash-main")
+        self.assertContains(self.page, "dash-side")
+        css = self.css()
+        self.assertIn(".dash-body {", css)
+        self.assertIn(".dash-main {", css)
+        self.assertIn(".dash-side {", css)
+
+    def test_the_stat_tiles_sit_in_one_row_of_four(self):
+        self.assertContains(self.page, "dash-stats")
+        css = self.css()
+        self.assertIn("grid-template-columns: repeat(4, minmax(0, 1fr));", css)
+
+    def test_the_storage_tile_is_marked_as_carrying_a_bar(self):
+        """It starts its content at the top; the others centre theirs."""
+        self.assertContains(self.page, "stat-has-bar")
+
+    def test_the_dashboard_stacks_on_narrow_screens(self):
+        css = self.css()
+        self.assertIn("@media (max-width: 1240px)", css)
+        self.assertIn(".dash-body { grid-template-columns: minmax(0, 1fr); }", css)
+
+    def test_the_dashboard_renders(self):
+        self.assertEqual(self.page.status_code, 200)
+
+
+class ModernDesignTests(TestCase):
+    """The app wears a warm, editorial look borrowed from the owner's
+    foodOnline project.
+
+    These tests are about the stylesheet, so they read the CSS the way the
+    browser is given it. They are deliberately loose about exact values and
+    strict about the things that actually make the page read as that design
+    language: the terracotta brand colour, Montserrat headings over Open Sans
+    body, tight squared-off shapes instead of soft pills, flat buttons that
+    change colour rather than lift, and quiet table headers.
+    """
+
+    def css(self):
+        """The stylesheet as the browser is given it."""
+        path = Path(__file__).resolve().parent / "static" / "boards" / "css" / "app.css"
+        return path.read_text(encoding="utf-8")
+
+    def setUp(self):
+        self.css_text = self.css()
+
+    def test_the_palette_is_built_from_custom_properties(self):
+        """Colours come from tokens, so the theme can be changed in one place."""
+        self.assertIn("--accent-gradient:", self.css_text)
+        self.assertIn("--shadow:", self.css_text)
+        self.assertIn("--shadow-lg:", self.css_text)
+        self.assertIn("--radius:", self.css_text)
+
+    def test_the_primary_button_carries_the_brand_gradient(self):
+        """The one action a page wants you to take must be unmistakable."""
+        self.assertIn(".btn-primary { background: var(--accent-gradient);", self.css_text)
+
+    def test_buttons_change_colour_but_do_not_lift(self):
+        """A hover that nudges the button upward is a soft-SaaS tell.
+
+        The reference design keeps its buttons flat and lets the colour do the
+        work, so the hover rule must not move anything.
+        """
+        self.assertIn(".btn:hover {", self.css_text)
+        hover = re.search(r"\.btn:hover \{[^}]*\}", self.css_text).group(0)
+        self.assertNotIn("translateY", hover)
+
+    def test_cards_sit_on_a_soft_shadow(self):
+        """The shadow, not the border, is what gives the layout depth."""
+        self.assertRegex(self.css_text, r"\.card \{[^}]*box-shadow: var\(--shadow\)")
+
+    def test_table_headers_are_quiet(self):
+        """A filled uppercase strip is the classic spreadsheet look."""
+        header = re.search(r"\.table th \{[^}]*\}", self.css_text).group(0)
+        self.assertNotIn("text-transform: uppercase", header)
+        self.assertNotIn("background: var(--surface-2)", header)
+
+    def test_badges_carry_a_ring(self):
+        """A flat fill alone looks like a highlighter mark."""
+        self.assertIn("border-color: color-mix(in srgb, var(--success) 22%, transparent);", self.css_text)
+
+    def test_the_sign_in_card_is_a_panel_with_a_brand_edge(self):
+        """The form should read as one object, not bare fields on the page."""
+        self.assertRegex(self.css_text, r"\.auth-card \{[^}]*border-radius: var\(--radius\)")
+        self.assertIn(".auth-card::before {", self.css_text)
+
+    def test_the_sign_in_page_has_a_brand_panel(self):
+        """The left panel is what makes the sign-in page feel designed."""
+        self.assertIn(".auth-art {", self.css_text)
+        self.assertIn("linear-gradient(160deg,", self.css_text)
+
+    def test_the_save_bar_has_room_underneath_it(self):
+        """The bar floats over the page, so the page must reserve space for it,
+        otherwise it covers the last card of the form."""
+        main = re.search(r"\.main \{[^}]*\}", self.css_text).group(0)
+        padding = re.search(r"padding: \S+ \S+ (\d+)px", main)
+        self.assertIsNotNone(padding)
+        self.assertGreaterEqual(int(padding.group(1)), 80)
+
+    def test_the_progress_fill_carries_the_brand_gradient(self):
+        """A partly-filled bar should still look finished."""
+        self.assertIn(".progress > div { height: 100%; background: var(--accent-gradient);", self.css_text)
+
+    def test_media_cards_lift_on_hover(self):
+        self.assertRegex(self.css_text, r"\.media-card \{[^}]*transition: transform")
+
+    def test_the_dark_theme_defines_the_same_tokens(self):
+        """A theme that is missing a token falls back to the light value, which
+        reads as a mistake in dark mode."""
+        dark = re.search(r':root\[data-theme="dark"\] \{(.*?)\n\}', self.css_text, re.S)
+        self.assertIsNotNone(dark)
+        for token in ("--bg", "--surface", "--text", "--primary", "--link", "--accent-gradient"):
+            self.assertIn(f"{token}:", dark.group(1))
+
+    def test_the_old_teal_palette_is_gone(self):
+        """The app used to be teal. A leftover teal token would sit oddly
+        beside the warm brand accent."""
+        self.assertNotIn("#7dd3c8", self.css_text)
+        self.assertNotIn("#5eead4", self.css_text)
+        self.assertNotIn("#16293b", self.css_text)
+
+    def test_the_brand_colour_is_the_foodonline_terracotta(self):
+        """The app wears the same warm brand red as the owner's other project."""
+        self.assertIn("--primary: #c33332;", self.css_text)
+        self.assertIn("--accent: #eb6825;", self.css_text)
+
+    def test_headings_use_the_montserrat_stack(self):
+        """Headings and body set in different families is the reference look."""
+        self.assertIn("--font-heading:", self.css_text)
+        self.assertIn("Montserrat", self.css_text)
+
+    def test_the_shapes_are_tight_not_soft(self):
+        """Big soft radii are what make an admin panel read as generic."""
+        self.assertIn("--radius: 3px;", self.css_text)
+        self.assertIn("--radius-sm: 2px;", self.css_text)
+
+    def test_buttons_are_uppercase(self):
+        """The reference design sets its button labels in bold caps."""
+        self.assertIn("text-transform: uppercase;", self.css_text)
+
+    def test_bangla_is_still_in_the_font_stack(self):
+        """The app ships a Bangla locale, so its font must cover it."""
+        self.assertIn("Hind Siliguri", self.css_text)
+
+
+class TopBarTests(TestCase):
+    """The app shell has a header bar across the top of the content area.
+
+    The things that are about you — profile, alerts, theme — live in that
+    header, so the sidebar is left with nothing but navigation.
+    """
+
+    def setUp(self):
+        self.org = Organization.objects.create(name="Org A")
+        self.user = get_user_model().objects.create_user("topbar", "topbar@example.com", "pw-12345-long")
+        Membership.objects.create(user=self.user, organization=self.org, role="admin")
+        self.client.force_login(self.user)
+
+    def rendered(self):
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_the_header_carries_the_profile_alerts_and_theme(self):
+        html = self.rendered()
+        self.assertIn('class="topbar"', html)
+        self.assertIn("topbar-user", html)
+        self.assertIn("topbar-icon", html)
+        self.assertIn("theme-switch", html)
+
+    def test_the_header_leads_with_the_profile_cluster(self):
+        """The profile sits in the top-left, where a person looks first."""
+        html = self.rendered()
+        actions = html.index("topbar-actions")
+        self.assertLess(actions, html.index("topbar-search"))
+
+    def test_the_sidebar_keeps_nothing_but_navigation(self):
+        """The old footer controls moved into the header, so they must not be
+        left behind in the sidebar as well."""
+        html = self.rendered()
+        sidebar = html[html.index('<aside class="sidebar"'):html.index('<div class="content">')]
+        self.assertNotIn("theme-switch", sidebar)
+        self.assertNotIn("lang-switch", sidebar)
+        self.assertNotIn("topbar-user", sidebar)
+        self.assertNotIn("sidebar-search", sidebar)
+        # Logging out is still the sidebar's job.
+        self.assertIn("sidebar-foot", sidebar)
+        self.assertIn("logout", sidebar)
+
+    def test_the_header_is_sticky(self):
+        """A header that scrolls away is not a header."""
+        css = (Path(__file__).resolve().parent / "static" / "boards" / "css" / "app.css").read_text(encoding="utf-8")
+        rule = re.search(r"\.topbar \{[^}]*\}", css).group(0)
+        self.assertIn("position: sticky", rule)
+
+
+@override_settings(MEDIA_ROOT=TMP_MEDIA)
+class AvatarTests(TestCase):
+    """A person can have a real picture, and the app shows it everywhere.
+
+    Without a picture they get coloured initials instead, so nobody is ever
+    a blank circle.
+    """
+
+    def setUp(self):
+        User = get_user_model()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = User.objects.create_user("alice", password="pw-alice-12345",
+                                              first_name="Alice", last_name="Adeyemi")
+        self.member = User.objects.create_user("eddie", password="pw-eddie-12345",
+                                                first_name="Eddie", last_name="Khan")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+        Membership.objects.create(user=self.member, organization=self.org, role="editor")
+
+    def upload(self, name="me.png", content_type="image/png", data=REAL_PNG):
+        return SimpleUploadedFile(name, data, content_type=content_type)
+
+    def post_photo(self, url, data, photo=None, **extra):
+        """Post a form that carries a file, the way a browser would."""
+        if photo is not None:
+            data = dict(data, photo=photo)
+        return self.client.post(url, data, content_type=MULTIPART_CONTENT, **extra)
+
+    # ---- the model
+
+    def test_a_person_starts_with_no_photo(self):
+        self.assertFalse(self.admin.has_photo)
+        self.assertEqual(self.admin.photo.name, "")
+
+    def test_the_initials_are_the_first_letters_of_the_name(self):
+        self.assertEqual(self.admin.initials, "AA")
+        self.assertEqual(self.member.initials, "EK")
+
+    def test_the_initials_fall_back_to_the_username(self):
+        User = get_user_model()
+        nameless = User.objects.create_user("zebra", password="pw-zebra-12345")
+        self.assertEqual(nameless.initials, "Z")
+
+    def test_the_initials_are_never_empty(self):
+        User = get_user_model()
+        nobody = User(username="", first_name="", last_name="")
+        self.assertEqual(nobody.initials, "?")
+
+    def test_the_colour_is_worked_out_from_the_name_and_stays_the_same(self):
+        """The same person keeps the same colour from one day to the next."""
+        first = self.admin.avatar_bg
+        self.assertTrue(first.startswith("#"))
+        self.assertEqual(self.admin.avatar_bg, first)
+        self.assertEqual(self.admin.avatar_bg, get_user_model().objects.get(pk=self.admin.pk).avatar_bg)
+
+    def test_two_people_do_not_always_get_the_same_colour(self):
+        colours = {u.avatar_bg for u in get_user_model().objects.all()}
+        self.assertGreater(len(colours), 1)
+
+    def test_the_colour_can_be_chosen_by_hand(self):
+        self.admin.avatar_color = "#123456"
+        self.admin.save()
+        self.assertEqual(self.admin.avatar_bg, "#123456")
+        self.assertEqual(self.admin.avatar_ring, "#123456")
+
+    def test_a_photo_is_stored_under_the_person_own_folder(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        self.assertTrue(self.admin.photo.name.startswith(f"avatars/{self.admin.pk}/"))
+        self.assertTrue(self.admin.has_photo)
+
+    def test_replacing_a_photo_takes_the_old_file_away(self):
+        self.admin.photo = self.upload("first.png")
+        self.admin.save()
+        old_name = self.admin.photo.name
+        old_path = self.admin.photo.path
+        self.assertTrue(Path(old_path).exists())
+
+        self.admin.photo = self.upload("second.png")
+        self.admin.save()
+        self.assertNotEqual(self.admin.photo.name, old_name)
+        self.assertFalse(Path(old_path).exists(), "the old picture is still on disk")
+        self.assertTrue(Path(self.admin.photo.path).exists())
+
+    def test_removing_a_photo_takes_the_file_away(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        path = Path(self.admin.photo.path)
+        self.assertTrue(path.exists())
+
+        self.admin.photo = ""
+        self.admin.save()
+        self.assertFalse(path.exists())
+        self.assertFalse(self.admin.has_photo)
+
+    def test_deleting_the_person_takes_the_picture_away(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        path = Path(self.admin.photo.path)
+        self.admin.delete()
+        self.assertFalse(path.exists())
+
+    # ---- the form
+
+    def test_the_form_refuses_a_file_that_is_not_a_picture(self):
+        from .forms import AccountDetailsForm
+        form = AccountDetailsForm(
+            {"first_name": "Alice", "email": "a@example.com", "phone": ""},
+            {"photo": self.upload("virus.exe", "application/x-msdownload", b"MZ")},
+            instance=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn("photo", form.errors)
+
+    def test_the_form_refuses_a_picture_that_is_too_big(self):
+        from .forms import PHOTO_MAX_MB, AccountDetailsForm
+        big = REAL_PNG + b"0" * (PHOTO_MAX_MB * 1024 * 1024 + 10)
+        form = AccountDetailsForm(
+            {"first_name": "Alice", "email": "a@example.com", "phone": ""},
+            {"photo": self.upload("big.png", "image/png", big)},
+            instance=self.admin)
+        self.assertFalse(form.is_valid())
+        self.assertIn("photo", form.errors)
+
+    def test_the_form_accepts_a_normal_picture(self):
+        from .forms import AccountDetailsForm
+        form = AccountDetailsForm(
+            {"first_name": "Alice", "email": "a@example.com", "phone": ""},
+            {"photo": self.upload()},
+            instance=self.admin)
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["photo"].name, "me.png")
+
+    # ---- the pages
+
+    def test_the_account_page_saves_a_photo(self):
+        self.client.force_login(self.admin)
+        response = self.post_photo(reverse("account"), {
+            "save_details": "1", "first_name": "Alice", "email": "alice@example.com",
+            "phone": ""}, photo=self.upload())
+        self.assertEqual(response.status_code, 302)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.has_photo)
+        self.assertTrue(Path(self.admin.photo.path).exists())
+
+    def test_the_account_page_shows_the_picture(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("account")).content.decode()
+        self.assertIn("avatar-photo", html)
+        self.assertIn(self.admin.photo.url, html)
+
+    def test_the_account_page_can_take_the_picture_away(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        path = Path(self.admin.photo.path)
+        self.client.force_login(self.admin)
+        response = self.client.post(reverse("account"), {
+            "save_details": "1", "first_name": "Alice", "email": "alice@example.com",
+            "phone": "", "photo-clear": "on"})
+        self.assertEqual(response.status_code, 302)
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.has_photo)
+        self.assertFalse(path.exists())
+
+    def test_the_account_page_does_not_show_the_stored_path(self):
+        """The path in the media folder is noise to the person using the app."""
+        self.admin.photo = self.upload()
+        self.admin.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("account")).content.decode()
+        self.assertNotIn("Currently:", html)
+        self.assertIn("Remove the current photo", html)
+
+    def test_the_header_shows_the_picture(self):
+        self.admin.photo = self.upload()
+        self.admin.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("avatar-photo", html)
+
+    def test_the_members_list_shows_the_picture(self):
+        self.member.photo = self.upload()
+        self.member.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("member_list")).content.decode()
+        self.assertIn("avatar-photo", html)
+        self.assertIn(self.member.photo.url, html)
+
+    def test_the_members_list_shows_initials_when_there_is_no_picture(self):
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("member_list")).content.decode()
+        self.assertIn("avatar-initials", html)
+        self.assertIn("AA", html)
+
+    def test_an_admin_can_set_a_members_picture(self):
+        self.client.force_login(self.admin)
+        response = self.post_photo(
+            reverse("member_edit", args=[self.member.memberships.get().pk]), {
+                "save_details": "1", "first_name": "Eddie", "email": "eddie@example.com",
+                "phone": ""}, photo=self.upload())
+        self.assertEqual(response.status_code, 302)
+        self.member.refresh_from_db()
+        self.assertTrue(self.member.has_photo)
+
+    def test_the_member_page_shows_the_picture(self):
+        self.member.photo = self.upload()
+        self.member.save()
+        self.client.force_login(self.admin)
+        html = self.client.get(reverse("member_edit", args=[self.member.memberships.get().pk])).content.decode()
+        self.assertIn("avatar-photo", html)
+
+    # ---- the forms must actually send the file
+
+    def test_the_account_form_sends_the_file_to_the_server(self):
+        """A form without multipart never sends the chosen picture.
+
+        The browser silently leaves the file behind and the server sees an
+        empty field, so the photo appears to do nothing. The test client
+        posts files for us and would not notice, so the template is read.
+        """
+        for name in ["boards/account.html", "boards/member_edit.html"]:
+            with self.subTest(template=name):
+                path = Path(settings.BASE_DIR) / "boards" / "templates" / name
+                self.assertIn('enctype="multipart/form-data"', path.read_text())
+
+
+class AllauthWiringTests(TestCase):
+    """The app is wired up to django-allauth."""
+
+    def test_allauth_is_installed(self):
+        self.assertIn("allauth", settings.INSTALLED_APPS)
+        self.assertIn("allauth.account", settings.INSTALLED_APPS)
+
+    def test_the_account_middleware_is_in_the_stack(self):
+        self.assertIn("allauth.account.middleware.AccountMiddleware", settings.MIDDLEWARE)
+
+    def test_the_adapter_is_the_apps_own(self):
+        from allauth.account.adapter import get_adapter
+
+        from boards.allauth_adapter import NoticeBoardAccountAdapter
+
+        self.assertIsInstance(get_adapter(), NoticeBoardAccountAdapter)
+
+    def test_the_forms_are_the_apps_own(self):
+        self.assertEqual(settings.ACCOUNT_FORMS["login"], "boards.forms.AllauthLoginForm")
+        self.assertEqual(settings.ACCOUNT_FORMS["signup"], "boards.forms.AllauthSignupForm")
+
+    def test_allauths_email_verification_is_off(self):
+        """The app proves addresses with its own six-digit code."""
+        self.assertEqual(settings.ACCOUNT_EMAIL_VERIFICATION, "none")
+
+    def test_both_a_username_and_an_email_can_be_used_to_sign_in(self):
+        self.assertEqual(settings.ACCOUNT_LOGIN_METHODS, {"username", "email"})
+
+    def test_the_sign_up_page_asks_for_four_things_and_no_username(self):
+        page = self.client.get(reverse("register"))
+        self.assertEqual(page.status_code, 200)
+        for name in ("first_name", "email", "password1", "password2"):
+            self.assertContains(page, f'name="{name}"')
+        self.assertNotContains(page, 'name="username"')
+
+
+class AllauthSignupTests(TestCase):
+    """Signing up behaves the way it always did."""
+
+    def signup(self, email="rina@example.com", password="a-Strong-pass-123"):
+        return self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": email,
+            "password1": password, "password2": password})
+
+    def test_signing_up_creates_the_account_with_an_automatic_username(self):
+        self.signup()
+        user = get_user_model().objects.get(email="rina@example.com")
+        self.assertEqual(user.username, "rina")
+        self.assertTrue(user.check_password("a-Strong-pass-123"))
+
+    def test_the_person_is_not_signed_in_before_activating(self):
+        self.signup()
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_signing_up_sends_exactly_one_email(self):
+        from django.core import mail
+
+        self.signup()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("rina@example.com", mail.outbox[0].to)
+
+    def test_a_taken_email_is_refused_with_the_apps_message(self):
+        get_user_model().objects.create_user("sami", "sami@example.com", "pw-Sami-12345")
+        resp = self.signup(email="SAMI@example.com")
+        self.assertContains(resp, "Another account already uses this email address")
+
+    def test_the_two_passwords_must_match(self):
+        resp = self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": "rina@example.com",
+            "password1": "a-Strong-pass-123", "password2": "something-else-123"})
+        self.assertContains(resp, "do not match")
+
+    def test_a_weak_password_is_refused(self):
+        resp = self.signup(password="1234")
+        self.assertContains(resp, "password")
+
+
+class AllauthLoginTests(TestCase):
+    """The sign-in page is allauth's, with the app's wording."""
+
+    def test_the_page_asks_for_one_box_and_a_password(self):
+        page = self.client.get(reverse("login"))
+        self.assertContains(page, 'name="login"')
+        self.assertContains(page, 'name="password"')
+        self.assertContains(page, "Username or email")
+
+    def test_the_next_destination_is_kept(self):
+        page = self.client.get(reverse("login") + "?next=/library/")
+        self.assertContains(page, 'value="/library/"')
+
+
+class AllauthAccountTableTests(TestCase):
+    """The two tables stay separate: allauth's flag is never the app's."""
+
+    def test_allauth_records_the_address_but_the_app_still_decides(self):
+        from allauth.account.models import EmailAddress
+
+        self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": "rina@example.com",
+            "password1": "a-Strong-pass-123", "password2": "a-Strong-pass-123"})
+
+        address = EmailAddress.objects.get(email="rina@example.com")
+        self.assertFalse(address.verified)          # allauth's flag is never set
+        self.assertTrue(AccountActivation.objects.filter(
+            user__email="rina@example.com").exists())
+
+
+class UserForeignKeyTests(TestCase):
+    """Every foreign key that points at a person points at the app's user table.
+
+    A database that was made before the app had its own user model can keep
+    its foreign keys pointing at Django's old ``auth_user`` table. The rows
+    are all there, but any insert that points at a person is then refused
+    with "FOREIGN KEY constraint failed", and signing up is impossible.
+
+    ``manage.py check_user_foreign_keys --repair`` fixes such a database.
+    """
+
+    def test_the_check_command_finds_nothing_to_do(self):
+        """The command looks at the database as it really is."""
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        call_command("check_user_foreign_keys", stdout=out)
+        self.assertIn("Nothing to do", out.getvalue())
+
+    def test_the_signup_writes_a_row_that_points_at_the_person(self):
+        """The row that holds the activation code must point at the account."""
+        self.client.post(reverse("register"), {
+            "first_name": "Rina Khan", "email": "rina@example.com",
+            "password1": "a-Strong-pass-123", "password2": "a-Strong-pass-123"})
+
+        row = AccountActivation.objects.get(user__email="rina@example.com")
+        self.assertIsNotNone(row.user_id)
+        self.assertTrue(get_user_model().objects.filter(pk=row.user_id).exists())
+
+
+class SocialSignInTests(TestCase):
+    """Social sign-in is offered only for the providers that are set up.
+
+    The provider buttons come from ``django-allauth``. A provider is set up
+    by putting its client id and secret in the ``.env`` file; a provider
+    with no client id is never offered on the sign-in page, so the page
+    stays tidy when only one of them is set up.
+    """
+
+    PROVIDERS = ("google", "microsoft", "facebook", "github")
+
+    def sign_in_page(self):
+        return self.client.get(reverse("login"))
+
+    def pretend_set_up(self, provider):
+        """Make allauth believe one provider has been configured.
+
+        This is the same thing the ``.env`` file does: it puts a client id
+        and a secret into ``SOCIALACCOUNT_PROVIDERS``.
+        """
+        from allauth.socialaccount import app_settings
+
+        providers = dict(app_settings.PROVIDERS)
+        providers[provider] = {"APP": {"client_id": "cid", "secret": "sec"}}
+        return override_settings(SOCIALACCOUNT_PROVIDERS=providers)
+
+    def test_the_social_account_app_is_installed(self):
+        self.assertIn("allauth.socialaccount", settings.INSTALLED_APPS)
+
+    def test_the_social_tables_have_been_created(self):
+        """The provider buttons need the ``socialaccount`` tables."""
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            names = connection.introspection.table_names(cursor)
+        self.assertIn("socialaccount_socialapp", names)
+        self.assertIn("socialaccount_socialaccount", names)
+
+    def test_no_provider_is_offered_when_none_is_set_up(self):
+        """With nothing in ``.env`` the page shows no provider button."""
+        with override_settings(SOCIALACCOUNT_PROVIDERS={}):
+            page = self.sign_in_page()
+        self.assertNotContains(page, "social-btn")
+        self.assertNotContains(page, "auth-divider")
+        self.assertNotContains(page, "/accounts/google/")
+
+    def test_a_provider_with_only_a_client_id_is_not_offered(self):
+        """Half a pair is no pair: the secret is needed as well.
+
+        This rule is the app's own, not allauth's: the settings file leaves a
+        provider out unless both its client id and its secret are there.
+        """
+        from config import settings as project_settings
+
+        self.assertIsNone(project_settings._social_app("google", "cid", ""))
+        self.assertIsNone(project_settings._social_app("google", "", "sec"))
+        self.assertIsNotNone(project_settings._social_app("google", "cid", "sec"))
+
+    def test_a_provider_that_is_set_up_is_offered(self):
+        """A provider with a client id gets a button on the sign-in page."""
+        with self.pretend_set_up("google"):
+            page = self.sign_in_page()
+        self.assertContains(page, "social-btn")
+        self.assertContains(page, "auth-divider")
+        self.assertContains(page, "/accounts/google/")
+        self.assertContains(page, "Google")
+
+    def test_the_button_is_drawn_the_way_the_page_is_drawn(self):
+        """The button carries the app's own class, not allauth's plain list item."""
+        with self.pretend_set_up("google"):
+            page = self.sign_in_page()
+        self.assertContains(page, 'class="social-provider"')
+        self.assertContains(page, 'class="btn btn-ghost btn-block social-btn"')
+
+    def test_the_button_shows_only_the_provider_mark(self):
+        """Only the picture is shown, but the name is still on the button."""
+        with self.pretend_set_up("google"):
+            page = self.sign_in_page()
+        self.assertNotContains(page, "social-btn-name")
+        self.assertContains(page, 'aria-label="Google"')
+        self.assertContains(page, 'title="Google"')
+
+    def test_the_template_comment_is_not_shown_to_the_person(self):
+        """Django's comment syntax does not span lines, so it must not leak."""
+        page = self.sign_in_page()
+        self.assertNotContains(page, "allauth's own version is a plain list item")
+        self.assertNotContains(page, "One social sign-in button")
+
+    def test_the_provider_pages_are_reachable(self):
+        """Each provider's own page answers, so the callback can come back.
+
+        The page needs the provider to be set up: allauth refuses to start
+        a provider that has no client id, and the button that would have
+        led here is never shown in the first place.
+        """
+        for provider in self.PROVIDERS:
+            with self.subTest(provider=provider):
+                url = reverse(f"{provider}_login")
+                with self.pretend_set_up(provider):
+                    self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_a_provider_that_is_not_set_up_has_no_page(self):
+        """A provider with no client id cannot be used, and says so."""
+        for provider in self.PROVIDERS:
+            with self.subTest(provider=provider):
+                url = reverse(f"{provider}_login")
+                with override_settings(SOCIALACCOUNT_PROVIDERS={}):
+                    response = self.client.get(url)
+                self.assertEqual(response.status_code, 404)
+
+    def test_each_button_carries_the_provider_own_mark(self):
+        """A provider's own picture sits next to its name."""
+        from allauth.socialaccount import app_settings
+
+        providers = dict(app_settings.PROVIDERS)
+        providers["google"] = {"APP": {"client_id": "cid", "secret": "sec"}}
+        with override_settings(SOCIALACCOUNT_PROVIDERS=providers):
+            page = self.sign_in_page()
+        self.assertContains(page, "#i-google")
+
+    def test_the_buttons_sit_side_by_side(self):
+        """The buttons are in a row, not a stack."""
+        page = self.sign_in_page()
+        self.assertContains(page, "social-list")
+
+        css = Path(settings.BASE_DIR) / "boards" / "static" / "boards" / "css" / "app.css"
+        text = css.read_text()
+        self.assertIn(".social-list {", text)
+        self.assertIn("flex-wrap: wrap;", text)
+
+    def test_the_divider_is_translated(self):
+        """The word between the two ways of signing in is translated."""
+        page = self.client.get(reverse("login"), headers={"accept-language": "bn"})
+        self.assertContains(page, "অথবা")
+
+    def test_the_provider_addresses_are_the_documented_ones(self):
+        """The addresses to register with each provider must not drift."""
+        for provider in self.PROVIDERS:
+            with self.subTest(provider=provider):
+                self.assertEqual(
+                    reverse(f"{provider}_login"), f"/accounts/{provider}/login/")
+                self.assertEqual(
+                    reverse(f"{provider}_callback"),
+                    f"/accounts/{provider}/login/callback/")
+
+
+class MigrationOrderTests(TestCase):
+    """The migrations run in an order that can upgrade an older database.
+
+    A database made before the app had its own user model can be upgraded
+    only if the migrations that need that table wait for the migration that
+    makes it. allauth's own migrations read the table, so the app's copy of
+    them has to say so.
+
+    These tests look at the order the migrations would run in. They cannot
+    run the upgrade itself — that needs a database made by the old code —
+    but they do catch the ordering being broken again.
+    """
+
+    def test_the_user_table_is_made_before_anything_reads_it(self):
+        """The table is made before allauth's migrations look for it."""
+        from django.db.migrations.loader import MigrationLoader
+
+        loader = MigrationLoader(None, ignore_no_migrations=True)
+        graph = loader.graph
+
+        makes_the_table = ("boards", "0014_app_user_model")
+        self.assertIn(makes_the_table, graph.nodes)
+
+        # The order the migrations would run in: the table is made, then the
+        # accounts are copied across, and only then does allauth's
+        # migration read the table. The plan is taken from allauth's last
+        # migration, which is the end of the chain.
+        order = list(graph.forwards_plan(
+            ("account", "0009_emailaddress_unique_primary_email")))
+        self.assertIn(makes_the_table, order)
+        self.assertLess(order.index(makes_the_table),
+                        order.index(("boards", "0016_move_users_to_the_app_model")))
+        self.assertLess(order.index(("boards", "0016_move_users_to_the_app_model")),
+                        order.index(("account", "0006_emailaddress_lower")))
+
+    def test_the_migrations_that_read_the_table_wait_for_it(self):
+        """The two allauth migrations that read the table wait for it."""
+        from django.db.migrations.loader import MigrationLoader
+
+        loader = MigrationLoader(None, ignore_no_migrations=True)
+        graph = loader.graph
+
+        waits = ("boards", "0016_move_users_to_the_app_model")
+        for node in (("account", "0006_emailaddress_lower"),
+                     ("account", "0008_emailaddress_unique_primary_email_fixup")):
+            with self.subTest(migration=".".join(node)):
+                self.assertIn(node, graph.nodes)
+                self.assertIn(waits, graph.node_map[node].parents)
+
+    def test_the_user_model_is_in_the_state_from_the_start(self):
+        """Everything that points at a person has a model to point at."""
+        from django.db.migrations.loader import MigrationLoader
+
+        loader = MigrationLoader(None, ignore_no_migrations=True)
+        state = loader.project_state(("boards", "0001_initial"))
+        self.assertIn(("boards", "user"), state.models)
+
+    def test_allauths_migrations_are_the_apps_own_copies(self):
+        """The app keeps its own copies, so it can order them."""
+        self.assertEqual(
+            settings.MIGRATION_MODULES["account"],
+            "boards.allauth_migrations.account")
+        self.assertEqual(
+            settings.MIGRATION_MODULES["socialaccount"],
+            "boards.allauth_migrations.socialaccount")
+

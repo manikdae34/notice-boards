@@ -1,0 +1,26 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Activate your account" %}{% endblock %}
+{% block auth_content %}
+<form method="post" novalidate>{% csrf_token %}
+  <a class="crumb" href="{% url 'login' %}">{% icon "left" "sm" %} {% translate "Back to sign in" %}</a>
+  <h1 style="margin-bottom:6px">{% translate "Activate your account" %}</h1>
+  <p class="muted" style="margin-bottom:24px">{% translate "Enter the six-digit code we emailed you." %}</p>
+
+  {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+
+  <div class="field{% if form.email.errors %} has-error{% endif %}">
+    <label for="id_email">{% translate "Email" %}</label>
+    <input type="email" name="email" id="id_email" autocomplete="email" maxlength="254" autofocus required value="{{ form.email.value|default:'' }}">
+    {{ form.email.errors }}
+  </div>
+  <div class="field{% if form.code.errors %} has-error{% endif %}">
+    <label for="id_code">{% translate "Activation code" %}</label>
+    <input type="text" name="code" id="id_code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required value="{{ form.code.value|default:'' }}">
+    {% if form.code.errors %}{{ form.code.errors }}{% else %}<span class="help">{% translate "Six digits, from the email we sent you." %}</span>{% endif %}
+  </div>
+
+  <button class="btn btn-primary btn-block">{% translate "Activate account" %}</button>
+  <p class="small muted" style="margin-top:18px;text-align:center">{% translate "No code?" %} <a href="{% url 'activation_sent' %}">{% translate "Ask for a new one" %}</a></p>
+</form>
+{% endblock %}

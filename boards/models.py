@@ -6,6 +6,7 @@ import datetime
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q, Sum
@@ -13,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from .avatars import colour_for, ring_for
 from .layouts import LAYOUT_CHOICES, zone_count
 
 hex_color = RegexValidator(r"^#[0-9a-fA-F]{6}$", _("Use a colour like #1f3a5f."))
@@ -32,6 +34,79 @@ def branding_upload_to(instance, filename):
 
 def library_upload_to(instance, filename):
     return f"{_org_folder(instance, 'library')}/{timezone.now():%Y/%m}/{filename}"
+
+
+def avatar_upload_to(instance, filename):
+    """Photos live under the person's own folder, named after them."""
+    return f"avatars/{instance.pk or 'new'}/{filename}"
+
+
+def _remove_stored_file(storage, name):
+    """Take a file off the disk, if it is there."""
+    if name:
+        try:
+            storage.delete(name)
+        except OSError:
+            pass
+
+
+class User(AbstractUser):
+    """A person who can use the app.
+
+    Django's own user model has no photo, and the photo is the one thing a
+    person wants to make their own, so the app carries its own user model
+    rather than bolting the picture onto a side table.
+    """
+
+    photo = models.ImageField(_("profile photo"), upload_to=avatar_upload_to, blank=True)
+    # Left empty unless somebody picks a colour of their own; otherwise it is
+    # worked out from the name, so it never needs tidying up.
+    avatar_color = models.CharField(_("avatar colour"), max_length=7, blank=True)
+
+    def __str__(self):
+        return self.get_full_name() or self.get_username()
+
+    @property
+    def initials(self):
+        """The letters shown when there is no photo: first of the first name and
+        first of the last name, so "Abdul Karim" reads as "AK"."""
+        first = (self.first_name or "").strip()
+        last = (self.last_name or "").strip()
+        if first and last:
+            return (first[0] + last[0]).upper()
+        name = (first or last or self.get_username()).strip()
+        return name[:1].upper() if name else "?"
+
+    @property
+    def avatar_bg(self):
+        """The colour of the circle behind the initials."""
+        return self.avatar_color or colour_for(self.get_username())
+
+    @property
+    def avatar_ring(self):
+        """The slightly darker ring that goes around the circle."""
+        if self.avatar_color:
+            return self.avatar_color
+        return ring_for(self.get_username())
+
+    @property
+    def has_photo(self):
+        return bool(self.photo)
+
+    def save(self, *args, **kwargs):
+        # A replaced or removed photo leaves the old file behind on disk, so
+        # it is cleaned up here rather than filling the media folder up.
+        # The old file is only removed once the new one is safely stored: the
+        # two can end up with the same name, and deleting first would take
+        # the new picture away with it.
+        previous = ""
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values_list("photo", flat=True).first() or ""
+        super().save(*args, **kwargs)
+        current = self.photo.name if self.photo else ""
+        if previous and previous != current:
+            _remove_stored_file(self.photo.storage, previous)
+
 
 
 class Organization(models.Model):
@@ -161,6 +236,48 @@ class Profile(models.Model):
     @classmethod
     def phone_of(cls, user):
         return cls.objects.filter(user=user).values_list("phone", flat=True).first() or ""
+
+
+class AccountActivation(models.Model):
+    """Email activation for an account somebody created for themselves.
+
+    One row per self-registered account. ``User.is_active`` means something
+    else entirely: it is the switch an organization admin uses to turn an
+    account off. Both conditions can hold at once, and neither replaces the
+    other. An account with no row at all needs no activation: either it was
+    activated already, or an admin created it.
+    """
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                related_name="activation")
+    code_hash = models.CharField(_("activation code"), max_length=128, blank=True)
+    link_nonce = models.CharField(_("link nonce"), max_length=64, blank=True)
+    attempts_used = models.PositiveSmallIntegerField(_("wrong codes tried"), default=0)
+    expires_at = models.DateTimeField(_("expires"), null=True, blank=True)
+    sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
+    activated_at = models.DateTimeField(_("activated at"), null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = _("account activation")
+        verbose_name_plural = _("account activations")
+
+    def __str__(self):
+        return f"{self.user} activation"
+
+    @property
+    def is_activated(self):
+        return self.activated_at is not None
+
+    @property
+    def is_expired(self):
+        return bool(self.expires_at and self.expires_at <= timezone.now())
+
+    @property
+    def is_locked(self):
+        return self.attempts_used >= settings.ACTIVATION_MAX_ATTEMPTS
 
 
 class RegistrationRequest(models.Model):
@@ -599,3 +716,5 @@ def _remove_files_on_delete(sender, instance, **kwargs):
     elif sender is Organization:
         _delete_file(instance.logo)
         _delete_file(instance.extra_logo)
+    elif sender is User:
+        _delete_file(instance.photo)

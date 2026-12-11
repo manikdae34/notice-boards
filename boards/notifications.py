@@ -247,6 +247,45 @@ def send_test_email(org, user, request=None):
         connection.send_messages(messages)
 
 
+# ---------------------------------------------------------------- account activation
+
+def _activation_base_url(request):
+    """The address to put in an activation email.
+
+    The configured site address is preferred: building the address from the
+    request would take it from the Host header, which a stranger can set to
+    their own domain and so put the activation link on their server.
+    """
+    if settings.NOTICEBOARD_SITE_URL:
+        return settings.NOTICEBOARD_SITE_URL
+    return _base_url(request)
+
+
+def send_activation_email(user, code, request=None):
+    """Email a new account its activation code and link.
+
+    Raises on failure so the page can tell the person the email did not go
+    out. The account and its code are kept either way, so a temporary mail
+    server problem never destroys the account.
+    """
+    from .activation import activation_token, get_activation  # avoids an import cycle
+
+    row = get_activation(user)
+    base_url = _activation_base_url(request)
+    link = f"{base_url}{reverse('activate_link', args=[activation_token(row)])}" if base_url and row else ""
+    hours = max(1, round(settings.ACTIVATION_TIMEOUT / 3600))
+    # The email goes in the language the person is using right now.
+    ctx = {"user": user, "code": code, "link": link, "expires_in_hours": hours,
+           "site_name": "Notice Board"}
+    subject = " ".join(render_to_string("boards/emails/account_activation_subject.txt", ctx).split())
+    text = render_to_string("boards/emails/account_activation.txt", ctx)
+    html = render_to_string("boards/emails/account_activation.html", ctx)
+    msg = EmailMultiAlternatives(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email])
+    msg.attach_alternative(html, "text/html")
+    with get_connection(fail_silently=False) as connection:
+        connection.send_messages([msg])
+
+
 # ---------------------------------------------------------------- SMS
 
 def _shorten(text, limit):

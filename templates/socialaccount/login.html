@@ -1,0 +1,31 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n %}
+{% comment %}
+The page a person lands on between clicking a provider's button and being
+sent to that provider. allauth's own version is a bare page with its own
+links and no styling; this one looks like the rest of the app.
+{% endcomment %}
+{% block title %}{% translate "Sign in" %}{% endblock %}
+{% block auth_content %}
+<form method="post" data-no-double-submit>{% csrf_token %}
+  <div class="auth-card">
+    <h1>
+      {% if process == "connect" %}
+        {% blocktrans with provider.name as provider %}Connect {{ provider }}{% endblocktrans %}
+      {% else %}
+        {% blocktrans with provider.name as provider %}Sign in with {{ provider }}{% endblocktrans %}
+      {% endif %}
+    </h1>
+
+    <p class="auth-alt" style="text-align:left;margin-bottom:18px">
+      {% if process == "connect" %}
+        {% blocktrans with provider.name as provider %}You are about to connect a new third-party account from {{ provider }}.{% endblocktrans %}
+      {% else %}
+        {% blocktrans with provider.name as provider %}You are about to sign in using a third-party account from {{ provider }}.{% endblocktrans %}
+      {% endif %}
+    </p>
+
+    <button class="btn btn-primary btn-block" type="submit">{% translate "Continue" %}</button>
+  </div>
+</form>
+{% endblock %}

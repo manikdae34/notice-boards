@@ -1,0 +1,20 @@
+{% load i18n nb %}
+{% comment %}
+One social sign-in button, drawn the way the rest of the sign-in page is drawn.
+allauth's own version is a plain list item, which does not look like the
+page it sits on.
+
+Only the provider's own mark is shown. The name is kept as the label, so the
+button is still read out properly by a screen reader and still says which
+account it signs in with when the mouse rests on it.
+{% endcomment %}
+<li class="social-provider">
+  <a class="btn btn-ghost btn-block social-btn" title="{{ attrs.name }}"
+     aria-label="{{ attrs.name }}" href="{{ attrs.href }}">
+    {% if attrs.provider_id in "google microsoft facebook github" %}
+      {% icon attrs.provider_id %}
+    {% else %}
+      <span class="social-btn-name">{{ attrs.name }}</span>
+    {% endif %}
+  </a>
+</li>

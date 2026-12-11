@@ -4,15 +4,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1f2e" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#14100e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f7f7f9" media="(prefers-color-scheme: light)">
   <title>{% block title %}{% translate "Dashboard" %}{% endblock %} · {{ organization.name|default:"Notice Board" }}</title>
   <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
   <link rel="manifest" href="{% static 'boards/manifest.webmanifest' %}">
   <meta name="csrf-token" content="{{ csrf_token }}">
   {% if push_public_key %}<meta name="nb-push-key" content="{{ push_public_key }}">{% endif %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
   {% include "boards/_theme_head.html" %}
   <script>
@@ -30,7 +30,6 @@
 <a class="skip-link" href="#main">{% translate "Skip to content" %}</a>
 {% url 'dashboard' as url_dashboard %}{% url 'board_list' as url_boards %}{% url 'playlist_list' as url_playlists %}{% url 'library' as url_library %}{% url 'settings' as url_settings %}{% url 'member_list' as url_members %}{% url 'organization_list' as url_orgs %}{% url 'registration_list' as url_registrations %}
 <div class="shell">
-  <button class="btn btn-icon menu-toggle" type="button" aria-label="{% translate 'Open menu' %}" aria-controls="sidebar" aria-expanded="false">{% icon "menu" %}</button>
   <div class="sidebar-backdrop" hidden></div>
   <aside class="sidebar" id="sidebar" aria-label="{% translate 'Main navigation' %}">
     <div class="sidebar-head">
@@ -53,9 +52,6 @@
       <button class="org-chip" type="button" data-expand-focus="#org-switch" data-tip="{% translate 'Switch organization' %}: {{ organization.name }}" aria-label="{% translate 'Switch organization' %}">{% icon "building" %}</button>
     </form>
     {% endif %}
-    <button class="sidebar-search" type="button" data-command-open data-tip="{% translate 'Search everything' %}" aria-label="{% translate 'Search everything' %}">
-      {% icon "search" %}<span class="nav-label">{% translate "Search" %}</span><kbd data-command-key>Ctrl K</kbd>
-    </button>
     <nav class="sidebar-nav">
       <a class="nav-link{% if request.path == url_dashboard %} active{% endif %}" href="{{ url_dashboard }}" data-tip="{% translate 'Dashboard' %}"{% if request.path == url_dashboard %} aria-current="page"{% endif %}>{% icon "dashboard" %}<span class="nav-label">{% translate "Dashboard" %}</span></a>
       <div class="nav-section"><span class="nav-label">{% translate "Manage" %}</span></div>
@@ -76,36 +72,50 @@
     </nav>
 
     <div class="sidebar-foot">
-      <div class="theme-switch" data-label="{% translate 'Theme' %}" hidden>
-        <span class="theme-title nav-label" aria-hidden="true">{% translate "Theme" %}</span>
-        <div class="theme-seg" role="group" aria-label="{% translate 'Theme' %}">
-          <button type="button" data-theme-set="light" aria-pressed="false" aria-label="{% translate 'Light' %}" title="{% translate 'Light' %}">{% icon "sun" %}</button>
-          <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="{% translate 'Dark' %}" title="{% translate 'Dark' %}">{% icon "moon" %}</button>
-          <button type="button" data-theme-set="system" aria-pressed="false" aria-label="{% translate 'System' %}" title="{% translate 'System' %}: {% translate 'Follow the device setting' %}">{% icon "laptop" %}</button>
-        </div>
-        <button type="button" class="theme-compact" data-tip="{% translate 'Theme' %}">{% icon "laptop" %}</button>
-      </div>
-      <form class="lang-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
-        <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
-        {% if LANG == "bn" %}<button class="lang-compact" name="language" value="en" data-tip="Switch to English" aria-label="Switch to English">EN</button>
-        {% else %}<button class="lang-compact" name="language" value="bn" data-tip="বাংলায় দেখুন" aria-label="বাংলায় দেখুন">বাং</button>{% endif %}
-      </form>
-      <a class="user-chip" href="{% url 'account' %}" data-tip="{% translate 'My account' %}: {{ user.get_full_name|default:user.get_username }}">
-        <span class="avatar">{{ user.get_username|first }}</span>
-        <span class="nav-label" style="min-width:0"><span class="user-name">{{ user.get_full_name|default:user.get_username }}</span>
-          <span class="user-role">{% if user.is_superuser %}{% translate "Platform admin" %}{% elif role == "admin" %}{% translate "Admin" %}{% elif role == "editor" %}{% translate "Editor" %}{% endif %}</span></span>
-      </a>
       <form action="{% url 'logout' %}" method="post">{% csrf_token %}
         <button class="nav-link nav-button" data-tip="{% translate 'Log out' %}">{% icon "logout" %}<span class="nav-label">{% translate "Log out" %}</span></button>
       </form>
     </div>
   </aside>
 
-  <main class="main" id="main" tabindex="-1">
-    {% block content %}{% endblock %}
-  </main>
+  <div class="content">
+    <header class="topbar">
+      <button class="btn btn-icon menu-toggle topbar-menu" type="button" aria-label="{% translate 'Open menu' %}" aria-controls="sidebar" aria-expanded="false">{% icon "menu" %}</button>
+
+      <div class="topbar-actions">
+        <a class="topbar-user" href="{% url 'account' %}" data-tip="{% translate 'My account' %}: {{ user.get_full_name|default:user.get_username }}">
+          {% include "boards/_avatar.html" with person=user size="top" %}
+          <span class="topbar-user-text">
+            <span class="topbar-user-name">{{ user.get_full_name|default:user.get_username }}</span>
+            <span class="topbar-user-role">{% if user.is_superuser %}{% translate "Platform admin" %}{% elif role == "admin" %}{% translate "Admin" %}{% elif role == "editor" %}{% translate "Editor" %}{% endif %}</span>
+          </span>
+        </a>
+        <a class="topbar-icon" href="{% url 'alert_history' %}" data-tip="{% translate 'Alert history' %}" aria-label="{% translate 'Alert history' %}">{% icon "bell" %}</a>
+        <div class="theme-switch" data-label="{% translate 'Theme' %}" hidden>
+          <div class="theme-seg" role="group" aria-label="{% translate 'Theme' %}">
+            <button type="button" data-theme-set="light" aria-pressed="false" aria-label="{% translate 'Light' %}" title="{% translate 'Light' %}">{% icon "sun" %}</button>
+            <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="{% translate 'Dark' %}" title="{% translate 'Dark' %}">{% icon "moon" %}</button>
+            <button type="button" data-theme-set="system" aria-pressed="false" aria-label="{% translate 'System' %}" title="{% translate 'System' %}: {% translate 'Follow the device setting' %}">{% icon "laptop" %}</button>
+          </div>
+          <button type="button" class="theme-compact" data-tip="{% translate 'Theme' %}">{% icon "laptop" %}</button>
+        </div>
+      </div>
+
+      <button class="topbar-search" type="button" data-command-open aria-label="{% translate 'Search everything' %}">
+        {% icon "search" %}<span class="topbar-search-text">{% translate "Search boards, sets and contents…" %}</span><kbd data-command-key>Ctrl K</kbd>
+      </button>
+
+      <form class="lang-switch lang-switch-top" action="{% url 'set_language' %}" method="post">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
+        <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
+      </form>
+    </header>
+
+    <main class="main" id="main" tabindex="-1">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </div>
 
 {% if messages %}

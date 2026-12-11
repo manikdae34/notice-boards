@@ -7,9 +7,10 @@
 <div class="info-banner" style="margin-bottom:20px;max-width:1080px">{% icon "mail" %}<div>{% translate "Add your email address so you can reset your password yourself if you ever forget it." %}</div></div>
 {% endif %}
 <div class="grid grid-2" style="align-items:start;max-width:1080px">
-  <form method="post" class="card" novalidate>{% csrf_token %}
+  <form method="post" class="card" novalidate enctype="multipart/form-data">{% csrf_token %}
     <div class="card-head"><h2>{% translate "Your details" %}</h2></div>
     <div class="card-body">
+      {% include "boards/_photo_field.html" with field=details.photo person=user %}
       {% include "boards/_field.html" with field=details.first_name %}
       {% include "boards/_field.html" with field=details.email %}
       {% include "boards/_field.html" with field=details.phone %}

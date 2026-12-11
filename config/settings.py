@@ -52,6 +52,16 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.humanize",
     "boards",
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    # The social sign-in providers. Each one is listed here so that its own
+    # page can be reached; a provider with no client id in the .env file is
+    # simply never offered on the sign-in page.
+    "allauth.socialaccount.providers.google",
+    "allauth.socialaccount.providers.microsoft",
+    "allauth.socialaccount.providers.facebook",
+    "allauth.socialaccount.providers.github",
 ]
 
 MIDDLEWARE = [
@@ -61,6 +71,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # allauth needs this: without it allauth refuses to start.
+    "allauth.account.middleware.AccountMiddleware",
     "boards.tenancy.CurrentOrganizationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -71,7 +83,9 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # allauth's templates are overridden from here, so they win over
+        # the ones allauth ships.
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -84,6 +98,20 @@ TEMPLATES = [
         },
     },
 ]
+
+# allauth's own migrations are used, with one change: the two that make the
+# tables pointing at the user model wait until the app's own migration has
+# created that table. Without this, a database set up before the app had its
+# own user model cannot be upgraded: allauth's migrations run first and look
+# for a table that is not there yet.
+#
+# The copies live in boards/allauth_migrations/. They are allauth's own
+# files, with the one added dependency. When allauth is upgraded, the new
+# migration files are copied over the same way.
+MIGRATION_MODULES = {
+    "account": "boards.allauth_migrations.account",
+    "socialaccount": "boards.allauth_migrations.socialaccount",
+}
 
 WSGI_APPLICATION = "config.wsgi.application"
 
@@ -117,6 +145,10 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# The app brings its own user model so that a person can have a photo. This
+# cannot be changed once the first migration has run.
+AUTH_USER_MODEL = "boards.User"
+
 LANGUAGE_CODE = "en"
 LANGUAGES = [("en", _("English")), ("bn", _("Bangla"))]
 LOCALE_PATHS = [BASE_DIR / "locale"]
@@ -136,6 +168,99 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "login"
 
+# --- django-allauth -------------------------------------------------------
+# Sign in with a username or an email address. The app's own backend does
+# the matching; allauth just asks it.
+ACCOUNT_LOGIN_METHODS = {"username", "email"}
+
+# The forms are the app's own, so the sign-in and sign-up pages keep the
+# wording, the fields and the rules they have always had.
+ACCOUNT_FORMS = {
+    "login": "boards.forms.AllauthLoginForm",
+    "signup": "boards.forms.AllauthSignupForm",
+}
+
+# The fields the sign-up page asks for, in order. "username" is not among
+# them: it is worked out from the email address.
+ACCOUNT_SIGNUP_FIELDS = ["first_name*", "email*", "password1*", "password2*"]
+
+# The app proves email addresses with its own six-digit code, so allauth's
+# verification is switched off. Turning it on would send a second email and
+# keep the account locked until that one is clicked.
+ACCOUNT_EMAIL_VERIFICATION = "none"
+
+# The username comes from the email address, the way the app has always
+# built it.
+ACCOUNT_ADAPTER = "boards.allauth_adapter.NoticeBoardAccountAdapter"
+
+# Keep the session expiry the app has always had.
+ACCOUNT_SESSION_REMEMBER = True
+
+# One address can only belong to one account.
+ACCOUNT_UNIQUE_EMAIL = True
+
+# allauth's own emails should look like the rest of the app's.
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Notice Board] "
+
+# allauth counts failed sign-in attempts per address and per IP. The app's
+# own limit is much higher than allauth's default, so allauth's is raised to
+# match: five tries in five minutes would lock out a person who mistypes
+# their password a few times, and it would also trip over the test suite,
+# which makes many attempts against one address.
+ACCOUNT_RATE_LIMITS = {
+    "login": "60/m/ip",
+    "login_failed": "20/m/ip,20/5m/key",
+    "signup": "60/m/ip",
+}
+
+# --- signing in with Google, Microsoft, Facebook or GitHub -----------------
+# The client id and the secret come from the .env file, so they are never
+# written down in this file and never reach the database.
+#
+# A provider whose client id is blank is left out entirely. allauth then
+# has nothing to offer for it, and its button never appears on the sign-in
+# page. That is what keeps the page tidy when only one of them is set up.
+SOCIALACCOUNT_PROVIDERS = {}
+
+
+def _social_app(name, client_id, secret, **extra):
+    """One provider's details, or nothing at all when it is not set up."""
+    if not client_id or not secret:
+        return None
+    app = {"client_id": client_id, "secret": secret}
+    app.update(extra)
+    return {name: {"APP": app}}
+
+
+for _provider in [
+    _social_app("google",
+                env("SOCIAL_GOOGLE_CLIENT_ID"),
+                env("SOCIAL_GOOGLE_SECRET")),
+    _social_app("microsoft",
+                env("SOCIAL_MICROSOFT_CLIENT_ID"),
+                env("SOCIAL_MICROSOFT_SECRET"),
+                settings={"tenant": env("SOCIAL_MICROSOFT_TENANT", "common")}),
+    _social_app("facebook",
+                env("SOCIAL_FACEBOOK_CLIENT_ID"),
+                env("SOCIAL_FACEBOOK_SECRET")),
+    _social_app("github",
+                env("SOCIAL_GITHUB_CLIENT_ID"),
+                env("SOCIAL_GITHUB_SECRET")),
+]:
+    if _provider:
+        SOCIALACCOUNT_PROVIDERS.update(_provider)
+
+# A person who arrives through one of these providers has already proved
+# their email address with the provider, so no six-digit code is needed.
+# The account still waits for an admin to give it a role, as every other
+# signup does.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
+# A provider that is not set up has no page. allauth would answer with a
+# server error; this says "not found" instead.
+SOCIALACCOUNT_ADAPTER = "boards.social.NoticeBoardSocialAdapter"
+
 # The board editor shows a live preview of the display page in an iframe.
 X_FRAME_OPTIONS = "SAMEORIGIN"
 
@@ -144,7 +269,11 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 EMAIL_HOST = env("DJANGO_EMAIL_HOST", "")
 EMAIL_BACKEND = env(
     "DJANGO_EMAIL_BACKEND",
-    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend",
+    # boards.mail.EmailBackend is Django's SMTP backend with an SSL context
+    # built from a CA bundle we know exists. The stock backend relies on the
+    # system's certificate store, which on some machines is missing, and then
+    # every outgoing mail fails with CERTIFICATE_VERIFY_FAILED.
+    "boards.mail.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend",
 )
 EMAIL_PORT = env_int("DJANGO_EMAIL_PORT", 587)
 EMAIL_HOST_USER = env("DJANGO_EMAIL_HOST_USER", "")
@@ -160,6 +289,16 @@ PASSWORD_RESET_TIMEOUT = env_int("DJANGO_PASSWORD_RESET_TIMEOUT", 2 * 3600)
 PASSWORD_RESET_THROTTLE_WINDOW = 3600
 PASSWORD_RESET_MAX_PER_IP = 10
 PASSWORD_RESET_MAX_PER_EMAIL = 3
+
+# Email activation for accounts people create for themselves. The code and the
+# link both stop working after this many seconds.
+ACTIVATION_TIMEOUT = env_int("DJANGO_ACTIVATION_TIMEOUT", 24 * 3600)
+# How many wrong codes are allowed before the code is locked and must be re-sent.
+ACTIVATION_MAX_ATTEMPTS = env_int("DJANGO_ACTIVATION_MAX_ATTEMPTS", 5)
+# Abuse limits for "send a new code", per hour.
+ACTIVATION_THROTTLE_WINDOW = 3600
+ACTIVATION_MAX_PER_EMAIL = env_int("DJANGO_ACTIVATION_MAX_PER_EMAIL", 5)
+ACTIVATION_MAX_PER_IP = env_int("DJANGO_ACTIVATION_MAX_PER_IP", 10)
 
 # Notice board specific settings
 NOTICEBOARD_MAX_UPLOAD_MB = env_int("NOTICEBOARD_MAX_UPLOAD_MB", 200)
