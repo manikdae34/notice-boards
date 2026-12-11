@@ -3291,6 +3291,16 @@ class PasskeyTests(TestCase):
         self.assertIn("i-fingerprint", body)
         self.assertIn("passkey-login.js", body)
 
+    def test_the_passkey_button_shows_only_its_mark(self):
+        """The button is the mark alone, with the name kept as the label."""
+        body = self.client.get(reverse("login")).content.decode()
+        button = body[body.index('id="passkey-login"'):body.index('id="passkey-login"') + 400]
+        self.assertNotIn("social-btn-name", button)
+        self.assertIn("i-fingerprint", button)
+        # The name is still there for a screen reader and for the mouse tip.
+        self.assertIn('title="Passkey"', body)
+        self.assertIn('aria-label="Sign in with a passkey"', body)
+
     def test_the_passkey_post_is_not_nested_in_the_sign_in_form(self):
         """A form inside a form is dropped by the browser, so the passkey post
         must not be a <form> in the page: the script builds it."""
@@ -3605,17 +3615,23 @@ class SocialSignInTests(TestCase):
     def test_the_button_shows_only_the_provider_mark(self):
         """Only the picture is shown, but the name is still on the button.
 
-        The passkey button is the one social-style button that keeps a visible
-        name under it, so the check is that a *provider* button has none.
+        Every social-style button on the page — the provider ones and the
+        passkey one — shows only its mark. The name is kept as the label, so
+        the button is still read out properly by a screen reader and still
+        says which account it signs in with when the mouse rests on it.
         """
         with self.pretend_set_up("google"):
             page = self.sign_in_page()
         body = page.content.decode()
-        # The provider list item has no visible name; the passkey one does.
         google_item = body[body.index('title="Google"') - 120:body.index('title="Google"') + 300]
         self.assertNotIn("social-btn-name", google_item)
         self.assertContains(page, 'aria-label="Google"')
         self.assertContains(page, 'title="Google"')
+        # The passkey button is the same: the mark alone, with the name kept
+        # as the label.
+        self.assertNotIn("social-btn-name", body)
+        self.assertContains(page, 'title="Passkey"')
+        self.assertContains(page, "i-fingerprint")
 
     def test_the_template_comment_is_not_shown_to_the_person(self):
         """Django's comment syntax does not span lines, so it must not leak."""
