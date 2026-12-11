@@ -1,0 +1,312 @@
+# Notice Board
+
+Digital notice boards for offices: upload notices once, arrange them into
+sets, choose a screen layout, and every TV showing a board updates within
+seconds. Admin UI in English and বাংলা.
+
+## Run it locally
+
+```bash
+uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
+cp .env.example .env    # then fill in DJANGO_SECRET_KEY etc. (see "Configuration")
+.venv/bin/python manage.py migrate
+.venv/bin/python scripts/compile_messages.py   # Bengali UI (or: manage.py compilemessages)
+.venv/bin/python manage.py seed_demo           # optional: demo organizations and accounts (below)
+.venv/bin/python manage.py runserver
+```
+
+Open http://127.0.0.1:8000, sign in, go to **Notice boards**, and open a
+board's **screen link** on the TV's browser (double-click or press F for full
+screen).
+
+Demo accounts from `seed_demo`:
+
+| Username / password | What they see |
+|---|---|
+| `admin` / `admin12345` | Platform admin: every organization, plus **Organizations** |
+| `editor` / `editor12345` | Editor in কৃষি সম্প্রসারণ অধিদপ্তর |
+| `rajshahi` / `rajshahi12345` | Admin of Rajshahi Regional Office only |
+
+## Organizations and roles
+
+Each **organization** has its own boards, notice sets, content library,
+branding and storage quota, and nobody sees another organization's data. A
+person can belong to several organizations, with a different role in each,
+and switches between them from the sidebar.
+
+| | Editor | Admin | Platform admin (superuser) |
+|---|:-:|:-:|:-:|
+| Upload content, build notice sets | ✓ | ✓ | ✓ |
+| Change what plays on a board, headline, ticker, emergency alert | ✓ | ✓ | ✓ |
+| Create, delete, duplicate boards; change name, layout, header | | ✓ | ✓ |
+| Branding (logos, colours) | | ✓ | ✓ |
+| Add/remove members, change roles, reset passwords | | ✓ | ✓ |
+| Create organizations, set quotas, deactivate, delete | | | ✓ |
+
+Setting up a new office: a platform admin creates the organization under
+**Organizations**, then adds its first admin under **Members**; from then on
+that admin manages their own people. Create the first platform admin with
+`manage.py createsuperuser`.
+
+### Signing up
+
+People do not have to wait to be invited. Anyone can create an account at
+`/register/` — pick the office or department you work for, say what you would
+like to do there, and you are signed in immediately.
+
+Signing up **does not grant access**. The account exists, but no membership
+does, so the person lands on a "waiting for review" page instead of the
+dashboard. An admin of that organization reviews the request under
+**Sign-up requests** in the sidebar and decides the role — they can grant a
+different role than the one that was asked for, and can turn the request down
+with a short note. Only then does the membership appear and the dashboard
+open up with the permissions of that role.
+
+An organization with no admin yet is not offered in the sign-up list, because
+nobody there could approve the request.
+
+Safety rules worth knowing: nobody can change their own role or remove
+themselves; an organization admin can reset passwords only for accounts that
+belong to no other organization; removing someone's last membership switches
+their account off (adding them back switches it on); deactivating an
+organization blocks sign-in and blanks its screens.
+
+Upgrading from the single-organization version: `migrate` moves all existing
+boards, sets and contents into the first organization and makes every
+existing user its admin.
+
+## How it fits together
+
+| Concept | What it is |
+|---|---|
+| **Content library** (`Asset`) | Images, videos and text notices. Drag-and-drop multi-upload, tags, storage quota. |
+| **Notice set** (`Playlist`) | Ordered contents with a play mode: *slideshow*, *continuous scroll* (good for long report images) or *single*. Per-item duration, caption and show-from/until schedule. |
+| **Notice board** (`Board`) | One physical screen: a layout (8 to choose from, up to 4 zones), a notice set per zone, header with logos, clock/date (English or Bengali), headline, scrolling ticker, emergency alert. |
+| **Organization** | A tenant: branding shared by its boards, storage quota, members. |
+| **Membership** | A user's role (admin or editor) in one organization. |
+| **Registration request** (`RegistrationRequest`) | A person's self-registration, waiting for an admin to decide the role. |
+
+Screens load `/display/<token>/` (no login, the token is the secret) and poll
+`/display/<token>/data/` every 15 s. Only changed parts are re-rendered, the
+last good content is cached in the browser so screens keep working through
+network drops and reboots, and each poll doubles as a heartbeat for the
+online/offline status on the dashboard.
+
+Each board has a **screen theme**: *Dark* (the default), *Light*, or
+*Automatic*. Automatic is light by day and dark between two times you pick,
+6 pm to 6 am unless you change them. The screen decides with its own clock,
+checking every 30 s, so it keeps switching while offline. The theme changes
+the notice area only; header, headline and ticker keep the branding colours.
+Each theme's background colour is set under Branding.
+
+The **emergency alert** can start now or be scheduled. Give it a start time,
+an end time, or both; leave both empty and it stays on until switched off.
+The dashboard lists scheduled alerts with a *Cancel* button. The quick
+*Alert* button shows an alert immediately, and on a scheduled one it cancels.
+Screens get the alert's time window plus the server's time. They correct
+their own clock and start and stop the alert on the second, even offline.
+Editors can schedule alerts too.
+
+Every alert change is kept in the **alert history**: switched on, scheduled,
+changed, switched off or cancelled. Each entry records who did it, when,
+from where (dashboard button or board settings), and the message, times and
+sound at that moment. The dashboard shows the latest six. *Alert history*
+in the sidebar lists everything, with board and action filters and a CSV
+download that opens in Excel with Bengali intact. Entries keep the board's
+and person's names, so they still read correctly after either is deleted.
+Nobody can edit or add entries, including in Django admin. An alert that
+reaches its end time on its own is not a separate entry; its scheduled end
+is shown on the entry that set it.
+
+An alert can also **sound**: a chime, beeps or a siren, made in the browser
+with no audio files. It can play for about 10 seconds, once a minute, or
+nonstop while the alert shows, and the volume is adjustable. The board form
+has a *Test sound* button. Browsers only play sound after a click or key
+press on the page. Until then, a screen with sound set shows a reminder
+note, and one click or key press is enough. The admin preview never makes a
+sound.
+
+An alert can also send an **email** when it starts. Admins turn this on
+under *Settings → Emergency alert emails* and choose who gets it: all
+admins, or all members (admins and editors). They can add other addresses,
+such as a security desk, and pick the email language (English or Bengali).
+Each person gets their own email with the board, its location, the message,
+start and end times, who switched it on, and a link to the dashboard. The
+email is sent once per alert. It is sent again only when the alert is
+switched off and on again, or a scheduled alert is given a new start time. Editing the
+text of an alert that is already showing does not send another email.
+People without an email address on their account are skipped. *Send me a
+test* sends a sample email to the admin who clicks it.
+
+An alert switched on from the dashboard or the board form emails at once.
+A **scheduled** alert emails when its start time comes, as soon as a screen
+for that board or the dashboard checks in. If a board's screens can be off
+when an alert starts, add a cron job so the email still goes out on time:
+
+```
+* * * * * cd /path/to/notice-boards && .venv/bin/python manage.py send_alert_emails
+```
+
+Emails go out in a background thread, so pressing the button never waits on
+the mail server; set `NOTICEBOARD_ALERT_EMAIL_ASYNC=0` to send them inline.
+Emails sent from cron or a screen check-in link to `NOTICEBOARD_SITE_URL`
+(e.g. `https://notice.example.com`), so set that in `.env`. Without it, those
+emails have no link. Send failures are logged and never stop the alert.
+
+An alert can also send a **text message (SMS)** when it starts, under
+*Settings → Emergency alert texts (SMS)*. It works like the email: the same
+admins-or-all-members choice, extra numbers (such as a security desk), its
+own language setting, and *Text me a test*. Texts are sent at the same
+moment as the emails, by the same triggers and the cron command above, and
+also only once per alert. Email and SMS can each be switched on alone.
+
+People add their mobile number under *My account*, and admins can add it
+when creating a member or on the member's page. Numbers can be typed any
+common way (`01711-223344`, `+880 1711 223344`). They are saved in
+international form (`+8801711223344`). Numbers without a country code get
+`SMS_DEFAULT_COUNTRY_CODE` (880, Bangladesh).
+
+A text is short: board, location, organization, the alert message (cut to
+`SMS_MAX_TEXT` letters, 160 by default), the end time if there is one, and
+a dashboard link. Curly quotes and dashes are sent as plain ones, because a
+single one would switch the text to Unicode, which fits 70 letters per SMS
+part instead of 160. Bangla texts are always Unicode, so they cost more.
+To control costs, one alert never texts more than `SMS_MAX_PER_ALERT`
+numbers (50 by default), and *Text me a test* works 5 times an hour per
+organization.
+
+Choose the SMS gateway in `.env` with `SMS_BACKEND`:
+
+- `console` (default): texts are printed in the `runserver` console, and
+  the settings page says no gateway is set up.
+- `http`: any bulk SMS provider with a simple HTTP API, which includes most
+  Bangladeshi providers. Put the provider's send URL in `SMS_HTTP_URL`;
+  `{to}` and `{message}` are filled in. For example:
+  `https://gateway.example.com/api/send?api_key=KEY&senderid=ID&number={to}&message={message}`.
+  For POST APIs, set `SMS_HTTP_METHOD=POST` and put the form fields in
+  `SMS_HTTP_BODY`. `SMS_HTTP_NUMBER_FORMAT` picks how numbers are sent:
+  `digits` (8801711223344, the default), `e164` (+8801711223344) or `local`
+  (01711223344). If the provider answers HTTP 200 even when it fails, set
+  `SMS_HTTP_SUCCESS_TEXT` to a word its success reply contains.
+- `twilio`: fill in `SMS_TWILIO_ACCOUNT_SID`, `SMS_TWILIO_AUTH_TOKEN` and
+  `SMS_TWILIO_FROM`.
+- `off`: never send texts.
+
+If a gateway setting is missing, the settings page names it. Failed texts
+are logged, with the last digits of the number hidden, and never stop the
+alert.
+
+Layouts live in `boards/layouts.py`; add one there and it shows up everywhere.
+Tenancy lives in `boards/tenancy.py`: middleware sets `request.org` and
+`request.role`, and every view filters by `request.org`. Uploaded files are
+stored under `media/org_<id>/`.
+
+The dashboard sidebar collapses to an icon rail with the button next to the
+logo or **Ctrl+B** (**⌘B** on Mac). Each browser remembers the choice. With
+no saved choice, screens 901–1200 px wide start collapsed. Phones get a
+slide-in drawer.
+
+The theme switch at the bottom of the sidebar picks **Light**, **Dark** or
+**System**, which follows the device setting and is the default. Each browser
+remembers the choice, and other open tabs follow it. Colours are CSS
+variables in `app.css`: `:root` holds the light values and
+`:root[data-theme="dark"]` the dark ones. Screen displays always use the
+organization's own branding colours.
+
+## Finding things quickly
+
+Press **Ctrl+K** (**⌘K** on Mac), or click **Search** in the sidebar, to open
+the command palette. Start typing to search the current organization's
+boards, notice sets and contents by name, description, tag or text; arrow keys
+move through the results and **Enter** opens one. With an empty box it lists
+pages and common actions (*New board*, *Write a text notice*, *Upload
+content*, …), so the palette doubles as a launcher. Only pages the signed-in
+person may use are listed, and results never leak across organizations.
+
+The dashboard updates screen status in place every 30 seconds (and catches up
+as soon as a background tab comes back) instead of reloading the page, so a
+screen going online appears without losing your place. Each table becomes a
+labelled list on phones, and long tables scroll inside their card rather than
+pushing the page sideways.
+
+
+## Signing in
+
+People sign in with their **username or their email address** (email is not
+case-sensitive). An exact username match is tried first, so usernames that
+contain "@" keep working. Email sign-in needs the address to belong to exactly
+one account: the account and member forms refuse an address another account
+already uses, and if two older accounts share one, those people sign in with
+their username instead. The logic is in `boards/auth.py`.
+
+## Forgot password
+
+**Forgot password?** on the sign-in page emails a link to choose a new
+password. Links are signed, work once, and expire after 2 hours
+(`DJANGO_PASSWORD_RESET_TIMEOUT`, in seconds). The page gives the same answer
+whether or not the address has an account, and requests are limited to 3 per
+email address and 10 per IP address per hour.
+
+People add their email under **My account** (click your name in the sidebar);
+admins can set it for members on the member's page. The Members list flags
+anyone without one. Without an email, an admin resets the password from the
+Members page instead.
+
+In development the email is printed in the `runserver` console. To send real
+mail, set:
+
+```bash
+DJANGO_EMAIL_HOST=smtp.example.com
+DJANGO_EMAIL_PORT=587                 # 587 = STARTTLS, 465 = SSL
+DJANGO_EMAIL_HOST_USER=noreply@example.com
+DJANGO_EMAIL_HOST_PASSWORD=...
+DJANGO_DEFAULT_FROM_EMAIL="Notice Board <noreply@example.com>"
+```
+
+The link uses the address the request came in on, so in production set
+`DJANGO_ALLOWED_HOSTS` to your real domain and serve over HTTPS. The request
+limits use Django's cache, which is per process by default; with several
+gunicorn workers, point `CACHES` at Redis or the database so the limits are
+shared.
+
+## Configuration
+
+All settings and secrets live in `.env` next to `manage.py`. `.env.example`
+is the commented template listing every option; `.env` itself is git-ignored
+and readable only by its owner (`chmod 600 .env`). Blank values fall back to
+the defaults, and variables set in the real environment (systemd, Docker,
+CI) override the file.
+
+What you need to fill in for production: `DJANGO_SECRET_KEY`,
+`DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, the
+`DJANGO_EMAIL_*` settings, the `SMS_*` settings if you send alert texts, `NOTICEBOARD_SITE_URL`, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
+plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`). The
+app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
+secret key signs everyone out and voids open password-reset links.
+
+## Production notes
+
+Set the production values in `.env` (above); run `collectstatic`; serve with gunicorn behind
+nginx and let nginx serve `/static/` and `/media/` (raise
+`client_max_body_size` for video uploads). PostgreSQL is recommended once
+several people edit at once. Fonts load from Google Fonts with system
+fallbacks; everything else is self-hosted, so screens work on an offline LAN.
+
+For unattended screens, start Chrome or Chromium in kiosk mode with
+autoplay allowed. Alert sounds then work without anyone touching the
+screen, even after a reboot:
+
+```
+chromium --kiosk --autoplay-policy=no-user-gesture-required https://your-server/display/<token>/
+```
+
+## Tests
+
+```bash
+.venv/bin/python manage.py test boards
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
+

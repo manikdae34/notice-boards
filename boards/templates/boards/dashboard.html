@@ -1,0 +1,144 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Dashboard" %}{% endblock %}
+{% block content %}
+<div data-dashboard-live data-url="{% url 'dashboard_status' %}" hidden></div>
+<div class="page-head">
+  <div>
+    <h1>{% blocktranslate with name=user.first_name|default:user.get_username %}Welcome back, {{ name }}{% endblocktranslate %}</h1>
+    <p>{% translate "Here is what your screens are showing right now." %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="{% url 'library' %}">{% icon "upload" %} {% translate "Upload content" %}</a>
+    {% if is_org_admin %}<a class="btn btn-primary" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "New board" %}</a>{% endif %}
+  </div>
+</div>
+
+{% if push_nudge %}
+<div class="info-banner push-nudge" data-push-nudge data-push data-reload hidden
+     data-msg-failed="{% translate 'Could not turn notifications on:' %}">
+  <div class="row" style="gap:10px;align-items:flex-start">{% icon "bell" %}<div><strong>{% translate "Get emergency alerts on this device" %}</strong>
+    <div class="small" data-push-status></div>
+    <div class="small">{% translate "A notification pops up the moment an alert starts, even when this page is closed." %}</div></div></div>
+  <div class="row" style="gap:8px">
+    <button class="btn btn-sm btn-primary" type="button" data-push-on data-push-when="off">{% translate "Turn on" %}</button>
+    <button class="btn btn-sm" type="button" data-push-dismiss data-push-when="off">{% translate "Not now" %}</button>
+  </div>
+</div>
+{% endif %}
+{% for b in alert_boards %}{% with state=b.alert_state %}
+<div class="alert-banner{% if state == 'scheduled' %} scheduled{% endif %}">
+  {% if state == "scheduled" %}{% icon "clock" %}{% else %}{% icon "alert" %}{% endif %}
+  <div class="grow">
+    <strong>{% if state == "scheduled" %}{% blocktranslate with name=b.name %}Emergency alert scheduled on “{{ name }}”{% endblocktranslate %}{% else %}{% blocktranslate with name=b.name %}Emergency alert is showing on “{{ name }}”{% endblocktranslate %}{% endif %}</strong>
+    <div class="small">{{ b.alert_text|truncatechars:120 }}</div>
+    {% if state == "scheduled" or b.alert_ends_at %}<div class="small alert-when">{% icon "clock" "sm" %}
+      {% if state == "scheduled" %}{% blocktranslate with t=b.alert_starts_at|date:"D j M, H:i" %}Starts {{ t }}{% endblocktranslate %}{% if b.alert_ends_at %} · {% endif %}{% endif %}
+      {% if b.alert_ends_at %}{% blocktranslate with t=b.alert_ends_at|date:"D j M, H:i" %}Ends {{ t }}{% endblocktranslate %}{% endif %}
+    </div>{% endif %}
+  </div>
+  <a class="btn btn-sm" href="{% url 'board_edit' b.pk %}">{% translate "Edit" %}</a>
+  <form method="post" action="{% url 'board_alert' b.pk %}">{% csrf_token %}<button class="btn btn-sm">{% if state == "scheduled" %}{% translate "Cancel" %}{% else %}{% translate "Turn off" %}{% endif %}</button></form>
+</div>
+{% endwith %}{% endfor %}
+
+<div class="grid grid-4" style="margin-bottom:24px">
+  <div class="card stat"><div class="stat-icon">{% icon "monitor" %}</div><div><div class="stat-value"><span data-online-count>{{ online_count }}</span> / {{ boards|length }}</div><div class="stat-label">{% translate "Screens online" %}</div></div></div>
+  <div class="card stat"><div class="stat-icon blue">{% icon "layers" %}</div><div><div class="stat-value">{{ playlist_count }}</div><div class="stat-label">{% translate "Notice sets" %}</div></div></div>
+  <div class="card stat"><div class="stat-icon purple">{% icon "image" %}</div><div><div class="stat-value">{{ asset_count }}</div><div class="stat-label">{% translate "Contents in library" %}</div></div></div>
+  <div class="card stat"><div class="stat-icon warn">{% icon "hdd" %}</div><div style="flex:1"><div class="stat-value">{{ organization.storage_percent }}%</div><div class="stat-label">{% blocktranslate with used=organization.storage_used_bytes|filesizeformat quota=organization.storage_quota_mb %}{{ used }} of {{ quota }} MB{% endblocktranslate %}</div>
+    <div class="progress{% if organization.storage_percent > 90 %} danger{% elif organization.storage_percent > 75 %} warn{% endif %}" style="margin-top:6px"><div style="width:{{ organization.storage_percent|stringformat:'s' }}%"></div></div></div></div>
+</div>
+
+<div class="grid split">
+  <div class="stack">
+  <div class="card">
+    <div class="card-head"><div><h2>{% translate "Screens" %}</h2><p>{% translate "A screen is online when its display page has checked in within the last 90 seconds." %}</p></div><a class="btn btn-sm" href="{% url 'board_list' %}">{% translate "All boards" %}</a></div>
+    {% if boards %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>{% translate "Board" %}</th><th>{% translate "Status" %}</th><th>{% translate "Showing" %}</th><th></th></tr></thead>
+      <tbody>
+      {% for b in boards %}
+        <tr data-board-id="{{ b.pk }}">
+          <td data-label="{% translate 'Board' %}"><a href="{% url 'board_edit' b.pk %}"><strong>{{ b.name }}</strong></a>{% if b.location %}<div class="small muted">{{ b.location }}</div>{% endif %}</td>
+          <td class="nowrap" data-label="{% translate 'Status' %}">
+            {% if not b.is_active %}<span class="badge js-board-badge">{% translate "Switched off" %}</span>
+            {% elif b.is_online %}<span class="badge badge-success js-board-badge"><span class="dot on"></span> {% translate "Online" %}</span>
+            {% else %}<span class="badge js-board-badge"><span class="dot"></span> {% translate "Offline" %}</span>{% endif %}
+            <div class="small muted js-board-seen">{% if b.last_seen %}{% blocktranslate with t=b.last_seen|naturaltime %}seen {{ t }}{% endblocktranslate %}{% else %}{% translate "never connected" %}{% endif %}</div>
+          </td>
+          <td class="small" data-label="{% translate 'Showing' %}">{% for z in b.zones.all %}{% if z.playlist %}<span class="badge badge-info">{{ z.playlist.name }}</span> {% endif %}{% empty %}<span class="muted">—</span>{% endfor %}</td>
+          <td class="cell-actions"><div class="actions">
+            <form method="post" action="{% url 'board_alert' b.pk %}">{% csrf_token %}
+              {% with state=b.alert_state %}
+              {% if state == "showing" %}<button class="btn btn-sm btn-danger-solid" title="{% translate 'Switch the emergency alert off' %}">{% icon "alert" "sm" %} {% translate "Alert on" %}</button>
+              {% elif state == "scheduled" %}<button class="btn btn-sm btn-scheduled" title="{% blocktranslate with t=b.alert_starts_at|date:'D j M, H:i' %}Starts {{ t }}. Click to cancel.{% endblocktranslate %}">{% icon "clock" "sm" %} {% translate "Scheduled" %}</button>
+              {% else %}<button class="btn btn-sm" title="{% translate 'Show the emergency alert now' %}">{% icon "alert" "sm" %} {% translate "Alert" %}</button>{% endif %}
+              {% endwith %}
+            </form>
+            <a class="btn btn-sm btn-icon" href="{{ b.get_display_url }}" target="_blank" title="{% translate 'Open screen' %}">{% icon "external" "sm" %}</a>
+          </div></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">{% icon "monitor" "lg" %}<h3>{% translate "No boards yet" %}</h3><p>{% translate "A board is one physical screen. Create one, then open its link on the TV or PC that drives the screen." %}</p>{% if is_org_admin %}<a class="btn btn-primary" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "Create your first board" %}</a>{% else %}<p class="small">{% translate "Ask an admin of your organization to create one." %}</p>{% endif %}</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div><h2>{% translate "Recent alerts" %}</h2><p>{% translate "Every time an emergency alert is switched on, scheduled, changed or switched off." %}</p></div>
+      <a class="btn btn-sm" href="{% url 'alert_history' %}">{% translate "Full history" %}</a></div>
+    {% if recent_alert_events %}
+    <ul class="list-plain alert-events">{% for e in recent_alert_events %}{% include "boards/_alert_event.html" %}{% endfor %}</ul>
+    {% else %}
+    <div class="empty" style="padding:28px 20px">{% icon "check" "lg" %}<p style="margin:0">{% translate "No emergency alerts yet." %}</p></div>
+    {% endif %}
+  </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% translate "Getting started" %}</h2></div>
+      <div class="card-body">
+        <ol class="list-plain" style="counter-reset:s">
+          <li>{% if asset_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">1</span>{% endif %}<a href="{% url 'library' %}">{% translate "Upload images, videos or write text notices" %}</a></li>
+          <li>{% if playlist_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">2</span>{% endif %}<a href="{% url 'playlist_create' %}">{% translate "Group them into a notice set" %}</a></li>
+          <li>{% if boards %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">3</span>{% endif %}{% if is_org_admin %}<a href="{% url 'board_create' %}">{% translate "Create a board, pick a layout, assign sets" %}</a>{% else %}<span>{% translate "Create a board, pick a layout, assign sets" %}</span>{% endif %}</li>
+          <li>{% if online_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">4</span>{% endif %}<span>{% translate "Open the board's screen link on the TV" %}</span></li>
+        </ol>
+      </div>
+    </div>
+
+    {% if expiring or unused_count or empty_playlists %}
+    <div class="card">
+      <div class="card-head"><h2>{% translate "Needs attention" %}</h2></div>
+      <div class="card-body">
+        <ul class="list-plain">
+          {% for item in expiring %}
+          <li>{% icon "clock" "sm" %}<div class="small"><a href="{% url 'playlist_edit' item.playlist_id %}">{{ item.asset.name }}</a> {% blocktranslate with t=item.ends_at|naturaltime %}stops showing {{ t }}{% endblocktranslate %}</div></li>
+          {% endfor %}
+          {% if empty_playlists %}<li>{% icon "layers" "sm" %}<a class="small" href="{% url 'playlist_list' %}">{% blocktranslate count n=empty_playlists %}{{ n }} notice set is empty{% plural %}{{ n }} notice sets are empty{% endblocktranslate %}</a></li>{% endif %}
+          {% if unused_count %}<li>{% icon "image" "sm" %}<a class="small" href="{% url 'library' %}?unused=1">{% blocktranslate count n=unused_count %}{{ n }} content is not used in any set{% plural %}{{ n }} contents are not used in any set{% endblocktranslate %}</a></li>{% endif %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if recent_assets %}
+    <div class="card">
+      <div class="card-head"><h2>{% translate "Recently added" %}</h2><a class="small" href="{% url 'library' %}">{% translate "Library" %}</a></div>
+      <div class="card-body" style="padding-top:6px;padding-bottom:6px">
+        <ul class="list-plain">
+          {% for a in recent_assets %}
+          <li><div class="thumb-sm">{% if a.kind == "image" %}<img src="{{ a.url }}" alt="" style="width:100%;height:100%;object-fit:cover">{% elif a.kind == "video" %}{% icon "video" "sm" %}{% else %}{% icon "text" "sm" %}{% endif %}</div>
+            <div style="min-width:0"><a href="{% url 'asset_edit' a.pk %}" class="small" style="font-weight:600">{{ a.name }}</a><div class="small muted">{{ a.created_at|naturaltime }}</div></div></li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

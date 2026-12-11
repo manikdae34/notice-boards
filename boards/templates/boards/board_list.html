@@ -1,0 +1,51 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Notice boards" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Notice boards" %}</h1><p>{% translate "Each board is one screen. Open its screen link full-screen on the TV or PC attached to it." %}</p></div>
+  {% if is_org_admin %}<a class="btn btn-primary" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "New board" %}</a>{% endif %}
+</div>
+
+{% if boards %}
+<div class="grid grid-3">
+  {% for b in boards %}
+  <div class="card board-card">
+    <div class="preview">
+      <div class="mini-layout{% if b.orientation == 'portrait' %} portrait{% endif %}" style="{{ b.grid_style }}{% if b.orientation == 'portrait' %}max-width:96px;{% endif %}">
+        {% for z in b.zone_list %}<div style="grid-area:{{ z.area }}" class="{% if z.playlist %}filled{% endif %}"{% if z.playlist %} title="{{ z.playlist.name }}"{% endif %}>{{ z.playlist.name|default:"—"|truncatechars:24 }}</div>{% endfor %}
+      </div>
+    </div>
+    <div class="body">
+      <div class="row-between">
+        <h2><a href="{% url 'board_edit' b.pk %}" style="color:inherit">{{ b.name }}</a></h2>
+        {% if not b.is_active %}<span class="badge">{% translate "Off" %}</span>
+        {% elif b.is_online %}<span class="badge badge-success"><span class="dot on"></span> {% translate "Online" %}</span>
+        {% else %}<span class="badge"><span class="dot"></span> {% translate "Offline" %}</span>{% endif %}
+      </div>
+      <div class="small muted">{% if b.location %}{{ b.location }} · {% endif %}{% if b.last_seen %}{% blocktranslate with t=b.last_seen|naturaltime %}seen {{ t }}{% endblocktranslate %}{% else %}{% translate "never connected" %}{% endif %}</div>
+      {% with state=b.alert_state %}
+      {% if state == "showing" %}<span class="badge badge-danger">{% icon "alert" "sm" %} {% translate "Emergency alert showing" %}</span>
+      {% elif state == "scheduled" %}<span class="badge badge-warning">{% icon "clock" "sm" %} {% blocktranslate with t=b.alert_starts_at|date:"j M, H:i" %}Alert scheduled for {{ t }}{% endblocktranslate %}</span>{% endif %}
+      {% endwith %}
+      <div class="copy-link"><code>{{ request.scheme }}://{{ request.get_host }}{{ b.get_display_url }}</code>
+        <button class="btn btn-sm btn-ghost btn-icon" type="button" data-copy="{{ request.scheme }}://{{ request.get_host }}{{ b.get_display_url }}" title="{% translate 'Copy screen link' %}">{% icon "copy" "sm" %}</button></div>
+    </div>
+    <div class="foot">
+      <a class="btn btn-sm btn-primary" href="{% url 'board_edit' b.pk %}">{% icon "edit" "sm" %} {% if is_org_admin %}{% translate "Edit" %}{% else %}{% translate "Update content" %}{% endif %}</a>
+      <a class="btn btn-sm" href="{{ b.get_display_url }}" target="_blank">{% icon "external" "sm" %} {% translate "Open screen" %}</a>
+      {% if is_org_admin %}
+      <form method="post" action="{% url 'board_duplicate' b.pk %}">{% csrf_token %}<button class="btn btn-sm btn-icon" title="{% translate 'Duplicate' %}">{% icon "copy" "sm" %}</button></form>
+      <form method="post" action="{% url 'board_delete' b.pk %}" style="margin-left:auto" data-confirm="{% blocktranslate with name=b.name %}Delete the board “{{ name }}”? The screen showing it will go blank. Its notice sets and contents are kept.{% endblocktranslate %}">{% csrf_token %}
+        <button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Delete' %}">{% icon "trash" "sm" %}</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty">{% icon "monitor" "lg" %}<h3>{% translate "No boards yet" %}</h3>
+  <p>{% translate "Create a board for each screen. You choose its layout and which notice sets play in each part of the screen." %}</p>
+  {% if is_org_admin %}<a class="btn btn-primary" href="{% url 'board_create' %}">{% icon "plus" %} {% translate "New board" %}</a>{% else %}<p class="small">{% translate "Ask an admin of your organization to create one." %}</p>{% endif %}</div></div>
+{% endif %}
+{% endblock %}

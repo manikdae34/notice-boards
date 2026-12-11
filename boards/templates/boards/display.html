@@ -1,0 +1,35 @@
+{% load static i18n %}<!DOCTYPE html>
+<html lang="{{ board.clock_locale|slice:':2' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ board.name }}</title>
+  <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'boards/css/display.css' %}">
+</head>
+<body>
+  <div id="screen">
+    <div class="d-loading">{% translate "Loading…" %}</div>
+  </div>
+  <div class="d-offline">{% translate "No connection. Showing the last saved notices." %}</div>
+  <div class="d-sound-blocked" role="status" hidden>🔇 {% translate "Alert sound is blocked by the browser. Click or press any key on this screen once to allow it." %}</div>
+  <div class="d-hint">{% translate "Double-click or press F for full screen" %}</div>
+  <script>
+    window.NB_DISPLAY = {
+      token: "{{ board.token }}",
+      api: "{{ api_url|escapejs }}",
+      preview: {{ preview|yesno:"true,false" }},
+      pollSeconds: {% if preview %}3{% else %}15{% endif %},
+      t: {
+        off: "{% filter escapejs %}{% translate 'This screen is switched off.' %}{% endfilter %}",
+        emptySet: "{% filter escapejs %}{% translate 'This notice set has nothing to show right now.' %}{% endfilter %}",
+        noSet: "{% filter escapejs %}{% translate 'No notice set assigned.' %}{% endfilter %}"
+      }
+    };
+  </script>
+  <script src="{% static 'boards/js/alert-sound.js' %}"></script>
+  <script src="{% static 'boards/js/display.js' %}"></script>
+</body>
+</html>

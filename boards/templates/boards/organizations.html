@@ -1,0 +1,37 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Organizations" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Organizations" %}</h1><p>{% translate "Each organization has its own boards, contents, branding and members. Only platform admins see this page." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'organization_create' %}">{% icon "plus" %} {% translate "New organization" %}</a>
+</div>
+<div class="card">
+{% if organizations %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Boards" %}</th><th>{% translate "Members" %}</th><th>{% translate "Storage" %}</th><th>{% translate "Status" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for o in organizations %}
+      <tr>
+        <td data-label="{% translate 'Name' %}"><strong>{{ o.name }}</strong>{% if o.alt_name %}<div class="small muted">{{ o.alt_name }}</div>{% endif %}{% if o.pk == organization.pk %} <span class="badge badge-success">{% translate "Current" %}</span>{% endif %}</td>
+        <td data-label="{% translate 'Boards' %}">{{ o.board_count }}</td>
+        <td data-label="{% translate 'Members' %}">{{ o.member_count }}</td>
+        <td class="small nowrap" data-label="{% translate 'Storage' %}">{{ o.used_bytes|filesizeformat }} / {{ o.storage_quota_mb }} MB</td>
+        <td data-label="{% translate 'Status' %}">{% if o.is_active %}<span class="badge badge-success">{% translate "Active" %}</span>{% else %}<span class="badge badge-warning">{% translate "Inactive" %}</span>{% endif %}</td>
+        <td class="cell-actions"><div class="actions">
+          {% if o.pk != organization.pk %}
+          <form method="post" action="{% url 'switch_organization' %}">{% csrf_token %}<input type="hidden" name="organization" value="{{ o.pk }}">
+            <button class="btn btn-sm">{% icon "external" "sm" %} {% translate "Enter" %}</button></form>
+          {% endif %}
+          <a class="btn btn-sm" href="{% url 'organization_edit' o.pk %}">{% icon "edit" "sm" %} {% translate "Edit" %}</a>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+{% else %}
+  <div class="empty">{% icon "building" "lg" %}<h3>{% translate "No organizations yet" %}</h3><p>{% translate "Create one for each office or department that runs its own screens." %}</p>
+    <a class="btn btn-primary" href="{% url 'organization_create' %}">{% icon "plus" %} {% translate "New organization" %}</a></div>
+{% endif %}
+</div>
+{% endblock %}

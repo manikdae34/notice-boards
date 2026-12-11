@@ -1,0 +1,45 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{{ member.get_username }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'member_list' %}">{% icon "left" "sm" %} {% translate "Members" %}</a>
+<div class="page-head"><div>
+  <h1>{{ member.get_full_name|default:member.get_username }}</h1>
+  <p>{{ member.get_username }}{% if member.email %} · {{ member.email }}{% endif %}{% if other_orgs %} · {% blocktranslate count n=other_orgs %}also a member of {{ n }} other organization{% plural %}also a member of {{ n }} other organizations{% endblocktranslate %}{% endif %}</p>
+</div></div>
+{% if can_reset and not member.email %}
+<div class="info-banner" style="margin-bottom:20px">{% icon "mail" %}<div>{% translate "No email on this account, so this person can't reset a forgotten password themselves. Add one below." %}</div></div>
+{% endif %}
+<div class="grid grid-2" style="align-items:start">
+  <form method="post" class="card">{% csrf_token %}
+    <div class="card-head"><h2>{% translate "Role" %}</h2></div>
+    <div class="card-body">
+      {% if is_self %}<div class="locked-note">{% icon "lock" "sm" %}<div>{% translate "You cannot change your own role. Ask another admin." %}</div></div>
+      {% else %}{% include "boards/_role_choice.html" with field=role_form.role %}{% endif %}
+    </div>
+    {% if not is_self %}<div class="form-actions"><button class="btn btn-primary" name="save_role" value="1">{% translate "Save role" %}</button></div>{% endif %}
+  </form>
+  {% if can_reset %}
+  <form method="post" class="card" novalidate>{% csrf_token %}
+    <div class="card-head"><h2>{% translate "Account details" %}</h2></div>
+    <div class="card-body">
+      {% include "boards/_field.html" with field=details.first_name %}
+      {% include "boards/_field.html" with field=details.email %}
+      {% include "boards/_field.html" with field=details.phone %}
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="save_details" value="1">{% translate "Save details" %}</button></div>
+  </form>
+  {% endif %}
+  <form method="post" class="card" novalidate>{% csrf_token %}
+    <div class="card-head"><h2>{% translate "Password" %}</h2></div>
+    <div class="card-body">
+      {% if is_self %}<p class="muted">{% translate "Change your own password from your account page." %} <a href="{% url 'account' %}">{% translate "Change password" %}</a></p>
+      {% elif can_reset %}
+        {% include "boards/_field.html" with field=pw_form.new_password1 %}
+        {% include "boards/_field.html" with field=pw_form.new_password2 %}
+      {% else %}<div class="locked-note">{% icon "lock" "sm" %}<div>{% translate "This account is also used in another organization, so only a platform admin can reset its password." %}</div></div>{% endif %}
+    </div>
+    {% if can_reset %}<div class="form-actions"><button class="btn btn-primary" name="save_password" value="1">{% translate "Set new password" %}</button></div>{% endif %}
+  </form>
+</div>
+{% endblock %}

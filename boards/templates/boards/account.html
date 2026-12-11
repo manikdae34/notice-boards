@@ -1,0 +1,63 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "My account" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "My account" %}</h1><p>{% blocktranslate with name=user.get_username %}Signed in as {{ name }}.{% endblocktranslate %}</p></div></div>
+{% if not user.email %}
+<div class="info-banner" style="margin-bottom:20px;max-width:1080px">{% icon "mail" %}<div>{% translate "Add your email address so you can reset your password yourself if you ever forget it." %}</div></div>
+{% endif %}
+<div class="grid grid-2" style="align-items:start;max-width:1080px">
+  <form method="post" class="card" novalidate>{% csrf_token %}
+    <div class="card-head"><h2>{% translate "Your details" %}</h2></div>
+    <div class="card-body">
+      {% include "boards/_field.html" with field=details.first_name %}
+      {% include "boards/_field.html" with field=details.email %}
+      {% include "boards/_field.html" with field=details.phone %}
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="save_details" value="1">{% translate "Save details" %}</button></div>
+  </form>
+  <form method="post" class="card" novalidate>{% csrf_token %}
+    <div class="card-head"><h2>{% translate "Change password" %}</h2></div>
+    <div class="card-body">
+      {% include "boards/_field.html" with field=form.old_password %}
+      {% include "boards/_field.html" with field=form.new_password1 %}
+      {% include "boards/_field.html" with field=form.new_password2 %}
+      <p class="small muted" style="margin:0">{% translate "You stay signed in on this device." %}</p>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" name="save_password" value="1">{% translate "Change password" %}</button></div>
+  </form>
+  <section class="card push-card" id="push" data-push data-reload
+           data-msg-on="{% translate 'On. This device shows a notification the moment an emergency alert starts, even when this page is closed.' %}"
+           data-msg-off="{% translate 'Off for this device.' %}"
+           data-msg-denied="{% translate 'This browser is blocking notifications from this site. Allow them in the browser’s site settings (the icon next to the address), then reload this page.' %}"
+           data-msg-unsupported="{% translate 'This browser can’t show push notifications. On iPhone and iPad, open this site in Safari, choose Share → Add to Home Screen, and turn them on from there.' %}"
+           data-msg-insecure="{% translate 'Push notifications only work when the site is opened over HTTPS.' %}"
+           data-msg-unconfigured="{% translate 'Push notifications aren’t set up on this server yet.' %}"
+           data-msg-failed="{% translate 'Could not turn notifications on:' %}">
+    <div class="card-head"><div><h2>{% icon "bell" "sm" %} {% translate "Alert notifications" %}</h2><p>{% translate "Get a notification on this phone or computer when an emergency alert starts." %}</p></div></div>
+    <div class="card-body">
+      <p class="push-status" data-push-status>{% translate "Checking this device…" %}</p>
+      {% if push_public_key and not push_org_on %}<p class="small muted">{% translate "Your organization hasn’t switched alert notifications on yet, but you can get this device ready now." %}</p>{% endif %}
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" type="button" data-push-on data-push-when="off" hidden>{% icon "bell" "sm" %} {% translate "Turn on for this device" %}</button>
+        <button class="btn" type="button" data-push-off data-push-when="on" hidden>{% translate "Turn off for this device" %}</button>
+        {% if push_devices %}<button class="btn" type="submit" form="push-test-form" data-push-when="on off denied unsupported insecure" hidden>{% translate "Send me a test" %}</button>{% endif %}
+      </div>
+      {% if push_devices %}
+      <h3 class="push-devices-title">{% translate "Devices that get notifications" %}</h3>
+      <ul class="push-devices">
+        {% for d in push_devices %}
+        <li data-endpoint="{{ d.endpoint }}">
+          <div><strong>{{ d.device|default:_("Browser") }}</strong> <span class="badge badge-info push-this">{% translate "This device" %}</span>
+            <div class="small muted">{% blocktranslate with when=d.created_at|date:"j M Y" %}Added {{ when }}{% endblocktranslate %}{% if d.last_sent_at %} · {% blocktranslate with when=d.last_sent_at|timesince %}last notified {{ when }} ago{% endblocktranslate %}{% endif %}</div></div>
+          <form method="post" action="{% url 'push_unsubscribe' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ d.pk }}">
+            <button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Remove' %}" aria-label="{% translate 'Remove' %}">{% icon "trash" "sm" %}</button></form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+</div>
+<form id="push-test-form" method="post" action="{% url 'push_test' %}">{% csrf_token %}<input type="hidden" name="next" value="/account/#push"></form>
+{% endblock %}

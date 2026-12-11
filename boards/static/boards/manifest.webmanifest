@@ -1,0 +1,13 @@
+{
+  "name": "Notice Board",
+  "short_name": "Notice Board",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#14532d",
+  "icons": [
+    {"src": "/static/boards/img/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "/static/boards/img/alert-icon.png", "sizes": "192x192", "type": "image/png"}
+  ]
+}

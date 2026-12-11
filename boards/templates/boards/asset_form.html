@@ -1,0 +1,52 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% if asset %}{{ asset.name }}{% else %}{% translate "New text notice" %}{% endif %}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'library' %}">{% icon "left" "sm" %} {% translate "Content library" %}</a>
+<div class="page-head"><div>
+  <h1>{% if asset %}{{ asset.name }}{% else %}{% translate "New text notice" %}{% endif %}</h1>
+  {% if asset %}<p>{{ asset.get_kind_display }} · {{ asset.file_size|filesizeformat }} · {% blocktranslate with t=asset.created_at|naturaltime %}added {{ t }}{% endblocktranslate %}{% if asset.created_by %} {% blocktranslate with u=asset.created_by.get_username %}by {{ u }}{% endblocktranslate %}{% endif %}</p>{% endif %}
+</div></div>
+
+<form method="post" enctype="multipart/form-data" data-dirty-guard>{% csrf_token %}
+<div class="editor-layout">
+  <section class="card"><div class="card-body">
+    {% include "boards/_field.html" with field=form.name %}
+    {% if is_text %}
+      {% include "boards/_field.html" with field=form.text %}
+      <div class="form-row">
+        {% include "boards/_field.html" with field=form.text_align %}
+        <div class="field"><label for="id_text_size">{{ form.text_size.label|capfirst }} <span class="muted" id="text-size-out"></span></label>{{ form.text_size }}{{ form.text_size.errors }}</div>
+      </div>
+    {% else %}
+      {% include "boards/_field.html" with field=form.file %}
+    {% endif %}
+    {% include "boards/_field.html" with field=form.tags %}
+  </div></section>
+
+  <aside class="editor-side">
+    <div class="card"><div class="card-head"><h2>{% translate "Preview" %}</h2></div><div class="card-body">
+      {% if is_text %}
+        <div class="text-preview">
+          <div id="text-preview" style="white-space:pre-line;width:100%;line-height:1.5"></div></div>
+      {% elif asset.kind == "image" %}<img src="{{ asset.url }}" alt="" style="width:100%;border-radius:10px">
+      {% else %}<video src="{{ asset.url }}" controls muted style="width:100%;border-radius:10px"></video>{% endif %}
+    </div></div>
+    {% if asset %}
+    <div class="card"><div class="card-body">
+      <h3 style="margin-bottom:8px">{% translate "Used in" %}</h3>
+      {% for p in playlists %}<a class="badge badge-info" href="{% url 'playlist_edit' p.pk %}">{{ p.name }}</a> {% empty %}<p class="small muted" style="margin:0">{% translate "Not used in any notice set." %}</p>{% endfor %}
+    </div></div>
+    {% endif %}
+  </aside>
+</div>
+<div class="card sticky-actions" style="margin-top:20px"><div class="form-actions" style="border-top:0;border-radius:var(--radius)">
+  {% if asset %}<button form="delete-form" class="btn btn-danger">{% icon "trash" "sm" %} {% translate "Delete" %}</button>{% endif %}
+  <a class="btn" href="{% url 'library' %}">{% translate "Cancel" %}</a>
+  <button class="btn btn-primary">{% icon "check" "sm" %} {% translate "Save" %}</button>
+</div></div>
+</form>
+{% if asset %}
+<form id="delete-form" method="post" action="{% url 'asset_delete' asset.pk %}" data-confirm="{% if playlists %}{% blocktranslate count n=playlists|length %}This content is used in {{ n }} notice set. Deleting it removes it from that set too.{% plural %}This content is used in {{ n }} notice sets. Deleting it removes it from those sets too.{% endblocktranslate %}{% else %}{% translate 'Delete this content? This cannot be undone.' %}{% endif %}">{% csrf_token %}</form>
+{% endif %}
+{% endblock %}

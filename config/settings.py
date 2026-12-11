@@ -1,0 +1,219 @@
+"""Django settings for the Notice Board project.
+
+Values that differ between machines come from environment variables, so the
+same file works for development and production. They can be put in a `.env`
+file next to manage.py (see .env.example); variables already set in the real
+environment win over the file.
+"""
+
+import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.translation import gettext_lazy as _
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=False)
+
+
+def env(name, default=""):
+    """An environment variable; a blank value (e.g. `NAME=` in .env) counts as not set."""
+    value = os.environ.get(name, "").strip()
+    return value if value else default
+
+
+def env_bool(name, default=False):
+    return env(name, str(default)).lower() in {"1", "true", "yes", "on"}
+
+
+def env_int(name, default):
+    return int(env(name, default))
+
+
+def env_list(name, default=""):
+    return [item.strip() for item in env(name, default).split(",") if item.strip()]
+
+
+DEV_SECRET_KEY = "dev-only-insecure-key-change-me-in-production-0123456789abcdef"
+SECRET_KEY = env("DJANGO_SECRET_KEY", DEV_SECRET_KEY)
+DEBUG = env_bool("DJANGO_DEBUG", True)
+if not DEBUG and SECRET_KEY == DEV_SECRET_KEY:
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY (in .env or the environment) before running with DJANGO_DEBUG=0.")
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
+CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS")
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.humanize",
+    "boards",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "boards.tenancy.CurrentOrganizationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.template.context_processors.i18n",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "boards.context_processors.organization",
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = "config.wsgi.application"
+
+# SQLite by default. Set DJANGO_DB_ENGINE=postgresql (and `pip install "psycopg[binary]"`)
+# to use PostgreSQL with the DJANGO_DB_* credentials below.
+DB_ENGINE = env("DJANGO_DB_ENGINE", "sqlite3").lower()
+if DB_ENGINE in {"postgres", "postgresql"}:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": env("DJANGO_DB_NAME", "noticeboard"),
+            "USER": env("DJANGO_DB_USER", ""),
+            "PASSWORD": env("DJANGO_DB_PASSWORD", ""),
+            "HOST": env("DJANGO_DB_HOST", "localhost"),
+            "PORT": env("DJANGO_DB_PORT", "5432"),
+            "CONN_MAX_AGE": 60,
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": env("DJANGO_DB_PATH", BASE_DIR / "db.sqlite3"),
+        }
+    }
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+LANGUAGE_CODE = "en"
+LANGUAGES = [("en", _("English")), ("bn", _("Bangla"))]
+LOCALE_PATHS = [BASE_DIR / "locale"]
+TIME_ZONE = env("DJANGO_TIME_ZONE", "Asia/Dhaka")
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTHENTICATION_BACKENDS = ["boards.auth.UsernameOrEmailBackend"]
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "dashboard"
+LOGOUT_REDIRECT_URL = "login"
+
+# The board editor shows a live preview of the display page in an iframe.
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
+# Email, used for "forgot password" links. In development the email is printed
+# to the console; set DJANGO_EMAIL_HOST (and friends) to send real mail.
+EMAIL_HOST = env("DJANGO_EMAIL_HOST", "")
+EMAIL_BACKEND = env(
+    "DJANGO_EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST else "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_PORT = env_int("DJANGO_EMAIL_PORT", 587)
+EMAIL_HOST_USER = env("DJANGO_EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("DJANGO_EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("DJANGO_EMAIL_USE_TLS", EMAIL_PORT == 587)
+EMAIL_USE_SSL = env_bool("DJANGO_EMAIL_USE_SSL", EMAIL_PORT == 465)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env("DJANGO_DEFAULT_FROM_EMAIL", "Notice Board <noreply@localhost>")
+
+# Password reset links stop working after this many seconds (and after one use).
+PASSWORD_RESET_TIMEOUT = env_int("DJANGO_PASSWORD_RESET_TIMEOUT", 2 * 3600)
+# Abuse limits for the "forgot password" form, per hour.
+PASSWORD_RESET_THROTTLE_WINDOW = 3600
+PASSWORD_RESET_MAX_PER_IP = 10
+PASSWORD_RESET_MAX_PER_EMAIL = 3
+
+# Notice board specific settings
+NOTICEBOARD_MAX_UPLOAD_MB = env_int("NOTICEBOARD_MAX_UPLOAD_MB", 200)
+# A screen counts as online if it polled within this many seconds.
+NOTICEBOARD_ONLINE_WINDOW = 90
+# How often display screens poll for changes, in seconds.
+NOTICEBOARD_POLL_SECONDS = env_int("NOTICEBOARD_POLL_SECONDS", 15)
+# Public address of this site, e.g. https://notice.example.gov.bd. Used for
+# links in alert emails sent outside a web request (the cron command).
+NOTICEBOARD_SITE_URL = env("NOTICEBOARD_SITE_URL", "").rstrip("/")
+# Send alert emails in a background thread so a slow mail server never holds
+# up a screen or a page. Tests switch this off.
+NOTICEBOARD_ALERT_EMAIL_ASYNC = env_bool("NOTICEBOARD_ALERT_EMAIL_ASYNC", True)
+
+# SMS for emergency alerts. Backends: "console" (print to the server log),
+# "twilio", "http" (any bulk SMS gateway with a simple HTTP API) or "off".
+# With no backend chosen, console is used, like email.
+SMS_BACKEND = env("SMS_BACKEND", "console").lower()
+# Numbers written without a country code ("01711-223344") get this one.
+SMS_DEFAULT_COUNTRY_CODE = env("SMS_DEFAULT_COUNTRY_CODE", "880").lstrip("+")
+# A safety cap: SMS costs money, so one alert never texts more people than this.
+SMS_MAX_PER_ALERT = env_int("SMS_MAX_PER_ALERT", 50)
+# Alert text longer than this is cut short, to keep each SMS to a few parts.
+SMS_MAX_TEXT = env_int("SMS_MAX_TEXT", 160)
+SMS_TIMEOUT = 15
+# Twilio
+SMS_TWILIO_ACCOUNT_SID = env("SMS_TWILIO_ACCOUNT_SID", "")
+SMS_TWILIO_AUTH_TOKEN = env("SMS_TWILIO_AUTH_TOKEN", "")
+SMS_TWILIO_FROM = env("SMS_TWILIO_FROM", "")
+# Generic HTTP gateway. {to} and {message} in the URL or body are replaced
+# (URL-encoded). Example:
+#   https://gateway.example.com/api/send?api_key=KEY&senderid=ID&number={to}&message={message}
+SMS_HTTP_URL = env("SMS_HTTP_URL", "")
+SMS_HTTP_METHOD = env("SMS_HTTP_METHOD", "GET").upper()
+# Form body for POST, e.g. api_key=KEY&number={to}&message={message}
+SMS_HTTP_BODY = env("SMS_HTTP_BODY", "")
+# How the gateway wants numbers: "e164" (+8801711223344), "digits" (8801711223344)
+# or "local" (01711223344).
+SMS_HTTP_NUMBER_FORMAT = env("SMS_HTTP_NUMBER_FORMAT", "digits").lower()
+# Optional: text the gateway's reply must contain to count as sent.
+SMS_HTTP_SUCCESS_TEXT = env("SMS_HTTP_SUCCESS_TEXT", "")
+
+# Browser push notifications for emergency alerts (Web Push with VAPID keys).
+# Create the keys once with: python manage.py generate_vapid_keys
+PUSH_VAPID_PUBLIC_KEY = env("PUSH_VAPID_PUBLIC_KEY", "")
+PUSH_VAPID_PRIVATE_KEY = env("PUSH_VAPID_PRIVATE_KEY", "")
+# A contact for the push services, "mailto:you@example.com" or your site's https:// address.
+PUSH_VAPID_SUBJECT = env("PUSH_VAPID_SUBJECT", "")
+# Only these push services are ever contacted (host or a parent domain), so a
+# made-up subscription can't make the server call other addresses.
+PUSH_ALLOWED_HOSTS = env_list(
+    "PUSH_ALLOWED_HOSTS",
+    "fcm.googleapis.com,android.googleapis.com,push.services.mozilla.com,notify.windows.com,push.apple.com",
+)
+# A notification nobody's device picked up within this many seconds is dropped.
+PUSH_TTL = env_int("PUSH_TTL", 3600)
+PUSH_TIMEOUT = 10

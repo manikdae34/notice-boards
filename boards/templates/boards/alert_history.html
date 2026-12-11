@@ -1,0 +1,67 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Alert history" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <a class="crumb" href="{% url 'dashboard' %}">{% icon "left" "sm" %} {% translate "Dashboard" %}</a>
+    <h1>{% translate "Alert history" %}</h1>
+    <p>{% translate "Every emergency alert that was switched on, scheduled, changed, switched off or cancelled, with who did it and when." %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="?{% if query %}{{ query }}&amp;{% endif %}format=csv">{% icon "down" "sm" %} {% translate "Download CSV" %}</a>
+  </div>
+</div>
+
+<form class="toolbar" method="get">
+  <label class="sr-only" for="f-board">{% translate "Board" %}</label>
+  <select class="input" id="f-board" name="board" style="max-width:240px" onchange="this.form.submit()">
+    <option value="">{% translate "All boards" %}</option>
+    {% for b in boards %}<option value="{{ b.pk }}" {% if board_id == b.pk|stringformat:"d" %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+  </select>
+  <label class="sr-only" for="f-action">{% translate "What happened" %}</label>
+  <select class="input" id="f-action" name="action" style="max-width:200px" onchange="this.form.submit()">
+    <option value="">{% translate "Everything" %}</option>
+    {% for value, label in actions %}<option value="{{ value }}" {% if action == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn">{% translate "Filter" %}</button></noscript>
+  {% if board_id or action %}<a class="btn btn-ghost" href="{% url 'alert_history' %}">{% translate "Clear filters" %}</a>{% endif %}
+</form>
+
+<div class="card">
+  {% if page.object_list %}
+  <div class="table-wrap"><table class="table history-table">
+    <thead><tr>
+      <th>{% translate "When" %}</th><th>{% translate "What happened" %}</th><th>{% translate "Board" %}</th>
+      <th>{% translate "Message" %}</th><th>{% translate "Time window" %}</th><th>{% translate "By" %}</th>
+    </tr></thead>
+    <tbody>
+    {% for e in page.object_list %}
+      <tr>
+        <td class="nowrap" data-label="{% translate 'When' %}"><time datetime="{{ e.created_at|date:'c' }}">{{ e.created_at|date:"D j M Y, H:i" }}</time><div class="small muted">{{ e.created_at|naturaltime }}</div></td>
+        <td class="nowrap" data-label="{% translate 'What happened' %}"><span class="ae-pill ae-{{ e.action }}">{{ e.get_action_display }}</span></td>
+        <td data-label="{% translate 'Board' %}">{% if e.board_id %}<a href="{% url 'board_edit' e.board_id %}">{{ e.board_name }}</a>{% else %}{{ e.board_name }}<div class="small muted">{% translate "board deleted" %}</div>{% endif %}</td>
+        <td class="history-text" data-label="{% translate 'Message' %}">{{ e.text|default:"—" }}{% if e.sound %}<div class="small muted">{% icon "volume" "sm" %} {{ e.sound_label }}</div>{% endif %}</td>
+        <td class="small nowrap" data-label="{% translate 'Time window' %}">{% if e.starts_at or e.ends_at %}
+          {% if e.starts_at %}{{ e.starts_at|date:"j M, H:i" }}{% else %}{% translate "Straight away" %}{% endif %} →
+          {% if e.ends_at %}{{ e.ends_at|date:"j M, H:i" }}{% else %}{% translate "until switched off" %}{% endif %}
+          {% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="small" data-label="{% translate 'By' %}">{{ e.user_name|default:_("deleted user") }}<div class="muted">{{ e.get_source_display }}</div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{% icon "check" "lg" %}<h3>{% if board_id or action %}{% translate "Nothing matches these filters" %}{% else %}{% translate "No emergency alerts yet" %}{% endif %}</h3>
+    <p>{% translate "When someone switches an alert on, schedules, changes or switches one off, it is listed here." %}</p></div>
+  {% endif %}
+</div>
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="{% translate 'Pages' %}">
+  {% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}{% if query %}&amp;{{ query }}{% endif %}" aria-label="{% translate 'Previous page' %}">{% icon "left" "sm" %}</a>{% endif %}
+  <span class="small muted">{% blocktranslate with n=page.number total=page.paginator.num_pages %}Page {{ n }} of {{ total }}{% endblocktranslate %}</span>
+  {% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}{% if query %}&amp;{{ query }}{% endif %}" style="transform:scaleX(-1)" aria-label="{% translate 'Next page' %}">{% icon "left" "sm" %}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Members" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Members" %}</h1><p>{% blocktranslate with name=organization.name %}People who can sign in to “{{ name }}”.{% endblocktranslate %}</p></div>
+  <button class="btn btn-primary" type="button" data-open-dialog="#add-member">{% icon "plus" %} {% translate "Add member" %}</button>
+</div>
+
+<div class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Role" %}</th><th>{% translate "Last sign-in" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for m in members %}
+      <tr>
+        <td data-label="{% translate 'Name' %}"><div class="row"><span class="avatar avatar-soft">{{ m.user.get_username|first }}</span>
+          <div><strong>{{ m.user.get_full_name|default:m.user.get_username }}</strong>{% if m.user == user %} <span class="badge">{% translate "You" %}</span>{% endif %}
+          <div class="small muted">{{ m.user.get_username }}{% if m.user.email %} · {{ m.user.email }}{% else %} · <span class="badge badge-warning" title="{% translate 'Without an email this person cannot reset a forgotten password.' %}">{% translate "No email" %}</span>{% endif %}{% if m.user.profile.phone %} · {{ m.user.profile.phone }}{% endif %}</div></div></div></td>
+        <td data-label="{% translate 'Role' %}">{% if m.role == "admin" %}<span class="badge badge-info">{% translate "Admin" %}</span>{% else %}<span class="badge">{% translate "Editor" %}</span>{% endif %}</td>
+        <td class="small muted" data-label="{% translate 'Last sign-in' %}">{% if m.user.last_login %}{{ m.user.last_login|naturaltime }}{% else %}{% translate "Never" %}{% endif %}</td>
+        <td class="cell-actions"><div class="actions">
+          <a class="btn btn-sm" href="{% url 'member_edit' m.pk %}">{% icon "edit" "sm" %} {% translate "Manage" %}</a>
+          {% if m.user != user %}
+          <form method="post" action="{% url 'member_remove' m.pk %}" data-confirm="{% blocktranslate with name=m.user.get_username %}Remove {{ name }} from this organization? They will no longer be able to sign in here.{% endblocktranslate %}" data-confirm-button="{% translate 'Remove' %}">{% csrf_token %}
+            <button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Remove' %}">{% icon "trash" "sm" %}</button></form>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% if admin_count < 2 %}
+<div class="info-banner" style="margin-top:16px">{% icon "info" %}<div>{% translate "Tip: give a second person the Admin role so someone can still manage this organization if you are away." %}</div></div>
+{% endif %}
+
+<dialog id="add-member" {% if open_form %}data-open-on-load{% endif %}>
+  <form method="post" novalidate>{% csrf_token %}
+    <div class="dialog-head"><h2>{% translate "Add member" %}</h2><button class="btn btn-ghost btn-icon" type="button" data-close-dialog aria-label="{% translate 'Close' %}">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="form-row">
+        {% include "boards/_field.html" with field=form.username %}
+        {% include "boards/_field.html" with field=form.first_name %}
+      </div>
+      <div class="form-row">
+        {% include "boards/_field.html" with field=form.email %}
+      {% include "boards/_field.html" with field=form.phone %}
+        {% include "boards/_field.html" with field=form.password %}
+      </div>
+      <div class="field"><span class="label">{% translate "Role" %}</span>{% include "boards/_role_choice.html" with field=form.role %}</div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" type="button" data-close-dialog>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary">{% translate "Add member" %}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

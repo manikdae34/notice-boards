@@ -1,0 +1,153 @@
+{% load static i18n nb %}<!DOCTYPE html>
+{% get_current_language as LANG %}
+<html lang="{{ LANG }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f1f2e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
+  <title>{% block title %}{% translate "Dashboard" %}{% endblock %} · {{ organization.name|default:"Notice Board" }}</title>
+  <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="manifest" href="{% static 'boards/manifest.webmanifest' %}">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  {% if push_public_key %}<meta name="nb-push-key" content="{{ push_public_key }}">{% endif %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
+  {% include "boards/_theme_head.html" %}
+  <script>
+    /* Apply the saved sidebar state before the first paint, so it doesn't flash open. */
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("nb-sidebar"); } catch (e) {}
+      var narrow = window.matchMedia("(max-width: 1200px) and (min-width: 901px)").matches;
+      if (saved === "collapsed" || (saved === null && narrow)) document.documentElement.classList.add("sidebar-collapsed");
+    })();
+  </script>
+</head>
+<body>
+{% include "boards/_icons.html" %}
+<a class="skip-link" href="#main">{% translate "Skip to content" %}</a>
+{% url 'dashboard' as url_dashboard %}{% url 'board_list' as url_boards %}{% url 'playlist_list' as url_playlists %}{% url 'library' as url_library %}{% url 'settings' as url_settings %}{% url 'member_list' as url_members %}{% url 'organization_list' as url_orgs %}{% url 'registration_list' as url_registrations %}
+<div class="shell">
+  <button class="btn btn-icon menu-toggle" type="button" aria-label="{% translate 'Open menu' %}" aria-controls="sidebar" aria-expanded="false">{% icon "menu" %}</button>
+  <div class="sidebar-backdrop" hidden></div>
+  <aside class="sidebar" id="sidebar" aria-label="{% translate 'Main navigation' %}">
+    <div class="sidebar-head">
+      <a class="brand" href="{{ url_dashboard }}" data-tip="{{ organization.name|default:'Notice Board' }}">
+        {% if organization.logo %}<img src="{{ organization.logo.url }}" alt="">{% else %}<span class="brand-mark">{% icon "monitor" %}</span>{% endif %}
+        <div class="nav-label"><strong>{{ organization.name|default:"Notice Board" }}</strong><span>{% translate "Notice board admin" %}</span></div>
+      </a>
+      <button class="sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true"
+              data-label-collapse="{% translate 'Collapse sidebar' %}" data-label-expand="{% translate 'Expand sidebar' %}"
+              aria-label="{% translate 'Collapse sidebar' %}" data-tip="{% translate 'Expand sidebar' %} (Ctrl+B)">{% icon "sidebar" %}</button>
+    </div>
+    {% if switch_options|length > 1 %}
+    <form class="org-switch" method="post" action="{% url 'switch_organization' %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <label class="sr-only" for="org-switch">{% translate "Organization" %}</label>
+      <select id="org-switch" name="organization" onchange="this.form.submit()">
+        {% for org, r in switch_options %}<option value="{{ org.pk }}" {% if org.pk == organization.pk %}selected{% endif %}>{{ org.name }}{% if not org.is_active %} ({% translate "inactive" %}){% endif %}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn btn-sm">{% translate "Switch" %}</button></noscript>
+      <button class="org-chip" type="button" data-expand-focus="#org-switch" data-tip="{% translate 'Switch organization' %}: {{ organization.name }}" aria-label="{% translate 'Switch organization' %}">{% icon "building" %}</button>
+    </form>
+    {% endif %}
+    <button class="sidebar-search" type="button" data-command-open data-tip="{% translate 'Search everything' %}" aria-label="{% translate 'Search everything' %}">
+      {% icon "search" %}<span class="nav-label">{% translate "Search" %}</span><kbd data-command-key>Ctrl K</kbd>
+    </button>
+    <nav class="sidebar-nav">
+      <a class="nav-link{% if request.path == url_dashboard %} active{% endif %}" href="{{ url_dashboard }}" data-tip="{% translate 'Dashboard' %}"{% if request.path == url_dashboard %} aria-current="page"{% endif %}>{% icon "dashboard" %}<span class="nav-label">{% translate "Dashboard" %}</span></a>
+      <div class="nav-section"><span class="nav-label">{% translate "Manage" %}</span></div>
+      <a class="nav-link{% if request.path|startswith:url_boards %} active{% endif %}" href="{{ url_boards }}" data-tip="{% translate 'Notice boards' %}"{% if request.path|startswith:url_boards %} aria-current="page"{% endif %}>{% icon "monitor" %}<span class="nav-label">{% translate "Notice boards" %}</span></a>
+      <a class="nav-link{% if request.path|startswith:url_playlists %} active{% endif %}" href="{{ url_playlists }}" data-tip="{% translate 'Notice sets' %}"{% if request.path|startswith:url_playlists %} aria-current="page"{% endif %}>{% icon "layers" %}<span class="nav-label">{% translate "Notice sets" %}</span></a>
+      <a class="nav-link{% if request.path|startswith:url_library %} active{% endif %}" href="{{ url_library }}" data-tip="{% translate 'Content library' %}"{% if request.path|startswith:url_library %} aria-current="page"{% endif %}>{% icon "image" %}<span class="nav-label">{% translate "Content library" %}</span></a>
+      {% url 'alert_history' as url_alerts %}<a class="nav-link{% if request.path|startswith:url_alerts %} active{% endif %}" href="{{ url_alerts }}" data-tip="{% translate 'Alert history' %}"{% if request.path|startswith:url_alerts %} aria-current="page"{% endif %}>{% icon "alert" %}<span class="nav-label">{% translate "Alert history" %}</span></a>
+      {% if is_org_admin %}
+      <div class="nav-section"><span class="nav-label">{% translate "Organization" %}</span></div>
+      <a class="nav-link{% if request.path|startswith:url_members %} active{% endif %}" href="{{ url_members }}" data-tip="{% translate 'Members' %}"{% if request.path|startswith:url_members %} aria-current="page"{% endif %}>{% icon "users" %}<span class="nav-label">{% translate "Members" %}</span></a>
+      <a class="nav-link{% if request.path|startswith:url_registrations %} active{% endif %}" href="{{ url_registrations }}" data-tip="{% translate 'Sign-up requests' %}"{% if request.path|startswith:url_registrations %} aria-current="page"{% endif %}>{% icon "mail" %}<span class="nav-label">{% translate "Sign-up requests" %}</span>{% if pending_registrations %}<span class="nav-count" title="{% translate 'Waiting for review' %}">{{ pending_registrations }}</span>{% endif %}</a>
+      <a class="nav-link{% if request.path|startswith:url_settings %} active{% endif %}" href="{{ url_settings }}" data-tip="{% translate 'Branding' %}"{% if request.path|startswith:url_settings %} aria-current="page"{% endif %}>{% icon "settings" %}<span class="nav-label">{% translate "Branding" %}</span></a>
+      {% endif %}
+      {% if user.is_superuser %}
+      <div class="nav-section"><span class="nav-label">{% translate "Platform" %}</span></div>
+      <a class="nav-link{% if request.path|startswith:url_orgs %} active{% endif %}" href="{{ url_orgs }}" data-tip="{% translate 'Organizations' %}"{% if request.path|startswith:url_orgs %} aria-current="page"{% endif %}>{% icon "building" %}<span class="nav-label">{% translate "Organizations" %}</span></a>
+      {% endif %}
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="theme-switch" data-label="{% translate 'Theme' %}" hidden>
+        <span class="theme-title nav-label" aria-hidden="true">{% translate "Theme" %}</span>
+        <div class="theme-seg" role="group" aria-label="{% translate 'Theme' %}">
+          <button type="button" data-theme-set="light" aria-pressed="false" aria-label="{% translate 'Light' %}" title="{% translate 'Light' %}">{% icon "sun" %}</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false" aria-label="{% translate 'Dark' %}" title="{% translate 'Dark' %}">{% icon "moon" %}</button>
+          <button type="button" data-theme-set="system" aria-pressed="false" aria-label="{% translate 'System' %}" title="{% translate 'System' %}: {% translate 'Follow the device setting' %}">{% icon "laptop" %}</button>
+        </div>
+        <button type="button" class="theme-compact" data-tip="{% translate 'Theme' %}">{% icon "laptop" %}</button>
+      </div>
+      <form class="lang-switch" action="{% url 'set_language' %}" method="post">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
+        <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
+        {% if LANG == "bn" %}<button class="lang-compact" name="language" value="en" data-tip="Switch to English" aria-label="Switch to English">EN</button>
+        {% else %}<button class="lang-compact" name="language" value="bn" data-tip="বাংলায় দেখুন" aria-label="বাংলায় দেখুন">বাং</button>{% endif %}
+      </form>
+      <a class="user-chip" href="{% url 'account' %}" data-tip="{% translate 'My account' %}: {{ user.get_full_name|default:user.get_username }}">
+        <span class="avatar">{{ user.get_username|first }}</span>
+        <span class="nav-label" style="min-width:0"><span class="user-name">{{ user.get_full_name|default:user.get_username }}</span>
+          <span class="user-role">{% if user.is_superuser %}{% translate "Platform admin" %}{% elif role == "admin" %}{% translate "Admin" %}{% elif role == "editor" %}{% translate "Editor" %}{% endif %}</span></span>
+      </a>
+      <form action="{% url 'logout' %}" method="post">{% csrf_token %}
+        <button class="nav-link nav-button" data-tip="{% translate 'Log out' %}">{% icon "logout" %}<span class="nav-label">{% translate "Log out" %}</span></button>
+      </form>
+    </div>
+  </aside>
+
+  <main class="main" id="main" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+{% if messages %}
+<div class="toasts">
+  {% for message in messages %}
+  <div class="toast {{ message.tags }}" role="status"><div>{{ message }}</div><button type="button" aria-label="{% translate 'Close' %}">✕</button></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<dialog id="confirm-dialog" class="narrow">
+  <div class="dialog-head"><h2>{% translate "Are you sure?" %}</h2></div>
+  <div class="dialog-body"><p id="confirm-text"></p></div>
+  <div class="dialog-foot">
+    <button class="btn" type="button" data-close-dialog>{% translate "Cancel" %}</button>
+    <button class="btn btn-danger-solid" type="button" id="confirm-ok">{% translate "Delete" %}</button>
+  </div>
+</dialog>
+
+<dialog id="command-dialog" class="command" data-url="{% url 'search' %}" aria-label="{% translate 'Search everything' %}">
+  <div class="command-search">
+    {% icon "search" %}
+    <input id="command-input" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true"
+           aria-controls="command-results" aria-autocomplete="list"
+           placeholder="{% translate 'Search boards, sets and contents…' %}" aria-label="{% translate 'Search boards, sets and contents…' %}">
+    <kbd data-command-key>Ctrl K</kbd>
+  </div>
+  <div class="command-results" id="command-results" role="listbox" aria-label="{% translate 'Search results' %}"></div>
+  <div class="command-foot" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd><span class="sep">·</span><kbd>Enter</kbd><span class="sep">·</span><kbd>Esc</kbd></div>
+</dialog>
+
+<script>
+  window.NB_I18N = {
+    delete: "{% translate 'Delete' %}", copied: "{% translate 'Link copied' %}", copyManual: "{% translate 'Copy this link:' %}",
+    undo: "{% translate 'Undo' %}", remove: "{% translate 'Remove' %}", uploading: "{% translate 'Uploading' %}",
+    uploadFailed: "{% translate 'Upload failed' %}", saveFirst: "{% translate 'Save your changes first, then add more contents.' %}",
+    close: "{% translate 'Close' %}", searchEmpty: "{% translate 'No results' %}",
+    searchFailed: "{% translate 'Search took too long. Try again.' %}"
+  };
+</script>
+<script src="{% static 'boards/js/app.js' %}"></script>
+<script src="{% static 'boards/js/push.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

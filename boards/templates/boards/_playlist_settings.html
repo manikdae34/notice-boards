@@ -1,0 +1,13 @@
+{% load i18n %}
+{% include "boards/_field.html" with field=form.name %}
+{% include "boards/_field.html" with field=form.description %}
+{% include "boards/_field.html" with field=form.mode %}
+<div class="form-row">
+  {% include "boards/_field.html" with field=form.default_duration %}
+  {% include "boards/_field.html" with field=form.transition %}
+</div>
+<div class="form-row">
+  {% include "boards/_field.html" with field=form.fit %}
+  {% include "boards/_field.html" with field=form.scroll_speed %}
+</div>
+{% include "boards/_switch.html" with field=form.show_captions hint="" %}

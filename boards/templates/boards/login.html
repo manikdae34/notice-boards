@@ -1,0 +1,17 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% block auth_content %}
+<form method="post">{% csrf_token %}
+  <h1 style="margin-bottom:6px">{% translate "Sign in" %}</h1>
+  <p class="muted" style="margin-bottom:24px">{% translate "Use the account your administrator gave you." %}</p>
+  {% if form.errors %}<div class="alert-banner">{% icon "alert" %} {% translate "That username or email and password don't match. Try again." %}</div>{% endif %}
+  <div class="field"><label for="id_username">{% translate "Username or email" %}</label><input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" autofocus required value="{{ form.username.value|default:'' }}"></div>
+  <div class="field">
+    <div class="row-between"><label for="id_password">{% translate "Password" %}</label><a class="small" href="{% url 'password_reset' %}">{% translate "Forgot password?" %}</a></div>
+    <input type="password" name="password" id="id_password" autocomplete="current-password" required>
+  </div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn btn-primary btn-block">{% translate "Sign in" %}</button>
+  <p class="small muted" style="margin-top:18px;text-align:center">{% translate "No account yet?" %} <a href="{% url 'register' %}">{% translate "Create one" %}</a></p>
+</form>
+{% endblock %}

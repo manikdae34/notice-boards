@@ -1,0 +1,2160 @@
+# Bengali translation of the Notice Board admin.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: bn\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "A board is one physical screen. Create one, then open its link on the TV or PC that drives the screen."
+msgstr "একটি বোর্ড মানে একটি স্ক্রিন। একটি তৈরি করুন, তারপর স্ক্রিনের সাথে যুক্ত টিভি বা পিসিতে এর লিংক খুলুন।"
+
+msgid "A fixed headline under the header, and a news-style scrolling line at the bottom."
+msgstr "হেডারের নিচে একটি স্থির শিরোনাম, আর নিচে সংবাদের মতো চলমান লাইন।"
+
+msgid "A highlighted message that stays on screen"
+msgstr "স্ক্রিনে স্থায়ীভাবে থাকা একটি বিশেষ বার্তা"
+
+msgid "A notice set is a playlist of contents. Assign it to a zone of one or more boards."
+msgstr "নোটিশ সেট হলো কনটেন্টের একটি তালিকা। এটি এক বা একাধিক বোর্ডের কোনো জোনে বসান।"
+
+msgid "A screen is online when its display page has checked in within the last 90 seconds."
+msgstr "গত ৯০ সেকেন্ডের মধ্যে ডিসপ্লে পেজ যোগাযোগ করলে স্ক্রিনটি অনলাইন ধরা হয়।"
+
+msgid "Add contents"
+msgstr "কনটেন্ট যোগ করুন"
+
+msgid "Add from library"
+msgstr "লাইব্রেরি থেকে যোগ করুন"
+
+msgid "Add images, videos or text notices from your content library."
+msgstr "কনটেন্ট লাইব্রেরি থেকে ছবি, ভিডিও বা লেখা নোটিশ যোগ করুন।"
+
+msgid "Add to set"
+msgstr "সেটে যোগ করুন"
+
+msgid "Alert"
+msgstr "সতর্কবার্তা"
+
+msgid "Alert on"
+msgstr "সতর্কবার্তা চালু"
+
+msgid "All"
+msgstr "সব"
+
+msgid "All boards"
+msgstr "সব বোর্ড"
+
+msgid "Are you sure?"
+msgstr "আপনি কি নিশ্চিত?"
+
+msgid "Basics"
+msgstr "মৌলিক তথ্য"
+
+msgid "Board"
+msgstr "বোর্ড"
+
+msgid "Board duplicated. It has its own screen link."
+msgstr "বোর্ডের কপি তৈরি হয়েছে। এর নিজস্ব স্ক্রিন লিংক আছে।"
+
+msgid "Branding used by every board. Screens update automatically when you save."
+msgstr "সব বোর্ডে ব্যবহৃত ব্র্যান্ডিং। সংরক্ষণ করলে স্ক্রিন নিজে থেকেই হালনাগাদ হবে।"
+
+msgid "Cancel"
+msgstr "বাতিল"
+
+msgid "Caption"
+msgstr "ক্যাপশন"
+
+msgid "Centre"
+msgstr "মাঝখানে"
+
+msgid "Changes appear on the screen a few seconds after you save. No need to touch the TV."
+msgstr "সংরক্ষণের কয়েক সেকেন্ড পরেই পরিবর্তন স্ক্রিনে দেখা যাবে। টিভিতে কিছু করতে হবে না।"
+
+msgid "Clear"
+msgstr "মুছুন"
+
+msgid "Clear filters"
+msgstr "ফিল্টার মুছুন"
+
+msgid "Close"
+msgstr "বন্ধ করুন"
+
+msgid "Colours"
+msgstr "রং"
+
+msgid "Comma separated, for searching."
+msgstr "কমা দিয়ে আলাদা করুন, খোঁজার জন্য।"
+
+msgid "Content library"
+msgstr "কনটেন্ট লাইব্রেরি"
+
+msgid "Content updated."
+msgstr "কনটেন্ট হালনাগাদ হয়েছে।"
+
+msgid "Contents"
+msgstr "কনটেন্ট"
+
+msgid "Contents in library"
+msgstr "লাইব্রেরিতে কনটেন্ট"
+
+msgid "Continue"
+msgstr "পরবর্তী"
+
+msgid "Copy screen link"
+msgstr "স্ক্রিন লিংক কপি করুন"
+
+msgid "Copy this link:"
+msgstr "এই লিংকটি কপি করুন:"
+
+msgid "Covers the whole screen in red until you switch it off. You can also switch it from the dashboard."
+msgstr "বন্ধ না করা পর্যন্ত পুরো স্ক্রিন লাল রঙে ঢেকে রাখে। ড্যাশবোর্ড থেকেও চালু/বন্ধ করা যায়।"
+
+msgid "Create a board for each screen. You choose its layout and which notice sets play in each part of the screen."
+msgstr "প্রতিটি স্ক্রিনের জন্য একটি বোর্ড তৈরি করুন। লেআউট এবং স্ক্রিনের কোন অংশে কোন নোটিশ সেট চলবে তা আপনি ঠিক করবেন।"
+
+msgid "Create a board, pick a layout, assign sets"
+msgstr "বোর্ড তৈরি করুন, লেআউট বাছুন, সেট বসান"
+
+msgid "Create board"
+msgstr "বোর্ড তৈরি করুন"
+
+msgid "Create one"
+msgstr "একটি তৈরি করুন"
+
+msgid "Create your first board"
+msgstr "প্রথম বোর্ড তৈরি করুন"
+
+msgid "Dashboard"
+msgstr "ড্যাশবোর্ড"
+
+msgid "Delete"
+msgstr "মুছে ফেলুন"
+
+msgid "Delete board"
+msgstr "বোর্ড মুছুন"
+
+msgid "Delete selected"
+msgstr "নির্বাচিতগুলো মুছুন"
+
+msgid "Delete set"
+msgstr "সেট মুছুন"
+
+msgid "Delete the selected contents? They will also be removed from every notice set that uses them."
+msgstr "নির্বাচিত কনটেন্ট মুছবেন? যেসব নোটিশ সেটে এগুলো আছে সেখান থেকেও সরে যাবে।"
+
+msgid "Delete this content? This cannot be undone."
+msgstr "এই কনটেন্ট মুছবেন? এটি আর ফেরানো যাবে না।"
+
+msgid "Double-click or press F for full screen"
+msgstr "পূর্ণ স্ক্রিনের জন্য ডাবল-ক্লিক করুন বা F চাপুন"
+
+msgid "Drag to change the order. Use the calendar button to show an item only between two dates."
+msgstr "ক্রম বদলাতে টেনে সরান। নির্দিষ্ট তারিখের মধ্যে দেখাতে ক্যালেন্ডার বোতাম ব্যবহার করুন।"
+
+msgid "Drag to reorder"
+msgstr "ক্রম বদলাতে টানুন"
+
+msgid "Drop files in the box above, or write a text notice."
+msgstr "উপরের বক্সে ফাইল ছাড়ুন, অথবা একটি লেখা নোটিশ লিখুন।"
+
+msgid "Drop images or videos here"
+msgstr "ছবি বা ভিডিও এখানে ছাড়ুন"
+
+msgid "Duplicate"
+msgstr "কপি করুন"
+
+msgid "Each board is one screen. Open its screen link full-screen on the TV or PC attached to it."
+msgstr "প্রতিটি বোর্ড একটি স্ক্রিন। সংযুক্ত টিভি বা পিসিতে এর স্ক্রিন লিংক পূর্ণ স্ক্রিনে খুলুন।"
+
+msgid "Edit"
+msgstr "সম্পাদনা"
+
+msgid "Emergency alert"
+msgstr "জরুরি সতর্কবার্তা"
+
+msgid "Emergency alert showing"
+msgstr "জরুরি সতর্কবার্তা দেখানো হচ্ছে"
+
+msgid "Empty"
+msgstr "খালি"
+
+msgid "Every screen in your office, updated from one place."
+msgstr "অফিসের সব স্ক্রিন, এক জায়গা থেকে হালনাগাদ।"
+
+msgid "Everything you can put on a screen. Upload once, use it in as many notice sets as you like."
+msgstr "স্ক্রিনে দেখানোর সবকিছু। একবার আপলোড করুন, যত খুশি নোটিশ সেটে ব্যবহার করুন।"
+
+msgid "Expired"
+msgstr "মেয়াদোত্তীর্ণ"
+
+msgid "Fade"
+msgstr "মিলিয়ে যাওয়া"
+
+msgid "Fast"
+msgstr "দ্রুত"
+
+msgid "Files"
+msgstr "ফাইল"
+
+msgid "Fill the zone (may crop)"
+msgstr "জোন পূর্ণ করুন (কিছু অংশ কাটা পড়তে পারে)"
+
+msgid "Find contents not used in any set"
+msgstr "কোনো সেটে ব্যবহৃত হয়নি এমন কনটেন্ট খুঁজুন"
+
+msgid "Fit whole picture"
+msgstr "পুরো ছবি দেখান"
+
+msgid "Four panels"
+msgstr "চার প্যানেল"
+
+msgid "Full screen"
+msgstr "পূর্ণ স্ক্রিন"
+
+msgid "Getting started"
+msgstr "শুরু করুন"
+
+msgid "Go to library to upload"
+msgstr "আপলোড করতে লাইব্রেরিতে যান"
+
+msgid "Group contents from the library into a set, choose how they rotate, and assign the set to a board."
+msgstr "লাইব্রেরির কনটেন্ট দিয়ে সেট বানান, কীভাবে ঘুরবে ঠিক করুন, এবং সেটটি বোর্ডে বসান।"
+
+msgid "Group them into a notice set"
+msgstr "এগুলো দিয়ে নোটিশ সেট বানান"
+
+msgid "Header, clock & date"
+msgstr "হেডার, ঘড়ি ও তারিখ"
+
+msgid "Headline & ticker"
+msgstr "শিরোনাম ও টিকার"
+
+msgid "Headline text"
+msgstr "শিরোনামের লেখা"
+
+msgid "Here is what your screens are showing right now."
+msgstr "আপনার স্ক্রিনগুলোতে এখন যা দেখানো হচ্ছে।"
+
+msgid "How it plays"
+msgstr "কীভাবে চলবে"
+
+msgid "Image"
+msgstr "ছবি"
+
+msgid "Images"
+msgstr "ছবি"
+
+msgid "Items"
+msgstr "আইটেম"
+
+msgid "Landscape"
+msgstr "আনুভূমিক"
+
+msgid "Largest first"
+msgstr "বড়গুলো আগে"
+
+msgid "Layout"
+msgstr "লেআউট"
+
+msgid "Layout preview"
+msgstr "লেআউট প্রিভিউ"
+
+msgid "Leave empty to show the organization name."
+msgstr "প্রতিষ্ঠানের নাম দেখাতে খালি রাখুন।"
+
+msgid "Leave empty to use the notice set default."
+msgstr "নোটিশ সেটের ডিফল্ট সময় ব্যবহার করতে খালি রাখুন।"
+
+msgid "Left"
+msgstr "বাম"
+
+msgid "Library"
+msgstr "লাইব্রেরি"
+
+msgid "Link copied"
+msgstr "লিংক কপি হয়েছে"
+
+msgid "Live preview"
+msgstr "লাইভ প্রিভিউ"
+
+msgid "Loading…"
+msgstr "লোড হচ্ছে…"
+
+msgid "Log out"
+msgstr "লগ আউট"
+
+msgid "Logos"
+msgstr "লোগো"
+
+msgid "Logos and colours come from Settings, so all boards look consistent."
+msgstr "লোগো ও রং সেটিংস থেকে আসে, তাই সব বোর্ড একই রকম দেখায়।"
+
+msgid "Main + sidebar"
+msgstr "প্রধান + পার্শ্ব প্যানেল"
+
+msgid "Main + two side panels"
+msgstr "প্রধান + দুই পার্শ্ব প্যানেল"
+
+msgid "Manage"
+msgstr "ব্যবস্থাপনা"
+
+msgid "Menu"
+msgstr "মেনু"
+
+msgid "Mode"
+msgstr "মোড"
+
+msgid "Move down"
+msgstr "নিচে সরান"
+
+msgid "Move up"
+msgstr "উপরে সরান"
+
+msgid "Must be after the start time."
+msgstr "শুরুর সময়ের পরে হতে হবে।"
+
+msgid "Name"
+msgstr "নাম"
+
+msgid "Name A–Z"
+msgstr "নাম অনুযায়ী"
+
+msgid "Name the screen, pick a layout, and choose what plays in each part."
+msgstr "স্ক্রিনের নাম দিন, লেআউট বাছুন, এবং প্রতিটি অংশে কী চলবে ঠিক করুন।"
+
+msgid "Needs attention"
+msgstr "মনোযোগ প্রয়োজন"
+
+msgid "New board"
+msgstr "নতুন বোর্ড"
+
+msgid "New notice set"
+msgstr "নতুন নোটিশ সেট"
+
+msgid "New text notice"
+msgstr "নতুন লেখা নোটিশ"
+
+msgid "Newest first"
+msgstr "নতুনগুলো আগে"
+
+msgid "No boards yet"
+msgstr "এখনও কোনো বোর্ড নেই"
+
+msgid "No connection. Showing the last saved notices."
+msgstr "সংযোগ নেই। সর্বশেষ সংরক্ষিত নোটিশ দেখানো হচ্ছে।"
+
+msgid "No notice set assigned."
+msgstr "কোনো নোটিশ সেট বসানো হয়নি।"
+
+msgid "No notice sets yet"
+msgstr "এখনও কোনো নোটিশ সেট নেই"
+
+msgid "None"
+msgstr "কিছু না"
+
+msgid "Normal"
+msgstr "স্বাভাবিক"
+
+msgid "Not assigned to any board yet."
+msgstr "এখনও কোনো বোর্ডে বসানো হয়নি।"
+
+msgid "Not used"
+msgstr "ব্যবহৃত হয়নি"
+
+msgid "Not used in any notice set."
+msgstr "কোনো নোটিশ সেটে ব্যবহৃত হয়নি।"
+
+msgid "Nothing (empty zone)"
+msgstr "কিছু না (খালি জোন)"
+
+msgid "Nothing matches"
+msgstr "কিছু মেলেনি"
+
+msgid "Nothing matches your search"
+msgstr "আপনার খোঁজের সাথে কিছু মেলেনি"
+
+msgid "Notice area"
+msgstr "নোটিশের জায়গা"
+
+msgid "Notice board admin"
+msgstr "নোটিশ বোর্ড অ্যাডমিন"
+
+msgid "Notice boards"
+msgstr "নোটিশ বোর্ড"
+
+msgid "Notice set created. Now add contents to it."
+msgstr "নোটিশ সেট তৈরি হয়েছে। এখন এতে কনটেন্ট যোগ করুন।"
+
+msgid "Notice set duplicated."
+msgstr "নোটিশ সেটের কপি তৈরি হয়েছে।"
+
+msgid "Notice set saved."
+msgstr "নোটিশ সেট সংরক্ষিত হয়েছে।"
+
+msgid "Notice sets"
+msgstr "নোটিশ সেট"
+
+msgid "Off"
+msgstr "বন্ধ"
+
+msgid "Offline"
+msgstr "অফলাইন"
+
+msgid "Oldest first"
+msgstr "পুরনোগুলো আগে"
+
+msgid "One message per line; they scroll one after another."
+msgstr "প্রতি লাইনে একটি বার্তা; একটির পর একটি চলবে।"
+
+msgid "Online"
+msgstr "অনলাইন"
+
+msgid "Open screen"
+msgstr "স্ক্রিন খুলুন"
+
+msgid "Open the board's screen link on the TV"
+msgstr "টিভিতে বোর্ডের স্ক্রিন লিংক খুলুন"
+
+msgid "Open this on the screen's browser and press F11 for full screen. Keep it private: anyone with the link can view this board."
+msgstr "স্ক্রিনের ব্রাউজারে এটি খুলে F11 চাপুন। লিংকটি গোপন রাখুন: লিংক থাকলে যে কেউ এই বোর্ড দেখতে পারবে।"
+
+msgid "Optional caption"
+msgstr "ক্যাপশন (ঐচ্ছিক)"
+
+msgid "Optional, comma separated. Added to every uploaded file."
+msgstr "ঐচ্ছিক, কমা দিয়ে আলাদা করুন। প্রতিটি আপলোড করা ফাইলে যুক্ত হবে।"
+
+msgid "Organization"
+msgstr "প্রতিষ্ঠান"
+
+msgid "Organization logos and name across the top"
+msgstr "উপরে প্রতিষ্ঠানের লোগো ও নাম"
+
+msgid "Pages"
+msgstr "পৃষ্ঠা"
+
+msgid "Password"
+msgstr "পাসওয়ার্ড"
+
+msgid "Percent of the normal size, 50 to 300."
+msgstr "স্বাভাবিক আকারের শতাংশ, ৫০ থেকে ৩০০।"
+
+msgid "Pixels per second in scroll mode."
+msgstr "স্ক্রল মোডে প্রতি সেকেন্ডে পিক্সেল।"
+
+msgid "Portrait"
+msgstr "উল্লম্ব"
+
+msgid "Preview"
+msgstr "প্রিভিউ"
+
+msgid "Recently added"
+msgstr "সম্প্রতি যোগ করা"
+
+msgid "Remove"
+msgstr "সরান"
+
+msgid "Replace file"
+msgstr "ফাইল বদলান"
+
+msgid "Save"
+msgstr "সংরক্ষণ"
+
+msgid "Save changes"
+msgstr "পরিবর্তন সংরক্ষণ করুন"
+
+msgid "Save settings"
+msgstr "সেটিংস সংরক্ষণ করুন"
+
+msgid "Save your changes first, then add more contents."
+msgstr "আগে পরিবর্তন সংরক্ষণ করুন, তারপর আরও কনটেন্ট যোগ করুন।"
+
+msgid "Schedule"
+msgstr "সময়সূচি"
+
+msgid "Scheduled"
+msgstr "নির্ধারিত"
+
+msgid "Screen link"
+msgstr "স্ক্রিন লিংক"
+
+msgid "Screen offline"
+msgstr "স্ক্রিন অফলাইন"
+
+msgid "Screen online"
+msgstr "স্ক্রিন অনলাইন"
+
+msgid "Screens"
+msgstr "স্ক্রিন"
+
+msgid "Screens online"
+msgstr "অনলাইন স্ক্রিন"
+
+msgid "Scroll: continuous vertical scroll"
+msgstr "স্ক্রল: অবিরাম উপর-নিচ চলবে"
+
+msgid "Scrolls continuously along the bottom"
+msgstr "নিচে অবিরাম চলতে থাকে"
+
+msgid "Search"
+msgstr "খুঁজুন"
+
+msgid "Search boards, sets and contents…"
+msgstr "বোর্ড, সেট ও কনটেন্ট খুঁজুন…"
+
+msgid "Search by name"
+msgstr "নাম দিয়ে খুঁজুন"
+
+msgid "Search everything"
+msgstr "সবকিছু খুঁজুন"
+
+msgid "Search name, tag or text"
+msgstr "নাম, ট্যাগ বা লেখা দিয়ে খুঁজুন"
+
+msgid "Search notice sets"
+msgstr "নোটিশ সেট খুঁজুন"
+
+msgid "Search results"
+msgstr "সার্চ ফলাফল"
+
+msgid "Search took too long. Try again."
+msgstr "খোঁজা বেশি সময় নিয়েছে। আবার চেষ্টা করুন।"
+
+msgid "Seconds"
+msgstr "সেকেন্ড"
+
+msgid "Seconds on screen. Empty uses the set default."
+msgstr "স্ক্রিনে কত সেকেন্ড। খালি থাকলে সেটের ডিফল্ট।"
+
+msgid "Set how it plays first. You add contents on the next step."
+msgstr "আগে কীভাবে চলবে ঠিক করুন। পরের ধাপে কনটেন্ট যোগ করবেন।"
+
+msgid "Settings"
+msgstr "সেটিংস"
+
+msgid "Settings saved. All screens pick up the new look automatically."
+msgstr "সেটিংস সংরক্ষিত। সব স্ক্রিন নিজে থেকেই নতুন রূপ নেবে।"
+
+msgid "Show content on this screen"
+msgstr "এই স্ক্রিনে কনটেন্ট দেখান"
+
+msgid "Show from"
+msgstr "দেখানো শুরু"
+
+msgid "Show until"
+msgstr "দেখানো শেষ"
+
+msgid "Showing"
+msgstr "দেখাচ্ছে"
+
+msgid "Showing on:"
+msgstr "দেখানো হচ্ছে:"
+
+msgid "Shown at the left and right of the screen header. PNG or SVG with a transparent background looks best."
+msgstr "স্ক্রিন হেডারের বামে ও ডানে দেখায়। স্বচ্ছ ব্যাকগ্রাউন্ডের PNG বা SVG সবচেয়ে ভালো।"
+
+msgid "Shown under the name, for example in a second language."
+msgstr "নামের নিচে দেখায়, যেমন দ্বিতীয় ভাষায়।"
+
+msgid "Shows the saved version. Save to see your changes here."
+msgstr "সংরক্ষিত সংস্করণ দেখাচ্ছে। পরিবর্তন দেখতে সংরক্ষণ করুন।"
+
+msgid "Sign in"
+msgstr "সাইন ইন"
+
+msgid "Single: first item only"
+msgstr "একক: শুধু প্রথম আইটেম"
+
+msgid "Skip to content"
+msgstr "মূল অংশে যান"
+
+msgid "Slide"
+msgstr "স্লাইড"
+
+msgid "Slideshow: one at a time"
+msgstr "স্লাইডশো: একটির পর একটি"
+
+msgid "Slow"
+msgstr "ধীর"
+
+msgid "Sort"
+msgstr "সাজান"
+
+msgid "Split the screen into zones. Each zone plays its own notice set."
+msgstr "স্ক্রিনকে জোনে ভাগ করুন। প্রতিটি জোনে আলাদা নোটিশ সেট চলবে।"
+
+msgid "Status"
+msgstr "অবস্থা"
+
+msgid "Storage"
+msgstr "স্টোরেজ"
+
+msgid "Switched off"
+msgstr "বন্ধ করা"
+
+msgid "Tags"
+msgstr "ট্যাগ"
+
+msgid "Tags for this upload (optional), e.g. report, march"
+msgstr "এই আপলোডের ট্যাগ (ঐচ্ছিক), যেমন: রিপোর্ট, মার্চ"
+
+msgid "Text"
+msgstr "লেখা"
+
+msgid "Text notice created."
+msgstr "লেখা নোটিশ তৈরি হয়েছে।"
+
+msgid "That username and password don't match. Try again."
+msgstr "ইউজারনেম ও পাসওয়ার্ড মেলেনি। আবার চেষ্টা করুন।"
+
+msgid "The new file must be the same type as the old one."
+msgstr "নতুন ফাইলটি পুরনোটির একই ধরনের হতে হবে।"
+
+msgid "This notice set has nothing to show right now."
+msgstr "এই নোটিশ সেটে এখন দেখানোর মতো কিছু নেই।"
+
+msgid "This screen is switched off."
+msgstr "এই স্ক্রিনটি বন্ধ আছে।"
+
+msgid "This set is empty"
+msgstr "এই সেটটি খালি"
+
+msgid "Three columns"
+msgstr "তিন কলাম"
+
+msgid "Ticker: scrolling news line"
+msgstr "টিকার: চলমান সংবাদ লাইন"
+
+msgid "Top + two bottom panels"
+msgstr "উপরে একটি + নিচে দুটি প্যানেল"
+
+msgid "Turn off"
+msgstr "বন্ধ করুন"
+
+msgid "Two columns"
+msgstr "দুই কলাম"
+
+msgid "Two rows"
+msgstr "দুই সারি"
+
+msgid "Undo"
+msgstr "ফিরিয়ে নিন"
+
+msgid "Unused only"
+msgstr "শুধু অব্যবহৃত"
+
+msgid "Updated"
+msgstr "হালনাগাদ"
+
+msgid "Upload"
+msgstr "আপলোড"
+
+msgid "Upload content"
+msgstr "কনটেন্ট আপলোড"
+
+msgid "Upload failed"
+msgstr "আপলোড ব্যর্থ হয়েছে"
+
+msgid "Upload files"
+msgstr "ফাইল আপলোড করুন"
+
+msgid "Upload images or videos, or write a text notice first."
+msgstr "আগে ছবি বা ভিডিও আপলোড করুন, অথবা লেখা নোটিশ লিখুন।"
+
+msgid "Upload images, videos or write text notices"
+msgstr "ছবি, ভিডিও আপলোড করুন বা লেখা নোটিশ লিখুন"
+
+msgid "Upload notices, arrange them into sets, choose a layout, and every board picks up the change in seconds."
+msgstr "নোটিশ আপলোড করুন, সেটে সাজান, লেআউট বাছুন—সব বোর্ড কয়েক সেকেন্ডে পরিবর্তন পেয়ে যাবে।"
+
+msgid "Uploading"
+msgstr "আপলোড হচ্ছে"
+
+msgid "Use a colour like #1f3a5f."
+msgstr "#1f3a5f এর মতো রং ব্যবহার করুন।"
+
+msgid "Use the account your administrator gave you."
+msgstr "অ্যাডমিনিস্ট্রেটরের দেওয়া অ্যাকাউন্ট ব্যবহার করুন।"
+
+msgid "Used in"
+msgstr "ব্যবহৃত হয়েছে"
+
+msgid "Used on"
+msgstr "ব্যবহৃত"
+
+msgid "Username"
+msgstr "ইউজারনেম"
+
+msgid "Users"
+msgstr "ব্যবহারকারী"
+
+msgid "Video"
+msgstr "ভিডিও"
+
+msgid "Videos"
+msgstr "ভিডিও"
+
+msgid "What plays in each zone"
+msgstr "প্রতিটি জোনে কী চলবে"
+
+msgid "Write a text notice"
+msgstr "লেখা নোটিশ লিখুন"
+
+msgid "Write the alert text in the board settings first."
+msgstr "আগে বোর্ড সেটিংসে সতর্কবার্তার লেখা লিখুন।"
+
+msgid "Write the alert text, or switch the alert off."
+msgstr "সতর্কবার্তার লেখা লিখুন, অথবা সতর্কবার্তা বন্ধ করুন।"
+
+msgid "Write the notice text."
+msgstr "নোটিশের লেখা লিখুন।"
+
+msgid "You have no notice sets yet."
+msgstr "আপনার এখনও কোনো নোটিশ সেট নেই।"
+
+msgid "Your library is empty"
+msgstr "আপনার লাইব্রেরি খালি"
+
+msgid "Zones"
+msgstr "জোন"
+
+msgid "Zoom"
+msgstr "জুম"
+
+msgid "active"
+msgstr "সক্রিয়"
+
+msgid "alternate name"
+msgstr "বিকল্প নাম"
+
+msgid "and come back to assign it."
+msgstr "এবং এখানে ফিরে এসে বসান।"
+
+msgid "caption"
+msgstr "ক্যাপশন"
+
+msgid "clock and date language"
+msgstr "ঘড়ি ও তারিখের ভাষা"
+
+msgid "content"
+msgstr "কনটেন্ট"
+
+msgid "contents"
+msgstr "কনটেন্ট"
+
+msgid "description"
+msgstr "বিবরণ"
+
+msgid "display mode"
+msgstr "প্রদর্শন মোড"
+
+msgid "emergency alert on"
+msgstr "জরুরি সতর্কবার্তা চালু"
+
+msgid "emergency alert text"
+msgstr "জরুরি সতর্কবার্তার লেখা"
+
+msgid "file"
+msgstr "ফাইল"
+
+msgid "header background"
+msgstr "হেডারের পটভূমি"
+
+msgid "header text"
+msgstr "হেডারের লেখা"
+
+msgid "header title"
+msgstr "হেডারের শিরোনাম"
+
+msgid "headline"
+msgstr "শিরোনাম"
+
+msgid "headline background"
+msgstr "শিরোনামের পটভূমি"
+
+msgid "headline text"
+msgstr "শিরোনামের লেখা"
+
+msgid "layout"
+msgstr "লেআউট"
+
+msgid "location"
+msgstr "অবস্থান"
+
+msgid "logo"
+msgstr "লোগো"
+
+msgid "name"
+msgstr "নাম"
+
+msgid "never connected"
+msgstr "কখনও সংযুক্ত হয়নি"
+
+msgid "notice board"
+msgstr "নোটিশ বোর্ড"
+
+msgid "notice boards"
+msgstr "নোটিশ বোর্ড"
+
+msgid "notice set"
+msgstr "নোটিশ সেট"
+
+msgid "notice sets"
+msgstr "নোটিশ সেট"
+
+msgid "or click to choose"
+msgstr "অথবা ক্লিক করে বাছুন"
+
+msgid "organization"
+msgstr "প্রতিষ্ঠান"
+
+msgid "organization name"
+msgstr "প্রতিষ্ঠানের নাম"
+
+msgid "orientation"
+msgstr "দিক"
+
+msgid "picture fit"
+msgstr "ছবির মাপ"
+
+msgid "screen background"
+msgstr "স্ক্রিনের পটভূমি"
+
+msgid "scroll speed"
+msgstr "স্ক্রলের গতি"
+
+msgid "second logo"
+msgstr "দ্বিতীয় লোগো"
+
+msgid "seconds"
+msgstr "সেকেন্ড"
+
+msgid "seconds per item"
+msgstr "প্রতি আইটেমে সেকেন্ড"
+
+msgid "selected"
+msgstr "নির্বাচিত"
+
+msgid "show captions"
+msgstr "ক্যাপশন দেখান"
+
+msgid "show clock"
+msgstr "ঘড়ি দেখান"
+
+msgid "show date"
+msgstr "তারিখ দেখান"
+
+msgid "show from"
+msgstr "দেখানো শুরু"
+
+msgid "show header with logos"
+msgstr "লোগোসহ হেডার দেখান"
+
+msgid "show headline"
+msgstr "শিরোনাম দেখান"
+
+msgid "show scrolling ticker"
+msgstr "চলমান টিকার দেখান"
+
+msgid "show until"
+msgstr "দেখানো শেষ"
+
+msgid "storage quota (MB)"
+msgstr "স্টোরেজ সীমা (MB)"
+
+msgid "tags"
+msgstr "ট্যাগ"
+
+msgid "text"
+msgstr "লেখা"
+
+msgid "text alignment"
+msgstr "লেখার অবস্থান"
+
+msgid "text size"
+msgstr "লেখার আকার"
+
+msgid "ticker background"
+msgstr "টিকারের পটভূমি"
+
+msgid "ticker speed"
+msgstr "টিকারের গতি"
+
+msgid "ticker text"
+msgstr "টিকারের লেখা"
+
+msgid "to free up space."
+msgstr "জায়গা খালি করতে।"
+
+msgid "transition"
+msgstr "পরিবর্তনের ধরন"
+
+msgid "type"
+msgstr "ধরন"
+
+msgid "Welcome back, %(name)s"
+msgstr "স্বাগতম, %(name)s"
+
+msgid "seen %(t)s"
+msgstr "শেষ দেখা %(t)s"
+
+msgid "Zone %(n)s"
+msgstr "জোন %(n)s"
+
+msgid "Uploaded %(n)s file(s)."
+msgstr "%(n)sটি ফাইল আপলোড হয়েছে।"
+
+msgid "Added %(n)s item(s)."
+msgstr "%(n)sটি আইটেম যোগ হয়েছে।"
+
+msgid "Deleted %(n)s item(s)."
+msgstr "%(n)sটি আইটেম মুছে ফেলা হয়েছে।"
+
+msgid "%(name)s (copy)"
+msgstr "%(name)s (কপি)"
+
+msgid "Deleted “%(name)s”."
+msgstr "“%(name)s” মুছে ফেলা হয়েছে।"
+
+msgid "Deleted board “%(name)s”."
+msgstr "বোর্ড “%(name)s” মুছে ফেলা হয়েছে।"
+
+msgid "Deleted notice set “%(name)s”."
+msgstr "নোটিশ সেট “%(name)s” মুছে ফেলা হয়েছে।"
+
+msgid "Saved. Screens showing “%(name)s” update within a few seconds."
+msgstr "সংরক্ষিত। “%(name)s” দেখানো স্ক্রিনগুলো কয়েক সেকেন্ডে হালনাগাদ হবে।"
+
+msgid "Alert switched off on “%(name)s”."
+msgstr "“%(name)s”-এ সতর্কবার্তা বন্ধ করা হয়েছে।"
+
+msgid "Alert is now showing on “%(name)s”."
+msgstr "“%(name)s”-এ এখন সতর্কবার্তা দেখানো হচ্ছে।"
+
+msgid "Emergency alert is showing on “%(name)s”"
+msgstr "“%(name)s”-এ জরুরি সতর্কবার্তা দেখানো হচ্ছে"
+
+msgid "%(used)s of %(quota)s MB"
+msgstr "%(quota)s MB-এর মধ্যে %(used)s"
+
+msgid "of %(q)s MB used"
+msgstr "%(q)s MB-এর মধ্যে ব্যবহৃত"
+
+msgid "stops showing %(t)s"
+msgstr "দেখানো বন্ধ হবে %(t)s"
+
+msgid "Page %(n)s of %(total)s"
+msgstr "পৃষ্ঠা %(n)s / %(total)s"
+
+msgid "added %(t)s"
+msgstr "যোগ করা হয়েছে %(t)s"
+
+msgid "by %(u)s"
+msgstr "%(u)s দ্বারা"
+
+msgid "Select %(name)s"
+msgstr "%(name)s নির্বাচন করুন"
+
+msgid "%(name)s is larger than %(mb)s MB."
+msgstr "%(name)s ফাইলটি %(mb)s MB-এর চেয়ে বড়।"
+
+msgid "%(name)s: only images (JPG, PNG, GIF, WEBP, SVG) and videos (MP4, WEBM) are supported."
+msgstr "%(name)s: শুধু ছবি (JPG, PNG, GIF, WEBP, SVG) ও ভিডিও (MP4, WEBM) সমর্থিত।"
+
+msgid "%(user)s can now sign in as %(role)s."
+msgstr "%(user)s এখন %(role)s হিসেবে সাইন ইন করতে পারবেন।"
+
+msgid "%(user)s no longer has access to this organization."
+msgstr "%(user)s আর এই প্রতিষ্ঠানে প্রবেশ করতে পারবেন না।"
+
+msgid "Active"
+msgstr "সক্রিয়"
+
+msgid "Add member"
+msgstr "সদস্য যোগ করুন"
+
+msgid "Admin"
+msgstr "অ্যাডমিন"
+
+msgid "As an editor you can change what plays, the headline, the ticker and the emergency alert. Ask an admin to change the board's name, layout or header."
+msgstr "এডিটর হিসেবে আপনি কী চলবে, শিরোনাম, টিকার ও জরুরি সতর্কবার্তা বদলাতে পারেন। বোর্ডের নাম, লেআউট বা হেডার বদলাতে অ্যাডমিনকে বলুন।"
+
+msgid "Ask an admin of your organization to create one."
+msgstr "একটি তৈরি করতে আপনার প্রতিষ্ঠানের অ্যাডমিনকে বলুন।"
+
+msgid "Ask the admin of your office to add you as a member, then sign in again."
+msgstr "আপনার অফিসের অ্যাডমিনকে আপনাকে সদস্য হিসেবে যোগ করতে বলুন, তারপর আবার সাইন ইন করুন।"
+
+msgid "Back to dashboard"
+msgstr "ড্যাশবোর্ডে ফিরে যান"
+
+msgid "Boards"
+msgstr "বোর্ড"
+
+msgid "Branding"
+msgstr "ব্র্যান্ডিং"
+
+msgid "Change password"
+msgstr "পাসওয়ার্ড বদলান"
+
+msgid "Change your own password from your account page."
+msgstr "নিজের পাসওয়ার্ড আপনার অ্যাকাউন্ট পেজ থেকে বদলান।"
+
+msgid "Change your password"
+msgstr "আপনার পাসওয়ার্ড বদলান"
+
+msgid "Create one for each office or department that runs its own screens."
+msgstr "নিজস্ব স্ক্রিন চালায় এমন প্রতিটি অফিস বা বিভাগের জন্য একটি তৈরি করুন।"
+
+msgid "Create organization"
+msgstr "প্রতিষ্ঠান তৈরি করুন"
+
+msgid "Current"
+msgstr "বর্তমান"
+
+msgid "Delete organization"
+msgstr "প্রতিষ্ঠান মুছুন"
+
+msgid "Delete the board “%(name)s”? The screen showing it will go blank."
+msgstr "বোর্ড “%(name)s” মুছবেন? যে স্ক্রিনে এটি চলছে তা ফাঁকা হয়ে যাবে।"
+
+msgid "Delete the board “%(name)s”? The screen showing it will go blank. Its notice sets and contents are kept."
+msgstr "বোর্ড “%(name)s” মুছবেন? যে স্ক্রিনে এটি চলছে তা ফাঁকা হয়ে যাবে। নোটিশ সেট ও কনটেন্ট থেকে যাবে।"
+
+msgid "Delete the notice set “%(name)s”? Zones that show it will become empty."
+msgstr "নোটিশ সেট “%(name)s” মুছবেন? যেসব জোনে এটি চলছে সেগুলো খালি হয়ে যাবে।"
+
+msgid "Delete the notice set “%(name)s”? Zones that show it will become empty. Contents stay in the library."
+msgstr "নোটিশ সেট “%(name)s” মুছবেন? যেসব জোনে এটি চলছে সেগুলো খালি হয়ে যাবে। কনটেন্ট লাইব্রেরিতে থেকে যাবে।"
+
+msgid "Delete this organization with all its boards, notice sets, contents and memberships? This cannot be undone."
+msgstr "এই প্রতিষ্ঠান এবং এর সব বোর্ড, নোটিশ সেট, কনটেন্ট ও সদস্যপদ মুছবেন? এটি আর ফেরানো যাবে না।"
+
+msgid "Deleted organization “%(name)s” and all its boards and contents."
+msgstr "প্রতিষ্ঠান “%(name)s” এবং এর সব বোর্ড ও কনটেন্ট মুছে ফেলা হয়েছে।"
+
+msgid "Each organization has its own boards, contents, branding and members. Only platform admins see this page."
+msgstr "প্রতিটি প্রতিষ্ঠানের নিজস্ব বোর্ড, কনটেন্ট, ব্র্যান্ডিং ও সদস্য আছে। শুধু প্ল্যাটফর্ম অ্যাডমিন এই পেজ দেখতে পান।"
+
+msgid "Editor"
+msgstr "এডিটর"
+
+msgid "Email"
+msgstr "ইমেইল"
+
+msgid "Enter"
+msgstr "প্রবেশ করুন"
+
+msgid "Everything an editor can do, plus creating and deleting boards, layouts, branding and managing members."
+msgstr "এডিটরের সব কাজ, সাথে বোর্ড তৈরি ও মোছা, লেআউট, ব্র্যান্ডিং এবং সদস্য ব্যবস্থাপনা।"
+
+msgid "Full name"
+msgstr "পুরো নাম"
+
+msgid "If this username already exists, that account is added to this organization and the other fields are ignored."
+msgstr "এই ইউজারনেম আগে থেকে থাকলে সেই অ্যাকাউন্টটি এই প্রতিষ্ঠানে যোগ হবে এবং অন্য তথ্য উপেক্ষা করা হবে।"
+
+msgid "Inactive"
+msgstr "নিষ্ক্রিয়"
+
+msgid "Inactive organizations cannot sign in and their screens go blank."
+msgstr "নিষ্ক্রিয় প্রতিষ্ঠানে সাইন ইন করা যায় না এবং এর স্ক্রিনগুলো ফাঁকা থাকে।"
+
+msgid "JPG, PNG, GIF, WEBP, SVG, MP4, WEBM · up to %(mb)s MB each · several at once"
+msgstr "JPG, PNG, GIF, WEBP, SVG, MP4, WEBM · প্রতিটি সর্বোচ্চ %(mb)s MB · একসাথে একাধিক"
+
+msgid "Last sign-in"
+msgstr "শেষ সাইন ইন"
+
+msgid "Logos and colours are set by the organization's own admins under Branding."
+msgstr "লোগো ও রং প্রতিষ্ঠানের নিজস্ব অ্যাডমিনরা ব্র্যান্ডিং থেকে ঠিক করেন।"
+
+msgid "Members"
+msgstr "সদস্য"
+
+msgid "Needed for a new account. Share it with the person privately; they can change it after signing in."
+msgstr "নতুন অ্যাকাউন্টের জন্য প্রয়োজন। ব্যক্তিকে গোপনে জানান; সাইন ইনের পর তিনি এটি বদলাতে পারবেন।"
+
+msgid "Never"
+msgstr "কখনও না"
+
+msgid "New organization"
+msgstr "নতুন প্রতিষ্ঠান"
+
+msgid "New password set for %(user)s."
+msgstr "%(user)s-এর জন্য নতুন পাসওয়ার্ড সেট হয়েছে।"
+
+msgid "No organization"
+msgstr "কোনো প্রতিষ্ঠান নেই"
+
+msgid "No organizations yet"
+msgstr "এখনও কোনো প্রতিষ্ঠান নেই"
+
+msgid "No results"
+msgstr "কোনো ফলাফল নেই"
+
+msgid "Not allowed"
+msgstr "অনুমতি নেই"
+
+msgid "Not enough storage left for %(name)s. Delete unused content first."
+msgstr "%(name)s-এর জন্য যথেষ্ট জায়গা নেই। আগে অব্যবহৃত কনটেন্ট মুছুন।"
+
+msgid "Only admins can do that"
+msgstr "শুধু অ্যাডমিন এটি করতে পারেন"
+
+msgid "Organization created. You are now working in it: add its admins under Members."
+msgstr "প্রতিষ্ঠান তৈরি হয়েছে। আপনি এখন এতে কাজ করছেন: সদস্য পেজ থেকে এর অ্যাডমিন যোগ করুন।"
+
+msgid "Organization saved."
+msgstr "প্রতিষ্ঠান সংরক্ষিত হয়েছে।"
+
+msgid "Organizations"
+msgstr "প্রতিষ্ঠানসমূহ"
+
+msgid "People who can sign in to “%(name)s”."
+msgstr "যারা “%(name)s”-এ সাইন ইন করতে পারেন।"
+
+msgid "Platform"
+msgstr "প্ল্যাটফর্ম"
+
+msgid "Platform admin"
+msgstr "প্ল্যাটফর্ম অ্যাডমিন"
+
+msgid "Remove %(name)s from this organization? They will no longer be able to sign in here."
+msgstr "%(name)s-কে এই প্রতিষ্ঠান থেকে সরাবেন? তিনি আর এখানে সাইন ইন করতে পারবেন না।"
+
+msgid "Removes every board, notice set and file of this organization. Screens showing its boards go blank."
+msgstr "এই প্রতিষ্ঠানের সব বোর্ড, নোটিশ সেট ও ফাইল মুছে যাবে। এর বোর্ড দেখানো স্ক্রিনগুলো ফাঁকা হয়ে যাবে।"
+
+msgid "Role"
+msgstr "ভূমিকা"
+
+msgid "Role updated."
+msgstr "ভূমিকা হালনাগাদ হয়েছে।"
+
+msgid "Save role"
+msgstr "ভূমিকা সংরক্ষণ করুন"
+
+msgid "Set a password for the new account."
+msgstr "নতুন অ্যাকাউন্টের জন্য পাসওয়ার্ড দিন।"
+
+msgid "Set new password"
+msgstr "নতুন পাসওয়ার্ড সেট করুন"
+
+msgid "Switch"
+msgstr "বদলান"
+
+msgid "This account is also used in another organization, so only a platform admin can reset its password."
+msgstr "এই অ্যাকাউন্ট অন্য প্রতিষ্ঠানেও ব্যবহৃত হয়, তাই শুধু প্ল্যাটফর্ম অ্যাডমিন এর পাসওয়ার্ড রিসেট করতে পারেন।"
+
+msgid "This person is already a member."
+msgstr "এই ব্যক্তি ইতিমধ্যে সদস্য।"
+
+msgid "This username is taken. Choose another one."
+msgstr "এই ইউজারনেম ইতিমধ্যে ব্যবহৃত। অন্য একটি বাছুন।"
+
+msgid "Tip: give a second person the Admin role so someone can still manage this organization if you are away."
+msgstr "পরামর্শ: আরেকজনকে অ্যাডমিন ভূমিকা দিন, যাতে আপনি না থাকলেও কেউ প্রতিষ্ঠানটি পরিচালনা করতে পারেন।"
+
+msgid "Type the organization's name exactly to delete it."
+msgstr "মুছতে প্রতিষ্ঠানের নাম হুবহু লিখুন।"
+
+msgid "Type “%(name)s” to confirm"
+msgstr "নিশ্চিত করতে “%(name)s” লিখুন"
+
+msgid "Update content"
+msgstr "কনটেন্ট হালনাগাদ"
+
+msgid "Uploads content, builds notice sets, and changes what plays, headlines, tickers and alerts on existing boards."
+msgstr "কনটেন্ট আপলোড করেন, নোটিশ সেট বানান, এবং বিদ্যমান বোর্ডে কী চলবে, শিরোনাম, টিকার ও সতর্কবার্তা বদলান।"
+
+msgid "You"
+msgstr "আপনি"
+
+msgid "You are not part of any organization yet"
+msgstr "আপনি এখনও কোনো প্রতিষ্ঠানের সদস্য নন"
+
+msgid "You are now working in “%(name)s”."
+msgstr "আপনি এখন “%(name)s”-এ কাজ করছেন।"
+
+msgid "You cannot change your own role. Ask another admin."
+msgstr "নিজের ভূমিকা বদলানো যায় না। অন্য অ্যাডমিনকে বলুন।"
+
+msgid "You cannot remove yourself. Ask another admin."
+msgstr "নিজেকে সরানো যায় না। অন্য অ্যাডমিনকে বলুন।"
+
+msgid "You stay signed in on this device."
+msgstr "এই ডিভাইসে আপনি সাইন ইন অবস্থায় থাকবেন।"
+
+msgid "Your password has been changed."
+msgstr "আপনার পাসওয়ার্ড বদলানো হয়েছে।"
+
+msgid "Your role in this organization doesn't include this page. Ask an admin if you need it."
+msgstr "এই প্রতিষ্ঠানে আপনার ভূমিকায় এই পেজ অন্তর্ভুক্ত নয়। প্রয়োজন হলে অ্যাডমিনকে বলুন।"
+
+msgid "inactive"
+msgstr "নিষ্ক্রিয়"
+
+msgid "organizations"
+msgstr "প্রতিষ্ঠানসমূহ"
+
+msgid "role"
+msgstr "ভূমিকা"
+
+msgid "Account details"
+msgstr "অ্যাকাউন্টের তথ্য"
+
+msgid "Account details saved."
+msgstr "অ্যাকাউন্টের তথ্য সংরক্ষিত হয়েছে।"
+
+msgid "Add your email address so you can reset your password yourself if you ever forget it."
+msgstr "ইমেইল ঠিকানা যোগ করুন, যাতে পাসওয়ার্ড ভুলে গেলে নিজেই রিসেট করতে পারেন।"
+
+msgid "At least 8 characters. Avoid common words and anything too similar to your username."
+msgstr "কমপক্ষে ৮ অক্ষর। সাধারণ শব্দ বা ইউজারনেমের কাছাকাছি কিছু এড়িয়ে চলুন।"
+
+msgid "Back to sign in"
+msgstr "সাইন ইনে ফিরে যান"
+
+msgid "Check your email"
+msgstr "আপনার ইমেইল দেখুন"
+
+msgid "Choose a new password"
+msgstr "নতুন পাসওয়ার্ড বাছুন"
+
+msgid "Enter the email address saved on your account. We'll send you a link to choose a new password."
+msgstr "আপনার অ্যাকাউন্টে সংরক্ষিত ইমেইল ঠিকানা লিখুন। নতুন পাসওয়ার্ড বাছাইয়ের একটি লিংক পাঠানো হবে।"
+
+msgid "For the account “%(name)s”."
+msgstr "অ্যাকাউন্ট “%(name)s”-এর জন্য।"
+
+msgid "Forgot password?"
+msgstr "পাসওয়ার্ড ভুলে গেছেন?"
+
+msgid "Hello %(name)s,"
+msgstr "প্রিয় %(name)s,"
+
+msgid "If an account uses that address, a link to reset the password is on its way. It works once and expires in a few hours."
+msgstr "এই ঠিকানায় কোনো অ্যাকাউন্ট থাকলে পাসওয়ার্ড রিসেটের লিংক পাঠানো হচ্ছে। এটি একবারই কাজ করবে এবং কয়েক ঘণ্টা পর মেয়াদ শেষ হবে।"
+
+msgid "My account"
+msgstr "আমার অ্যাকাউন্ট"
+
+msgid "New password"
+msgstr "নতুন পাসওয়ার্ড"
+
+msgid "No email"
+msgstr "ইমেইল নেই"
+
+msgid "No email on this account, so this person can't reset a forgotten password themselves. Add one below."
+msgstr "এই অ্যাকাউন্টে ইমেইল নেই, তাই ইনি ভুলে যাওয়া পাসওয়ার্ড নিজে রিসেট করতে পারবেন না। নিচে একটি যোগ করুন।"
+
+msgid "No email on your account? Ask an admin of your organization to reset your password from the Members page."
+msgstr "অ্যাকাউন্টে ইমেইল নেই? আপনার প্রতিষ্ঠানের অ্যাডমিনকে সদস্য পেজ থেকে পাসওয়ার্ড রিসেট করতে বলুন।"
+
+msgid "Nothing arrived after a few minutes? Check your spam folder, or ask an admin of your organization to reset it for you."
+msgstr "কয়েক মিনিটেও কিছু আসেনি? স্প্যাম ফোল্ডার দেখুন, অথবা আপনার প্রতিষ্ঠানের অ্যাডমিনকে রিসেট করতে বলুন।"
+
+msgid "Password changed"
+msgstr "পাসওয়ার্ড বদলানো হয়েছে"
+
+msgid "Repeat new password"
+msgstr "নতুন পাসওয়ার্ড আবার লিখুন"
+
+msgid "Reset links work only once and expire after a few hours. Ask for a new one."
+msgstr "রিসেট লিংক একবারই কাজ করে এবং কয়েক ঘণ্টা পর মেয়াদ শেষ হয়। নতুন একটি চান।"
+
+msgid "Reset your Notice Board password"
+msgstr "আপনার নোটিশ বোর্ড পাসওয়ার্ড রিসেট করুন"
+
+msgid "Reset your password"
+msgstr "পাসওয়ার্ড রিসেট করুন"
+
+msgid "Save details"
+msgstr "তথ্য সংরক্ষণ করুন"
+
+msgid "Save new password"
+msgstr "নতুন পাসওয়ার্ড সংরক্ষণ করুন"
+
+msgid "Send a new link"
+msgstr "নতুন লিংক পাঠান"
+
+msgid "Send reset link"
+msgstr "রিসেট লিংক পাঠান"
+
+msgid "Signed in as %(name)s."
+msgstr "%(name)s হিসেবে সাইন ইন করা আছে।"
+
+msgid "Someone asked to reset the password for your Notice Board account. If it was you, open this link to choose a new password:"
+msgstr "কেউ আপনার নোটিশ বোর্ড অ্যাকাউন্টের পাসওয়ার্ড রিসেট করতে চেয়েছেন। এটি আপনি হলে নতুন পাসওয়ার্ড বাছাই করতে এই লিংকটি খুলুন:"
+
+msgid "The link works once and expires in a few hours. If you didn't ask for this, ignore this email: your password stays the same."
+msgstr "লিংকটি একবারই কাজ করবে এবং কয়েক ঘণ্টা পর মেয়াদ শেষ হবে। আপনি এটি না চাইলে ইমেইলটি উপেক্ষা করুন: আপনার পাসওয়ার্ড বদলাবে না।"
+
+msgid "This link no longer works"
+msgstr "এই লিংকটি আর কাজ করছে না"
+
+msgid "Used to send a reset link if the password is forgotten."
+msgstr "পাসওয়ার্ড ভুলে গেলে রিসেট লিংক পাঠাতে ব্যবহৃত হয়।"
+
+msgid "Without an email this person cannot reset a forgotten password."
+msgstr "ইমেইল ছাড়া ইনি ভুলে যাওয়া পাসওয়ার্ড রিসেট করতে পারবেন না।"
+
+msgid "You can now sign in with your new password."
+msgstr "এখন নতুন পাসওয়ার্ড দিয়ে সাইন ইন করতে পারবেন।"
+
+msgid "Your details"
+msgstr "আপনার তথ্য"
+
+msgid "Your details have been saved."
+msgstr "আপনার তথ্য সংরক্ষিত হয়েছে।"
+
+msgid "Your username is: %(username)s"
+msgstr "আপনার ইউজারনেম: %(username)s"
+
+msgid "Username or email"
+msgstr "ইউজারনেম বা ইমেইল"
+
+msgid "That username or email and password don't match. Try again."
+msgstr "ইউজারনেম/ইমেইল ও পাসওয়ার্ড মেলেনি। আবার চেষ্টা করুন।"
+
+msgid "Another account already uses this email address."
+msgstr "এই ইমেইল ঠিকানা অন্য একটি অ্যাকাউন্টে ব্যবহৃত হচ্ছে।"
+
+msgid "Used to sign in and to send a reset link if the password is forgotten."
+msgstr "সাইন ইন করতে এবং পাসওয়ার্ড ভুলে গেলে রিসেট লিংক পাঠাতে ব্যবহৃত হয়।"
+
+msgid "Open menu"
+msgstr "মেনু খুলুন"
+
+msgid "Main navigation"
+msgstr "প্রধান নেভিগেশন"
+
+msgid "Collapse sidebar"
+msgstr "সাইডবার ছোট করুন"
+
+msgid "Expand sidebar"
+msgstr "সাইডবার বড় করুন"
+
+msgid "Switch organization"
+msgstr "প্রতিষ্ঠান বদলান"
+
+msgid "Theme"
+msgstr "থিম"
+
+msgid "Light"
+msgstr "লাইট"
+
+msgid "Dark"
+msgstr "ডার্ক"
+
+msgid "System"
+msgstr "সিস্টেম"
+
+msgid "Follow the device setting"
+msgstr "ডিভাইসের সেটিং অনুসরণ করুন"
+
+msgid "screen background (dark theme)"
+msgstr "স্ক্রিনের পটভূমি (ডার্ক থিম)"
+
+msgid "screen background (light theme)"
+msgstr "স্ক্রিনের পটভূমি (লাইট থিম)"
+
+msgid "Automatic"
+msgstr "স্বয়ংক্রিয়"
+
+msgid "screen theme"
+msgstr "স্ক্রিন থিম"
+
+msgid "Screen theme"
+msgstr "স্ক্রিন থিম"
+
+msgid "Automatic is light during the day and dark at night, by the screen's own clock."
+msgstr "স্বয়ংক্রিয় মোডে স্ক্রিনের নিজস্ব ঘড়ি অনুযায়ী দিনে লাইট ও রাতে ডার্ক থাকে।"
+
+msgid "dark from"
+msgstr "ডার্ক শুরু"
+
+msgid "dark until"
+msgstr "ডার্ক শেষ"
+
+msgid "Pick a different time from \"dark from\", or choose Dark or Light."
+msgstr "\"ডার্ক শুরু\" থেকে ভিন্ন একটি সময় দিন, অথবা ডার্ক বা লাইট বেছে নিন।"
+
+msgid "The background and text colour of the notice area. Header, headline and ticker keep their branding colours."
+msgstr "নোটিশ অংশের পটভূমি ও লেখার রং। হেডার, শিরোনাম ও টিকার ব্র্যান্ডিংয়ের রং-ই রাখে।"
+
+msgid "Bright on dark. Easy on the eyes in dim rooms and at night."
+msgstr "গাঢ় পটভূমিতে উজ্জ্বল লেখা। কম আলোর ঘরে ও রাতে চোখের জন্য আরামদায়ক।"
+
+msgid "Dark on light. Reads well in bright, sunny rooms."
+msgstr "হালকা পটভূমিতে গাঢ় লেখা। উজ্জ্বল, রোদেলা ঘরে সহজে পড়া যায়।"
+
+msgid "Light by day, dark at night."
+msgstr "দিনে লাইট, রাতে ডার্ক।"
+
+msgid "Uses the screen's own clock, so it keeps switching even without internet."
+msgstr "স্ক্রিনের নিজস্ব ঘড়ি ব্যবহার করে, তাই ইন্টারনেট না থাকলেও বদলাতে থাকে।"
+
+msgid "Dark theme"
+msgstr "ডার্ক থিম"
+
+msgid "Light theme"
+msgstr "লাইট থিম"
+
+msgid "alert starts"
+msgstr "সতর্কবার্তা শুরু"
+
+msgid "alert ends"
+msgstr "সতর্কবার্তা শেষ"
+
+msgid "Leave empty to start straight away."
+msgstr "এখনই শুরু করতে খালি রাখুন।"
+
+msgid "Leave empty to keep it on until you switch it off."
+msgstr "আপনি বন্ধ না করা পর্যন্ত চালু রাখতে খালি রাখুন।"
+
+msgid "This time has already passed. Pick a later end, or leave it empty."
+msgstr "এই সময় পার হয়ে গেছে। পরের কোনো শেষ সময় দিন, অথবা খালি রাখুন।"
+
+msgid "Scheduled alert on “%(name)s” cancelled."
+msgstr "“%(name)s”-এর নির্ধারিত সতর্কবার্তা বাতিল হয়েছে।"
+
+msgid "Covers the whole screen in red. Show it now, or schedule it with a start and end time. You can also switch it from the dashboard."
+msgstr "পুরো স্ক্রিন লাল রঙে ঢেকে দেয়। এখনই দেখান, অথবা শুরু ও শেষের সময় দিয়ে নির্ধারণ করুন। ড্যাশবোর্ড থেকেও চালু-বন্ধ করা যায়।"
+
+msgid "Showing now"
+msgstr "এখন দেখানো হচ্ছে"
+
+msgid "until %(t)s"
+msgstr "%(t)s পর্যন্ত"
+
+msgid "Starts %(t)s"
+msgstr "শুরু %(t)s"
+
+msgid "Ended %(t)s"
+msgstr "শেষ হয়েছে %(t)s"
+
+msgid "Ends %(t)s"
+msgstr "শেষ %(t)s"
+
+msgid "Shows straight away, or at the times below"
+msgstr "এখনই দেখায়, অথবা নিচের সময় অনুযায়ী"
+
+msgid "Times are in %(TZ)s time. Screens start and stop the alert on time, even without internet."
+msgstr "সময় %(TZ)s অনুযায়ী। ইন্টারনেট না থাকলেও স্ক্রিন ঠিক সময়ে সতর্কবার্তা শুরু ও বন্ধ করে।"
+
+msgid "Emergency alert scheduled on “%(name)s”"
+msgstr "“%(name)s”-এ জরুরি সতর্কবার্তা নির্ধারিত"
+
+msgid "Switch the emergency alert off"
+msgstr "জরুরি সতর্কবার্তা বন্ধ করুন"
+
+msgid "Starts %(t)s. Click to cancel."
+msgstr "শুরু %(t)s। বাতিল করতে ক্লিক করুন।"
+
+msgid "Show the emergency alert now"
+msgstr "এখনই জরুরি সতর্কবার্তা দেখান"
+
+msgid "Alert scheduled for %(t)s"
+msgstr "সতর্কবার্তা নির্ধারিত: %(t)s"
+
+msgid "No sound"
+msgstr "শব্দ নেই"
+
+msgid "Chime"
+msgstr "ঘণ্টাধ্বনি"
+
+msgid "Beeps"
+msgstr "বিপ বিপ"
+
+msgid "Siren"
+msgstr "সাইরেন"
+
+msgid "About 10 seconds when it starts"
+msgstr "শুরুর সময় প্রায় ১০ সেকেন্ড"
+
+msgid "A short burst every minute"
+msgstr "প্রতি মিনিটে অল্প সময়ের জন্য"
+
+msgid "Nonstop while it shows"
+msgstr "দেখানোর পুরো সময় একটানা"
+
+msgid "alert sound"
+msgstr "সতর্কবার্তার শব্দ"
+
+msgid "play the sound"
+msgstr "শব্দ বাজবে"
+
+msgid "volume"
+msgstr "শব্দের মাত্রা"
+
+msgid "Sound"
+msgstr "শব্দ"
+
+msgid "Click again to allow sound"
+msgstr "শব্দ চালু করতে আবার ক্লিক করুন"
+
+msgid "Test sound"
+msgstr "শব্দ পরীক্ষা করুন"
+
+msgid "Browsers only play sound after someone clicks or presses a key on the screen once. Each screen shows a reminder until then. The TV's own volume must be up too."
+msgstr "কেউ স্ক্রিনে একবার ক্লিক বা কোনো কী না চাপা পর্যন্ত ব্রাউজার শব্দ বাজায় না। ততক্ষণ প্রতিটি স্ক্রিনে একটি মনে করিয়ে দেওয়া বার্তা থাকে। টিভির নিজের ভলিউমও চালু থাকতে হবে।"
+
+msgid "Alert sound is blocked by the browser. Click or press any key on this screen once to allow it."
+msgstr "ব্রাউজার সতর্কবার্তার শব্দ আটকে রেখেছে। চালু করতে এই স্ক্রিনে একবার ক্লিক করুন বা যেকোনো কী চাপুন।"
+
+msgid "Switched on"
+msgstr "চালু করা হয়েছে"
+
+msgid "Changed"
+msgstr "বদলানো হয়েছে"
+
+msgid "Cancelled"
+msgstr "বাতিল করা হয়েছে"
+
+msgid "Dashboard button"
+msgstr "ড্যাশবোর্ডের বোতাম"
+
+msgid "Board settings"
+msgstr "বোর্ডের সেটিংস"
+
+msgid "alert event"
+msgstr "সতর্কবার্তার ঘটনা"
+
+msgid "alert history"
+msgstr "সতর্কবার্তার ইতিহাস"
+
+msgid "When"
+msgstr "কখন"
+
+msgid "What happened"
+msgstr "কী হয়েছে"
+
+msgid "Message"
+msgstr "বার্তা"
+
+msgid "Starts"
+msgstr "শুরু"
+
+msgid "Ends"
+msgstr "শেষ"
+
+msgid "By"
+msgstr "যিনি করেছেন"
+
+msgid "From"
+msgstr "কোথা থেকে"
+
+msgid "Recent alerts"
+msgstr "সাম্প্রতিক সতর্কবার্তা"
+
+msgid "Every time an emergency alert is switched on, scheduled, changed or switched off."
+msgstr "জরুরি সতর্কবার্তা যতবার চালু, নির্ধারণ, পরিবর্তন বা বন্ধ করা হয়েছে।"
+
+msgid "Full history"
+msgstr "পুরো ইতিহাস"
+
+msgid "No emergency alerts yet."
+msgstr "এখনো কোনো জরুরি সতর্কবার্তা নেই।"
+
+msgid "board deleted"
+msgstr "বোর্ড মুছে ফেলা হয়েছে"
+
+msgid "by %(name)s"
+msgstr "%(name)s করেছেন"
+
+msgid "by a deleted user"
+msgstr "মুছে ফেলা একজন ব্যবহারকারী করেছেন"
+
+msgid "Alert history"
+msgstr "সতর্কবার্তার ইতিহাস"
+
+msgid "Every emergency alert that was switched on, scheduled, changed, switched off or cancelled, with who did it and when."
+msgstr "যত জরুরি সতর্কবার্তা চালু, নির্ধারণ, পরিবর্তন, বন্ধ বা বাতিল করা হয়েছে, কে এবং কখন করেছেন সহ।"
+
+msgid "Download CSV"
+msgstr "CSV ডাউনলোড"
+
+msgid "Everything"
+msgstr "সব কিছু"
+
+msgid "Filter"
+msgstr "ফিল্টার"
+
+msgid "Time window"
+msgstr "সময়সীমা"
+
+msgid "Straight away"
+msgstr "সঙ্গে সঙ্গে"
+
+msgid "until switched off"
+msgstr "বন্ধ না করা পর্যন্ত"
+
+msgid "deleted user"
+msgstr "মুছে ফেলা ব্যবহারকারী"
+
+msgid "Nothing matches these filters"
+msgstr "এই ফিল্টারে কিছু মেলেনি"
+
+msgid "No emergency alerts yet"
+msgstr "এখনো কোনো জরুরি সতর্কবার্তা নেই"
+
+msgid "When someone switches an alert on, schedules, changes or switches one off, it is listed here."
+msgstr "কেউ সতর্কবার্তা চালু, নির্ধারণ, পরিবর্তন বা বন্ধ করলে এখানে তালিকায় আসবে।"
+
+msgid "Previous page"
+msgstr "আগের পৃষ্ঠা"
+
+msgid "Next page"
+msgstr "পরের পৃষ্ঠা"
+
+msgid "History"
+msgstr "ইতিহাস"
+
+msgid "%(n)s notice set is empty"
+msgid_plural "%(n)s notice sets are empty"
+msgstr[0] "%(n)sটি নোটিশ সেট খালি"
+msgstr[1] "%(n)sটি নোটিশ সেট খালি"
+
+msgid "%(n)s content is not used in any set"
+msgid_plural "%(n)s contents are not used in any set"
+msgstr[0] "%(n)sটি কনটেন্ট কোনো সেটে ব্যবহৃত হয়নি"
+msgstr[1] "%(n)sটি কনটেন্ট কোনো সেটে ব্যবহৃত হয়নি"
+
+msgid "This content is used in %(n)s notice set. Deleting it removes it from that set too."
+msgid_plural "This content is used in %(n)s notice sets. Deleting it removes it from those sets too."
+msgstr[0] "এই কনটেন্ট %(n)sটি নোটিশ সেটে ব্যবহৃত হচ্ছে। মুছে ফেললে সেখান থেকেও সরে যাবে।"
+msgstr[1] "এই কনটেন্ট %(n)sটি নোটিশ সেটে ব্যবহৃত হচ্ছে। মুছে ফেললে সেগুলো থেকেও সরে যাবে।"
+
+msgid "%(n)s board"
+msgid_plural "%(n)s boards"
+msgstr[0] "%(n)sটি বোর্ড"
+msgstr[1] "%(n)sটি বোর্ড"
+
+msgid "also a member of %(n)s other organization"
+msgid_plural "also a member of %(n)s other organizations"
+msgstr[0] "আরও %(n)sটি প্রতিষ্ঠানের সদস্য"
+msgstr[1] "আরও %(n)sটি প্রতিষ্ঠানের সদস্য"
+
+msgid "In %(n)s set"
+msgid_plural "In %(n)s sets"
+msgstr[0] "%(n)sটি সেটে"
+msgstr[1] "%(n)sটি সেটে"
+
+msgid "Right now this emails %(n)s address."
+msgid_plural "Right now this emails %(n)s addresses."
+msgstr[0] "এখন %(n)sটি ঠিকানায় ইমেইল যাবে।"
+msgstr[1] "এখন %(n)sটি ঠিকানায় ইমেইল যাবে।"
+
+msgid "An alert email is on its way to %(n)s person."
+msgid_plural "Alert emails are on their way to %(n)s people."
+msgstr[0] "%(n)s জনের কাছে সতর্কবার্তার ইমেইল যাচ্ছে।"
+msgstr[1] "%(n)s জনের কাছে সতর্কবার্তার ইমেইল যাচ্ছে।"
+
+msgid "%(n)s person will be emailed when the alert starts."
+msgid_plural "%(n)s people will be emailed when the alert starts."
+msgstr[0] "সতর্কবার্তা শুরু হলে %(n)s জনকে ইমেইল করা হবে।"
+msgstr[1] "সতর্কবার্তা শুরু হলে %(n)s জনকে ইমেইল করা হবে।"
+
+msgid "All admins"
+msgstr "সব অ্যাডমিন"
+
+msgid "All members (admins and editors)"
+msgstr "সব সদস্য (অ্যাডমিন ও এডিটর)"
+
+msgid "email when an emergency alert starts"
+msgstr "জরুরি সতর্কবার্তা শুরু হলে ইমেইল করুন"
+
+msgid "send to"
+msgstr "যাদের পাঠানো হবে"
+
+msgid "also send to"
+msgstr "এদেরও পাঠান"
+
+msgid "Other addresses, such as a security desk. One per line or separated by commas."
+msgstr "অন্যান্য ঠিকানা, যেমন নিরাপত্তা ডেস্ক। প্রতি লাইনে একটি, অথবা কমা দিয়ে আলাদা করুন।"
+
+msgid "email language"
+msgstr "ইমেইলের ভাষা"
+
+msgid "These don't look like email addresses: %(list)s"
+msgstr "এগুলো ইমেইল ঠিকানা বলে মনে হচ্ছে না: %(list)s"
+
+msgid "Alert emails are on, but nobody has an email address to send to. Check Settings."
+msgstr "সতর্কবার্তার ইমেইল চালু আছে, কিন্তু পাঠানোর মতো কারও ইমেইল ঠিকানা নেই। সেটিংস দেখুন।"
+
+msgid "Add an email address to your account first, then send the test again."
+msgstr "আগে আপনার অ্যাকাউন্টে একটি ইমেইল ঠিকানা যোগ করুন, তারপর আবার পরীক্ষা পাঠান।"
+
+msgid "The test email could not be sent: %(error)s"
+msgstr "পরীক্ষামূলক ইমেইল পাঠানো যায়নি: %(error)s"
+
+msgid "Test email sent to %(email)s."
+msgstr "%(email)s ঠিকানায় পরীক্ষামূলক ইমেইল পাঠানো হয়েছে।"
+
+msgid "Emergency alert emails"
+msgstr "জরুরি সতর্কবার্তার ইমেইল"
+
+msgid "Email people the moment an emergency alert starts on any board, including scheduled alerts when their start time comes."
+msgstr "যেকোনো বোর্ডে জরুরি সতর্কবার্তা শুরু হওয়ামাত্র ইমেইল পাঠায়, নির্ধারিত সতর্কবার্তার ক্ষেত্রে শুরুর সময়ে।"
+
+msgid "Email isn't set up on this server yet, so emails are only written to the server log. Fill in the DJANGO_EMAIL_* settings in the .env file to send real email."
+msgstr "এই সার্ভারে এখনো ইমেইল সেটআপ করা হয়নি, তাই ইমেইল শুধু সার্ভার লগে লেখা হয়। আসল ইমেইল পাঠাতে .env ফাইলে DJANGO_EMAIL_* সেটিংস পূরণ করুন।"
+
+msgid "Each alert emails once, when it starts"
+msgstr "প্রতিটি সতর্কবার্তা শুরু হলে একবার ইমেইল যায়"
+
+msgid "People without an email address on their account are skipped. Saved settings only."
+msgstr "যাদের অ্যাকাউন্টে ইমেইল ঠিকানা নেই তাদের বাদ দেওয়া হয়। শুধু সংরক্ষিত সেটিংস গণনা করা হয়।"
+
+msgid "Send me a test"
+msgstr "আমাকে একটি পরীক্ষা পাঠান"
+
+msgid "TEST"
+msgstr "পরীক্ষা"
+
+msgid "Emergency alert on “%(board)s” · %(org)s"
+msgstr "জরুরি সতর্কবার্তা: “%(board)s” · %(org)s"
+
+msgid "This is a test. No alert is showing."
+msgstr "এটি একটি পরীক্ষা। কোনো সতর্কবার্তা দেখানো হচ্ছে না।"
+
+msgid "An emergency alert is now showing on “%(board)s” (%(org)s)."
+msgstr "“%(board)s” (%(org)s)-এ এখন একটি জরুরি সতর্কবার্তা দেখানো হচ্ছে।"
+
+msgid "An emergency alert is now showing on <strong>“%(board)s”</strong> (%(org)s)."
+msgstr "<strong>“%(board)s”</strong> (%(org)s)-এ এখন একটি জরুরি সতর্কবার্তা দেখানো হচ্ছে।"
+
+msgid "Location: %(place)s"
+msgstr "স্থান: %(place)s"
+
+msgid "Started: %(t)s"
+msgstr "শুরু: %(t)s"
+
+msgid "Ends: %(t)s"
+msgstr "শেষ: %(t)s"
+
+msgid "Ends: when someone switches it off"
+msgstr "শেষ: কেউ বন্ধ করলে"
+
+msgid "Scheduled by: %(name)s"
+msgstr "নির্ধারণ করেছেন: %(name)s"
+
+msgid "Switched on by: %(name)s"
+msgstr "চালু করেছেন: %(name)s"
+
+msgid "Times are in %(tz)s time."
+msgstr "সময় %(tz)s অনুযায়ী।"
+
+msgid "See or switch it off on the dashboard:"
+msgstr "ড্যাশবোর্ডে দেখুন বা বন্ধ করুন:"
+
+msgid "This email goes to all members of %(org)s, and to any other addresses they added."
+msgstr "এই ইমেইল %(org)s-এর সব সদস্য এবং তাদের যোগ করা অন্যান্য ঠিকানায় যায়।"
+
+msgid "This email goes to the admins of %(org)s, and to any other addresses they added."
+msgstr "এই ইমেইল %(org)s-এর অ্যাডমিনদের এবং তাদের যোগ করা অন্যান্য ঠিকানায় যায়।"
+
+msgid "Admins choose who gets these emails in Settings."
+msgstr "কারা এই ইমেইল পাবেন তা অ্যাডমিনরা সেটিংসে ঠিক করেন।"
+
+msgid "Started"
+msgstr "শুরু"
+
+msgid "When someone switches it off"
+msgstr "কেউ বন্ধ করলে"
+
+msgid "Scheduled by"
+msgstr "নির্ধারণ করেছেন"
+
+msgid "Switched on by"
+msgstr "চালু করেছেন"
+
+msgid "Open the dashboard"
+msgstr "ড্যাশবোর্ড খুলুন"
+
+msgid "text (SMS) when an emergency alert starts"
+msgstr "জরুরি সতর্কবার্তা শুরু হলে এসএমএস পাঠান"
+
+msgid "also text"
+msgstr "আরও যে নম্বরে এসএমএস যাবে"
+
+msgid "Other mobile numbers, such as a security desk. One per line or separated by commas."
+msgstr "অন্যান্য মোবাইল নম্বর, যেমন নিরাপত্তা ডেস্ক। প্রতি লাইনে একটি, বা কমা দিয়ে আলাদা করে।"
+
+msgid "SMS language"
+msgstr "এসএমএসের ভাষা"
+
+msgid "Bangla texts fit fewer letters in each SMS, so they cost more."
+msgstr "বাংলা এসএমএসে প্রতি এসএমএসে কম অক্ষর ধরে, তাই খরচ বেশি।"
+
+msgid "mobile number"
+msgstr "মোবাইল নম্বর"
+
+msgid "Mobile number"
+msgstr "মোবাইল নম্বর"
+
+msgid "For emergency alert texts (SMS), if your organization uses them."
+msgstr "জরুরি সতর্কবার্তার এসএমএসের জন্য, যদি আপনার প্রতিষ্ঠান তা ব্যবহার করে।"
+
+msgid "Unknown SMS_BACKEND “%(name)s”."
+msgstr "অজানা SMS_BACKEND “%(name)s”।"
+
+msgid "Missing in .env: %(names)s."
+msgstr ".env ফাইলে নেই: %(names)s।"
+
+msgid "SMS is switched off on this server."
+msgstr "এই সার্ভারে এসএমএস বন্ধ আছে।"
+
+msgid "This doesn't look like a mobile number. Write it like 01711-223344 or +8801711223344."
+msgstr "এটি মোবাইল নম্বর বলে মনে হচ্ছে না। 01711-223344 বা +8801711223344 এভাবে লিখুন।"
+
+msgid "These don't look like mobile numbers: %(list)s"
+msgstr "এগুলো মোবাইল নম্বর বলে মনে হচ্ছে না: %(list)s"
+
+msgid "EMERGENCY ALERT, %(where)s, %(org)s:"
+msgstr "জরুরি সতর্কবার্তা, %(where)s, %(org)s:"
+
+msgid "Until %(time)s."
+msgstr "%(time)s পর্যন্ত।"
+
+msgid "An alert text (SMS) is on its way to %(n)s number."
+msgid_plural "Alert texts (SMS) are on their way to %(n)s numbers."
+msgstr[0] "%(n)sটি নম্বরে সতর্কবার্তার এসএমএস পাঠানো হচ্ছে।"
+msgstr[1] "%(n)sটি নম্বরে সতর্কবার্তার এসএমএস পাঠানো হচ্ছে।"
+
+msgid "%(n)s number will get a text when the alert starts."
+msgid_plural "%(n)s numbers will get a text when the alert starts."
+msgstr[0] "সতর্কবার্তা শুরু হলে %(n)sটি নম্বরে এসএমএস যাবে।"
+msgstr[1] "সতর্কবার্তা শুরু হলে %(n)sটি নম্বরে এসএমএস যাবে।"
+
+msgid "Alert texts are on, but nobody has a mobile number to text. Check Settings."
+msgstr "সতর্কবার্তার এসএমএস চালু আছে, কিন্তু পাঠানোর মতো কারও মোবাইল নম্বর নেই। সেটিংস দেখুন।"
+
+msgid "Add your mobile number to your account first, then send the test again."
+msgstr "আগে আপনার অ্যাকাউন্টে মোবাইল নম্বর যোগ করুন, তারপর আবার পরীক্ষা পাঠান।"
+
+msgid "That's enough test texts for now. Try again in an hour."
+msgstr "আপাতত যথেষ্ট পরীক্ষামূলক এসএমএস পাঠানো হয়েছে। এক ঘণ্টা পরে আবার চেষ্টা করুন।"
+
+msgid "The test text could not be sent: %(error)s"
+msgstr "পরীক্ষামূলক এসএমএস পাঠানো যায়নি: %(error)s"
+
+msgid "Test text sent to %(number)s."
+msgstr "%(number)s নম্বরে পরীক্ষামূলক এসএমএস পাঠানো হয়েছে।"
+
+msgid "Emergency alert texts (SMS)"
+msgstr "জরুরি সতর্কবার্তার এসএমএস"
+
+msgid "Text people's mobile phones the moment an emergency alert starts. Useful for people who aren't at a computer."
+msgstr "জরুরি সতর্কবার্তা শুরু হওয়ামাত্র মানুষের মোবাইলে এসএমএস পাঠান। যারা কম্পিউটারের সামনে নেই তাদের জন্য কাজের।"
+
+msgid "No SMS gateway is set up on this server yet, so texts are only written to the server log. Fill in the SMS_* settings in the .env file to send real texts."
+msgstr "এই সার্ভারে এখনো কোনো এসএমএস গেটওয়ে সেট করা হয়নি, তাই এসএমএস শুধু সার্ভার লগে লেখা হয়। সত্যিকারের এসএমএস পাঠাতে .env ফাইলে SMS_* সেটিংস পূরণ করুন।"
+
+msgid "SMS is switched off on this server (SMS_BACKEND=off), so no texts will be sent."
+msgstr "এই সার্ভারে এসএমএস বন্ধ আছে (SMS_BACKEND=off), তাই কোনো এসএমএস যাবে না।"
+
+msgid "The SMS gateway isn't fully set up, so texts will fail."
+msgstr "এসএমএস গেটওয়ে পুরোপুরি সেট করা হয়নি, তাই এসএমএস যাবে না।"
+
+msgid "Each alert texts once, when it starts"
+msgstr "প্রতিটি সতর্কবার্তা শুরু হলে একবার এসএমএস যায়"
+
+msgid "Right now this texts %(n)s number."
+msgid_plural "Right now this texts %(n)s numbers."
+msgstr[0] "এখন এটি %(n)sটি নম্বরে এসএমএস পাঠাবে।"
+msgstr[1] "এখন এটি %(n)sটি নম্বরে এসএমএস পাঠাবে।"
+
+msgid "People add their mobile number under My account; admins can add it on a member's page. At most %(sms_limit)s numbers get a text for one alert. Saved settings only."
+msgstr "সবাই আমার অ্যাকাউন্ট থেকে নিজের মোবাইল নম্বর যোগ করেন; অ্যাডমিনরা সদস্যের পাতা থেকেও যোগ করতে পারেন। একটি সতর্কবার্তায় সর্বোচ্চ %(sms_limit)sটি নম্বরে এসএমএস যায়। শুধু সংরক্ষিত সেটিংস।"
+
+msgid "Add your mobile number under My account first."
+msgstr "আগে আমার অ্যাকাউন্টে আপনার মোবাইল নম্বর যোগ করুন।"
+
+msgid "Text me a test"
+msgstr "আমাকে পরীক্ষামূলক এসএমএস পাঠান"
+
+msgid "registration request"
+msgstr "রেজিস্ট্রেশন অনুরোধ"
+
+msgid "registration requests"
+msgstr "রেজিস্ট্রেশন অনুরোধ"
+
+msgid "status"
+msgstr "অবস্থা"
+
+msgid "role asked for"
+msgstr "যে ভূমিকা চাওয়া হয়েছে"
+
+msgid "role given"
+msgstr "যে ভূমিকা দেওয়া হয়েছে"
+
+msgid "note"
+msgstr "নোট"
+
+msgid "A short reason, shown to the person who asked."
+msgstr "একটি সংক্ষিপ্ত কারণ, যে ব্যক্তি অনুরোধ করেছেন তাকে দেখানো হয়।"
+
+msgid "What the person would like to do. An admin decides the final role."
+msgstr "ব্যক্তিটি কী করতে চান। চূড়ান্ত ভূমিকা একজন অ্যাডমিন ঠিক করবেন।"
+
+msgid "Waiting for review"
+msgstr "পর্যালোচনার অপেক্ষায়"
+
+msgid "Approved"
+msgstr "অনুমোদিত"
+
+msgid "Rejected"
+msgstr "প্রত্যাখ্যাত"
+
+msgid "What would you like to do?"
+msgstr "আপনি কী করতে চান?"
+
+msgid "An admin reviews every request and decides the final role."
+msgstr "একজন অ্যাডমিন প্রতিটি অনুরোধ দেখেন এবং চূড়ান্ত ভূমিকা ঠিক করেন।"
+
+msgid "Which office or department you work for."
+msgstr "আপনি কোন দপ্তর বা বিভাগে কাজ করেন।"
+
+msgid "Letters, numbers and @ . + - _ only."
+msgstr "শুধু অক্ষর, সংখ্যা এবং @ . + - _ চিহ্ন ব্যবহার করুন।"
+
+msgid "We use this to send you a reset link if you forget your password."
+msgstr "পাসওয়ার্ড ভুলে গেলে রিসেট লিংক পাঠাতে এই ঠিকানাটি ব্যবহার করা হয়।"
+
+msgid "The two passwords do not match."
+msgstr "দুটি পাসওয়ার্ড মিলছে না।"
+
+msgid "This username is taken. Try another one."
+msgstr "এই ইউজারনেমটি নেওয়া হয়ে গেছে। অন্য একটি চেষ্টা করুন।"
+
+msgid "Repeat password"
+msgstr "পাসওয়ার্ড আবার লিখুন"
+
+msgid "Choose your office or department…"
+msgstr "আপনার দপ্তর বা বিভাগ বেছে নিন…"
+
+msgid "Your account is ready. An admin will review your request and set your role."
+msgstr "আপনার অ্যাকাউন্ট প্রস্তুত। একজন অ্যাডমিন আপনার অনুরোধ দেখে আপনার ভূমিকা ঠিক করবেন।"
+
+msgid "Your request is waiting for review"
+msgstr "আপনার অনুরোধ পর্যালোচনার অপেক্ষায় আছে"
+
+msgid "Waiting for approval"
+msgstr "অনুমোদনের অপেক্ষায়"
+
+msgid "Asked for"
+msgstr "চাওয়া হয়েছে"
+
+msgid "You can sign in and come back at any time to check."
+msgstr "আপনি যেকোনো সময় সাইন ইন করে ফিরে এসে দেখতে পারেন।"
+
+msgid "Sign-up requests"
+msgstr "সাইন-আপ অনুরোধ"
+
+msgid "Give a role"
+msgstr "ভূমিকা দিন"
+
+msgid "Give this role"
+msgstr "এই ভূমিকাটি দিন"
+
+msgid "Nobody is waiting"
+msgstr "কেউ অপেক্ষায় নেই"
+
+msgid "Nothing here yet"
+msgstr "এখানে এখনো কিছু নেই"
+
+msgid "Person"
+msgstr "ব্যক্তি"
+
+msgid "Asked on"
+msgstr "অনুরোধের সময়"
+
+msgid "optional"
+msgstr "ঐচ্ছিক"
+
+msgid "No organization is accepting sign-ups yet. Ask your office to add you as a member instead."
+msgstr "এখনো কোনো প্রতিষ্ঠান সাইন-আপ নিচ্ছে না। বদলে আপনার দপ্তরকে আপনাকে সদস্য হিসেবে যোগ করতে বলুন।"
+
+msgid "When someone signs up for this organization, their request appears here for you to review."
+msgstr "কেউ এই প্রতিষ্ঠানের জন্য সাইন-আপ করলে তার অনুরোধ এখানে দেখানো হবে আপনাকে পর্যালোচনা করার জন্য।"
+
+msgid "Ask the admin of your office to add you as a member, then sign in again. Or sign up yourself and wait for an admin to review your request."
+msgstr "আপনার দপ্তরের অ্যাডমিনকে আপনাকে সদস্য হিসেবে যোগ করতে বলুন, তারপর আবার সাইন ইন করুন। অথবা নিজে সাইন-আপ করে অ্যাডমিনের পর্যালোচনার অপেক্ষায় থাকুন।"
+
+msgid "Create an account"
+msgstr "অ্যাকাউন্ট তৈরি করুন"
+
+msgid "No account yet?"
+msgstr "অ্যাকাউন্ট নেই?"
+
+msgid "Already have an account?"
+msgstr "আগে থেকেই অ্যাকাউন্ট আছে?"
+
+msgid "Sign up yourself. An admin of your organization reviews the request and decides what you can do."
+msgstr "নিজে সাইন-আপ করুন। আপনার প্রতিষ্ঠানের একজন অ্যাডমিন অনুরোধ দেখে আপনি কী করতে পারবেন তা ঠিক করবেন।"
+
+msgid "Upload notices, build notice sets, and change what plays on existing boards."
+msgstr "নোটিশ আপলোড করুন, নোটিশ সেট তৈরি করুন, এবং বিদ্যমান বোর্ডে কী চলবে তা বদলান।"
+
+msgid "Also create and delete boards, set branding, and manage members."
+msgstr "বোর্ড তৈরি ও মুছুন, ব্র্যান্ডিং ঠিক করুন, এবং সদস্যদের পরিচালনা করুন।"
+
+msgid "Request from %(user)s was turned down."
+msgstr "%(user)s-এর অনুরোধ প্রত্যাখ্যান করা হয়েছে।"
+
+msgid "An admin of %(name)s will look at your request and decide what you can do. You will get access as soon as they approve it."
+msgstr "%(name)s এর একজন অ্যাডমিন আপনার অনুরোধ দেখে আপনি কী করতে পারবেন তা ঠিক করবেন। তিনি অনুমোদন দিলেই আপনি প্রবেশাধিকার পাবেন।"
+
+msgid "Asked for: %(role)s"
+msgstr "চাওয়া হয়েছে: %(role)s"
+
+msgid "by %(who)s"
+msgstr "%(who)s কর্তৃক"
+
+msgid "Now: %(role)s"
+msgstr "এখন: %(role)s"
+
+msgid "People who asked to join “%(name)s”. Give them a role, or turn them down."
+msgstr "যাঁরা “%(name)s”-এ যোগ দিতে চেয়েছেন। তাঁদের ভূমিকা দিন, অথবা প্রত্যাখ্যান করুন।"
+
+msgid "Turn down the request from %(name)s?"
+msgstr "%(name)s-এর অনুরোধ প্রত্যাখ্যান করবেন?"
+
+msgid "What should %(name)s be allowed to do in “%(org)s”?"
+msgstr "“%(org)s”-এ %(name)s কী করতে পারবেন?"
+
+msgid "push notification when an emergency alert starts"
+msgstr "জরুরি সতর্কবার্তা শুরু হলে পুশ নোটিফিকেশন পাঠান"
+
+msgid "device"
+msgstr "ডিভাইস"
+
+msgid "Browser"
+msgstr "ব্রাউজার"
+
+msgid "PUSH_VAPID_PRIVATE_KEY in .env isn't a valid key."
+msgstr ".env ফাইলের PUSH_VAPID_PRIVATE_KEY সঠিক কী নয়।"
+
+msgid "Emergency alert: %(board)s"
+msgstr "জরুরি সতর্কবার্তা: %(board)s"
+
+msgid "Push notifications aren't set up on this server."
+msgstr "এই সার্ভারে পুশ নোটিফিকেশন সেট করা হয়নি।"
+
+msgid "That device won't get alert notifications any more."
+msgstr "ওই ডিভাইসে আর সতর্কবার্তার নোটিফিকেশন যাবে না।"
+
+msgid "The test notification could not be sent: %(error)s"
+msgstr "পরীক্ষামূলক নোটিফিকেশন পাঠানো যায়নি: %(error)s"
+
+msgid "Turn on notifications for this device first, then send the test again."
+msgstr "আগে এই ডিভাইসের জন্য নোটিফিকেশন চালু করুন, তারপর আবার পরীক্ষা পাঠান।"
+
+msgid "Test notification sent to %(n)s of your devices."
+msgstr "আপনার %(n)sটি ডিভাইসে পরীক্ষামূলক নোটিফিকেশন পাঠানো হয়েছে।"
+
+msgid "Test notification sent."
+msgstr "পরীক্ষামূলক নোটিফিকেশন পাঠানো হয়েছে।"
+
+msgid "A push notification is on its way to %(n)s device."
+msgid_plural "Push notifications are on their way to %(n)s devices."
+msgstr[0] "%(n)sটি ডিভাইসে পুশ নোটিফিকেশন পাঠানো হচ্ছে।"
+msgstr[1] "%(n)sটি ডিভাইসে পুশ নোটিফিকেশন পাঠানো হচ্ছে।"
+
+msgid "%(n)s device will get a notification when the alert starts."
+msgid_plural "%(n)s devices will get a notification when the alert starts."
+msgstr[0] "সতর্কবার্তা শুরু হলে %(n)sটি ডিভাইসে নোটিফিকেশন যাবে।"
+msgstr[1] "সতর্কবার্তা শুরু হলে %(n)sটি ডিভাইসে নোটিফিকেশন যাবে।"
+
+msgid "Push notifications are on, but nobody has turned them on for a device yet. Each person does this under My account."
+msgstr "পুশ নোটিফিকেশন চালু আছে, কিন্তু এখনো কেউ কোনো ডিভাইসে তা চালু করেননি। প্রত্যেকে আমার অ্যাকাউন্ট থেকে এটি করেন।"
+
+msgid "Emergency alert push notifications"
+msgstr "জরুরি সতর্কবার্তার পুশ নোটিফিকেশন"
+
+msgid "Pop up a notification on people's phones and computers the moment an emergency alert starts. Free, and works even when the site isn't open."
+msgstr "জরুরি সতর্কবার্তা শুরু হওয়ামাত্র মানুষের ফোন ও কম্পিউটারে নোটিফিকেশন দেখান। বিনামূল্যে, আর সাইট খোলা না থাকলেও কাজ করে।"
+
+msgid "Push notifications aren't set up on this server yet. Run “python manage.py generate_vapid_keys”, put the keys and PUSH_VAPID_SUBJECT in the .env file, and restart."
+msgstr "এই সার্ভারে এখনো পুশ নোটিফিকেশন সেট করা হয়নি। “python manage.py generate_vapid_keys” চালান, কী দুটি ও PUSH_VAPID_SUBJECT .env ফাইলে বসান, তারপর রিস্টার্ট করুন।"
+
+msgid "Each alert notifies once, when it starts"
+msgstr "প্রতিটি সতর্কবার্তা শুরু হলে একবার নোটিফিকেশন যায়"
+
+msgid "Right now this notifies %(n)s device."
+msgid_plural "Right now this notifies %(n)s devices."
+msgstr[0] "এখন এটি %(n)sটি ডিভাইসে নোটিফিকেশন পাঠাবে।"
+msgstr[1] "এখন এটি %(n)sটি ডিভাইসে নোটিফিকেশন পাঠাবে।"
+
+msgid "Each person turns notifications on for their own phone or computer under My account, and the dashboard reminds them. Saved settings only."
+msgstr "প্রত্যেকে আমার অ্যাকাউন্ট থেকে নিজের ফোন বা কম্পিউটারে নোটিফিকেশন চালু করেন, আর ড্যাশবোর্ড তাদের মনে করিয়ে দেয়। শুধু সংরক্ষিত সেটিংস।"
+
+msgid "Set up my devices"
+msgstr "আমার ডিভাইস সেট করুন"
+
+msgid "Could not turn notifications on:"
+msgstr "নোটিফিকেশন চালু করা যায়নি:"
+
+msgid "Get emergency alerts on this device"
+msgstr "এই ডিভাইসে জরুরি সতর্কবার্তা পান"
+
+msgid "A notification pops up the moment an alert starts, even when this page is closed."
+msgstr "সতর্কবার্তা শুরু হওয়ামাত্র নোটিফিকেশন আসে, এই পাতা বন্ধ থাকলেও।"
+
+msgid "Turn on"
+msgstr "চালু করুন"
+
+msgid "Not now"
+msgstr "এখন না"
+
+msgid "On. This device shows a notification the moment an emergency alert starts, even when this page is closed."
+msgstr "চালু। জরুরি সতর্কবার্তা শুরু হওয়ামাত্র এই ডিভাইসে নোটিফিকেশন দেখাবে, এই পাতা বন্ধ থাকলেও।"
+
+msgid "Off for this device."
+msgstr "এই ডিভাইসে বন্ধ।"
+
+msgid "This browser is blocking notifications from this site. Allow them in the browser’s site settings (the icon next to the address), then reload this page."
+msgstr "এই ব্রাউজার এই সাইটের নোটিফিকেশন আটকে রেখেছে। ব্রাউজারের সাইট সেটিংস থেকে (ঠিকানার পাশের আইকন) অনুমতি দিন, তারপর পাতাটি আবার লোড করুন।"
+
+msgid "This browser can’t show push notifications. On iPhone and iPad, open this site in Safari, choose Share → Add to Home Screen, and turn them on from there."
+msgstr "এই ব্রাউজার পুশ নোটিফিকেশন দেখাতে পারে না। আইফোন ও আইপ্যাডে সাফারিতে সাইটটি খুলে শেয়ার → হোম স্ক্রিনে যোগ করুন বেছে নিন, তারপর সেখান থেকে চালু করুন।"
+
+msgid "Push notifications only work when the site is opened over HTTPS."
+msgstr "পুশ নোটিফিকেশন শুধু HTTPS দিয়ে সাইট খুললে কাজ করে।"
+
+msgid "Push notifications aren’t set up on this server yet."
+msgstr "এই সার্ভারে এখনো পুশ নোটিফিকেশন সেট করা হয়নি।"
+
+msgid "Alert notifications"
+msgstr "সতর্কবার্তার নোটিফিকেশন"
+
+msgid "Get a notification on this phone or computer when an emergency alert starts."
+msgstr "জরুরি সতর্কবার্তা শুরু হলে এই ফোন বা কম্পিউটারে নোটিফিকেশন পান।"
+
+msgid "Checking this device…"
+msgstr "এই ডিভাইস দেখা হচ্ছে…"
+
+msgid "Your organization hasn’t switched alert notifications on yet, but you can get this device ready now."
+msgstr "আপনার প্রতিষ্ঠান এখনো সতর্কবার্তার নোটিফিকেশন চালু করেনি, তবে আপনি এখনই এই ডিভাইস প্রস্তুত রাখতে পারেন।"
+
+msgid "Turn on for this device"
+msgstr "এই ডিভাইসে চালু করুন"
+
+msgid "Turn off for this device"
+msgstr "এই ডিভাইসে বন্ধ করুন"
+
+msgid "Devices that get notifications"
+msgstr "যেসব ডিভাইসে নোটিফিকেশন যায়"
+
+msgid "This device"
+msgstr "এই ডিভাইস"
+
+msgid "Added %(when)s"
+msgstr "যোগ করা হয়েছে %(when)s"
+
+msgid "last notified %(when)s ago"
+msgstr "শেষ নোটিফিকেশন %(when)s আগে"

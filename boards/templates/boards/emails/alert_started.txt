@@ -1,0 +1,18 @@
+{% load i18n %}{% autoescape off %}{% if test %}{% translate "This is a test. No alert is showing." %}
+
+{% endif %}{% blocktranslate with board=board.name org=org.name %}An emergency alert is now showing on “{{ board }}” ({{ org }}).{% endblocktranslate %}{% if board.location %}
+{% blocktranslate with place=board.location %}Location: {{ place }}{% endblocktranslate %}{% endif %}
+
+{{ text }}
+
+{% blocktranslate with t=started|date:"D j M Y, H:i" %}Started: {{ t }}{% endblocktranslate %}
+{% if ends %}{% blocktranslate with t=ends|date:"D j M Y, H:i" %}Ends: {{ t }}{% endblocktranslate %}{% else %}{% translate "Ends: when someone switches it off" %}{% endif %}{% if by %}
+{% if scheduled %}{% blocktranslate with name=by %}Scheduled by: {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with name=by %}Switched on by: {{ name }}{% endblocktranslate %}{% endif %}{% endif %}
+{% blocktranslate with tz=timezone %}Times are in {{ tz }} time.{% endblocktranslate %}
+{% if link %}
+{% translate "See or switch it off on the dashboard:" %}
+{{ link }}
+{% endif %}
+--
+{% if to_all_members %}{% blocktranslate with org=org.name %}This email goes to all members of {{ org }}, and to any other addresses they added.{% endblocktranslate %}{% else %}{% blocktranslate with org=org.name %}This email goes to the admins of {{ org }}, and to any other addresses they added.{% endblocktranslate %}{% endif %} {% translate "Admins choose who gets these emails in Settings." %}
+{% endautoescape %}

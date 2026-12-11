@@ -1,0 +1,193 @@
+{% extends "boards/base.html" %}
+{% load static i18n nb tz %}
+{% block title %}{% if board.pk %}{{ board.name }}{% else %}{% translate "New board" %}{% endif %}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'board_list' %}">{% icon "left" "sm" %} {% translate "Notice boards" %}</a>
+<div class="page-head">
+  <div><h1>{% if board.pk %}{{ board.name }}{% else %}{% translate "New board" %}{% endif %}</h1>
+    <p>{% if board.pk %}{% translate "Changes appear on the screen a few seconds after you save. No need to touch the TV." %}{% else %}{% translate "Name the screen, pick a layout, and choose what plays in each part." %}{% endif %}</p></div>
+  {% if board.pk %}<div class="page-actions"><a class="btn" href="{{ board.get_display_url }}" target="_blank">{% icon "external" %} {% translate "Open screen" %}</a></div>{% endif %}
+</div>
+
+{% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+
+<form method="post" data-dirty-guard novalidate>{% csrf_token %}
+<div class="editor-layout">
+  <div class="stack">
+
+    {% if limited %}
+    <div class="locked-note">{% icon "lock" "sm" %}<div>{% translate "As an editor you can change what plays, the headline, the ticker and the emergency alert. Ask an admin to change the board's name, layout or header." %}</div></div>
+    {% else %}
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Basics" %}</h2></div></div>
+      <div class="card-body">
+        <div class="form-row">
+          {% include "boards/_field.html" with field=form.name %}
+          {% include "boards/_field.html" with field=form.location %}
+        </div>
+        <div class="form-row">
+          {% include "boards/_field.html" with field=form.orientation %}
+          <div class="field" style="justify-content:flex-end">{% translate "Show content on this screen" as hint %}{% include "boards/_switch.html" with field=form.is_active hint=hint %}</div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-head"><div><h2>{% if limited %}{% translate "What plays in each zone" %}{% else %}{% translate "Layout" %}{% endif %}</h2><p>{% translate "Split the screen into zones. Each zone plays its own notice set." %}</p></div></div>
+      <div class="card-body">
+        {% if not limited %}
+        <div class="layout-picker" data-layout-picker role="radiogroup" aria-label="{% translate 'Layout' %}">
+          {% for l in layouts %}
+          <label class="layout-option">
+            <input type="radio" name="layout" value="{{ l.key }}" {% if form.layout.value == l.key %}checked{% endif %}>
+            <div class="mini-layout" style="{{ l.style }}">{% for z in l.zones %}<div style="grid-area:{{ z }}" data-letter="{{ z|upper }}">{{ z|upper }}</div>{% endfor %}</div>
+            <span>{{ l.label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {{ form.layout.errors }}
+
+        <h3 style="margin:22px 0 12px">{% translate "What plays in each zone" %}</h3>
+        {% endif %}
+        {% if not has_playlists %}
+        <div class="info-banner" style="margin-bottom:12px">{% icon "info" %}<div>{% translate "You have no notice sets yet." %} <a href="{% url 'playlist_create' %}">{% translate "Create one" %}</a> {% translate "and come back to assign it." %}</div></div>
+        {% endif %}
+        {% for field in form.zone_fields %}
+        {% if not limited or forloop.counter0 < board.zone_list|length %}
+        <div class="zone-row" data-zone-row="{{ forloop.counter0 }}">
+          <span class="zone-letter">{{ field.label|slice:"-1:" }}</span>
+          <div class="field" style="margin:0"><label class="sr-only" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+
+    {% if not limited %}
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Header, clock & date" %}</h2><p>{% translate "Logos and colours come from Settings, so all boards look consistent." %}</p></div></div>
+      <div class="card-body">
+        {% translate "Organization logos and name across the top" as hint %}{% include "boards/_switch.html" with field=form.show_header hint=hint reveal="reveal-header" %}
+        <div class="reveal" id="reveal-header">{% include "boards/_field.html" with field=form.title %}</div>
+        {% include "boards/_switch.html" with field=form.show_clock hint="" %}
+        {% include "boards/_switch.html" with field=form.show_date hint="" %}
+        <div style="max-width:280px;margin-top:10px">{% include "boards/_field.html" with field=form.clock_locale %}</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Screen theme" %}</h2><p>{% translate "The background and text colour of the notice area. Header, headline and ticker keep their branding colours." %}</p></div></div>
+      <div class="card-body">
+        <div class="theme-picker" role="radiogroup" aria-label="{% translate 'Screen theme' %}">
+          {% for value, label in form.screen_theme.field.choices %}
+          <label class="theme-option">
+            <input type="radio" name="{{ form.screen_theme.html_name }}" value="{{ value }}" {% if form.screen_theme.value == value %}checked{% endif %}{% if value == "auto" %} data-reveal="theme-times"{% endif %}>
+            <span class="theme-swatch {{ value }}" aria-hidden="true"><i></i><i></i><i></i></span>
+            <strong>{{ label }}</strong>
+            <small>{% if value == "dark" %}{% translate "Bright on dark. Easy on the eyes in dim rooms and at night." %}{% elif value == "light" %}{% translate "Dark on light. Reads well in bright, sunny rooms." %}{% else %}{% translate "Light by day, dark at night." %}{% endif %}</small>
+          </label>
+          {% endfor %}
+        </div>
+        {{ form.screen_theme.errors }}
+        <div class="reveal form-row theme-times" id="theme-times" style="margin-left:0;max-width:420px">
+          {% include "boards/_field.html" with field=form.dark_from %}
+          {% include "boards/_field.html" with field=form.dark_until %}
+          <p class="help" style="grid-column:1/-1;margin:0">{% translate "Uses the screen's own clock, so it keeps switching even without internet." %}</p>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Headline & ticker" %}</h2><p>{% translate "A fixed headline under the header, and a news-style scrolling line at the bottom." %}</p></div></div>
+      <div class="card-body">
+        {% translate "A highlighted message that stays on screen" as hint %}{% include "boards/_switch.html" with field=form.show_headline hint=hint reveal="reveal-headline" %}
+        <div class="reveal" id="reveal-headline">{% include "boards/_field.html" with field=form.headline %}</div>
+        {% translate "Scrolls continuously along the bottom" as hint %}{% include "boards/_switch.html" with field=form.show_ticker hint=hint reveal="reveal-ticker" %}
+        <div class="reveal" id="reveal-ticker">{% include "boards/_field.html" with field=form.ticker_text %}{% include "boards/_field.html" with field=form.ticker_speed %}</div>
+      </div>
+    </section>
+
+    <section class="card card-danger">
+      <div class="card-head"><div><h2>{% icon "alert" "sm" %} {% translate "Emergency alert" %}</h2><p>{% translate "Covers the whole screen in red. Show it now, or schedule it with a start and end time. You can also switch it from the dashboard." %}</p></div>
+        {% if board.pk %}{% with state=board.alert_state %}
+        {% if state == "showing" %}<span class="badge badge-danger">{% translate "Showing now" %}{% if board.alert_ends_at %} · {% blocktranslate with t=board.alert_ends_at|date:"j M, H:i" %}until {{ t }}{% endblocktranslate %}{% endif %}</span>
+        {% elif state == "scheduled" %}<span class="badge badge-warning">{% icon "clock" "sm" %} {% blocktranslate with t=board.alert_starts_at|date:"j M, H:i" %}Starts {{ t }}{% endblocktranslate %}</span>
+        {% elif state == "ended" %}<span class="badge">{% blocktranslate with t=board.alert_ends_at|date:"j M, H:i" %}Ended {{ t }}{% endblocktranslate %}</span>{% endif %}
+        {% endwith %}
+        <a class="small nowrap" href="{% url 'alert_history' %}?board={{ board.pk }}">{% translate "History" %}</a>{% endif %}
+      </div>
+      <div class="card-body">
+        {% include "boards/_field.html" with field=form.alert_text %}
+        {% translate "Shows straight away, or at the times below" as hint %}{% include "boards/_switch.html" with field=form.alert_active hint=hint reveal="reveal-alert-times" %}
+        <div class="reveal" id="reveal-alert-times">
+          <div class="form-row">
+            {% include "boards/_field.html" with field=form.alert_starts_at %}
+            {% include "boards/_field.html" with field=form.alert_ends_at %}
+          </div>
+          {% get_current_timezone as TZ %}<p class="help" style="margin:4px 0 0">{% blocktranslate %}Times are in {{ TZ }} time. Screens start and stop the alert on time, even without internet.{% endblocktranslate %}</p>
+        </div>
+
+        <div class="alert-sound" data-alert-sound>
+          <h3>{% icon "volume" "sm" %} {% translate "Sound" %}</h3>
+          <div class="form-row">
+            {% include "boards/_field.html" with field=form.alert_sound %}
+            <div data-sound-options>{% include "boards/_field.html" with field=form.alert_sound_repeat %}</div>
+          </div>
+          <div class="sound-row" data-sound-options>
+            <label for="{{ form.alert_volume.id_for_label }}">{{ form.alert_volume.label|capfirst }}</label>
+            {{ form.alert_volume }}
+            <output for="{{ form.alert_volume.id_for_label }}" data-volume-out>{{ form.alert_volume.value }}%</output>
+            <button type="button" class="btn btn-sm" data-sound-test data-label-blocked="{% translate 'Click again to allow sound' %}">{% icon "play" "sm" %} {% translate "Test sound" %}</button>
+          </div>
+          {{ form.alert_volume.errors }}
+          <p class="help" data-sound-options style="margin:8px 0 0">{% translate "Browsers only play sound after someone clicks or presses a key on the screen once. Each screen shows a reminder until then. The TV's own volume must be up too." %}</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="editor-side">
+    <div class="card">
+      <div class="card-head"><h2>{% if board.pk %}{% translate "Live preview" %}{% else %}{% translate "Layout preview" %}{% endif %}</h2>
+        {% if board.pk %}{% if board.is_online %}<span class="badge badge-success"><span class="dot on"></span> {% translate "Screen online" %}</span>{% else %}<span class="badge"><span class="dot"></span> {% translate "Screen offline" %}</span>{% endif %}{% endif %}</div>
+      <div class="card-body">
+        {% if board.pk %}
+        <iframe class="preview-frame{% if board.orientation == 'portrait' %} portrait{% endif %}" src="{{ board.get_display_url }}?preview=1" title="{% translate 'Live preview' %}"></iframe>
+        <p class="small muted" style="margin:10px 0 0">{% translate "Shows the saved version. Save to see your changes here." %}</p>
+        <h3 style="margin:16px 0 8px">{% translate "Zones" %}</h3>
+        {% endif %}
+        {% if limited %}
+        <div class="mini-layout" style="{{ board.grid_style }}">{% for z in board.zone_list %}<div style="grid-area:{{ z.area }}" class="{% if z.playlist %}filled{% endif %}">{{ z.area|upper }}{% if z.playlist %} · {{ z.playlist.name }}{% endif %}</div>{% endfor %}</div>
+        {% else %}
+        <div class="mini-layout" id="layout-preview"></div>
+        {% endif %}
+      </div>
+    </div>
+    {% if board.pk %}
+    <div class="card"><div class="card-body">
+      <h3 style="margin-bottom:6px">{% translate "Screen link" %}</h3>
+      <p class="small muted">{% translate "Open this on the screen's browser and press F11 for full screen. Keep it private: anyone with the link can view this board." %}</p>
+      <div class="copy-link"><code>{{ request.scheme }}://{{ request.get_host }}{{ board.get_display_url }}</code>
+        <button class="btn btn-sm btn-ghost btn-icon" type="button" data-copy="{{ request.scheme }}://{{ request.get_host }}{{ board.get_display_url }}" title="{% translate 'Copy screen link' %}">{% icon "copy" "sm" %}</button></div>
+    </div></div>
+    {% endif %}
+  </aside>
+</div>
+
+<div class="card sticky-actions" style="margin-top:20px">
+  <div class="form-actions" style="border-top:0;border-radius:var(--radius)">
+    {% if board.pk and not limited %}<button form="delete-form" class="btn btn-danger">{% icon "trash" "sm" %} {% translate "Delete board" %}</button>{% endif %}
+    <a class="btn" href="{% url 'board_list' %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary" type="submit">{% icon "check" "sm" %} {% if board.pk %}{% translate "Save changes" %}{% else %}{% translate "Create board" %}{% endif %}</button>
+  </div>
+</div>
+</form>
+{% if board.pk and not limited %}
+<form id="delete-form" method="post" action="{% url 'board_delete' board.pk %}" data-confirm="{% blocktranslate with name=board.name %}Delete the board “{{ name }}”? The screen showing it will go blank.{% endblocktranslate %}">{% csrf_token %}</form>
+{% endif %}
+{{ zone_counts|json_script:"zone-counts" }}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'boards/js/alert-sound.js' %}"></script>{% endblock %}

@@ -1,0 +1,24 @@
+def organization(request):
+    """Current organization, role and switcher options for every admin page."""
+    if not getattr(request, "user", None) or not request.user.is_authenticated:
+        return {}
+    role = getattr(request, "role", None)
+    org = getattr(request, "org", None)
+    pending = 0
+    if org is not None and role == "admin":
+        from .models import RegistrationRequest
+        pending = org.registration_requests.filter(status=RegistrationRequest.Status.PENDING).count()
+    return {
+        "organization": org,
+        "role": role,
+        "is_org_admin": role == "admin",
+        "switch_options": getattr(request, "memberships", []),
+        "pending_registrations": pending,
+        "push_public_key": _push_key(),
+    }
+
+
+def _push_key():
+    from . import push
+    from django.conf import settings
+    return settings.PUSH_VAPID_PUBLIC_KEY if push.is_ready() else ""

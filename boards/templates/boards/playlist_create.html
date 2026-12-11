@@ -1,0 +1,11 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "New notice set" %}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'playlist_list' %}">{% icon "left" "sm" %} {% translate "Notice sets" %}</a>
+<div class="page-head"><div><h1>{% translate "New notice set" %}</h1><p>{% translate "Set how it plays first. You add contents on the next step." %}</p></div></div>
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+  <div class="card-body">{% include "boards/_playlist_settings.html" %}</div>
+  <div class="form-actions"><a class="btn" href="{% url 'playlist_list' %}">{% translate "Cancel" %}</a><button class="btn btn-primary">{% translate "Continue" %}</button></div>
+</form>
+{% endblock %}

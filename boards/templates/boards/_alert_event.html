@@ -1,0 +1,13 @@
+{% load i18n nb humanize %}<li class="alert-event">
+  <span class="ae-icon ae-{{ e.action }}" aria-hidden="true">{% if e.action == "started" %}{% icon "alert" "sm" %}{% elif e.action == "scheduled" %}{% icon "clock" "sm" %}{% elif e.action == "changed" %}{% icon "edit" "sm" %}{% elif e.action == "stopped" %}{% icon "check" "sm" %}{% else %}{% icon "x" "sm" %}{% endif %}</span>
+  <div class="ae-body">
+    <div class="ae-title"><strong>{{ e.get_action_display }}</strong> ·
+      {% if e.board_id %}<a href="{% url 'board_edit' e.board_id %}">{{ e.board_name }}</a>{% else %}{{ e.board_name }} <span class="muted small">({% translate "board deleted" %})</span>{% endif %}</div>
+    {% if e.text %}<div class="small ae-text">“{{ e.text|truncatechars:110 }}”</div>{% endif %}
+    {% if e.starts_at or e.ends_at %}<div class="small muted ae-window">{% icon "clock" "sm" %}
+      {% if e.starts_at %}{% blocktranslate with t=e.starts_at|date:"D j M, H:i" %}Starts {{ t }}{% endblocktranslate %}{% endif %}{% if e.starts_at and e.ends_at %} · {% endif %}{% if e.ends_at %}{% blocktranslate with t=e.ends_at|date:"D j M, H:i" %}Ends {{ t }}{% endblocktranslate %}{% endif %}</div>{% endif %}
+    <div class="small muted"><time datetime="{{ e.created_at|date:'c' }}" title="{{ e.created_at|date:'D j M Y, H:i' }}">{{ e.created_at|naturaltime }}</time>
+      · {% if e.user_name %}{% blocktranslate with name=e.user_name %}by {{ name }}{% endblocktranslate %}{% else %}{% translate "by a deleted user" %}{% endif %}
+      · {{ e.get_source_display }}{% if e.sound %} · {% icon "volume" "sm" %}{% endif %}</div>
+  </div>
+</li>

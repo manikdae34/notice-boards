@@ -1,0 +1,27 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% if organization_obj.pk %}{{ organization_obj.name }}{% else %}{% translate "New organization" %}{% endif %}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'organization_list' %}">{% icon "left" "sm" %} {% translate "Organizations" %}</a>
+<div class="page-head"><div><h1>{% if organization_obj.pk %}{{ organization_obj.name }}{% else %}{% translate "New organization" %}{% endif %}</h1>
+  <p>{% translate "Logos and colours are set by the organization's own admins under Branding." %}</p></div></div>
+<form method="post" class="card" style="max-width:720px" novalidate>{% csrf_token %}
+  <div class="card-body">
+    {% include "boards/_field.html" with field=form.name %}
+    {% include "boards/_field.html" with field=form.alt_name %}
+    {% include "boards/_field.html" with field=form.storage_quota_mb %}
+    {% translate "Inactive organizations cannot sign in and their screens go blank." as hint %}{% include "boards/_switch.html" with field=form.is_active hint=hint %}
+  </div>
+  <div class="form-actions"><a class="btn" href="{% url 'organization_list' %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary">{% if organization_obj.pk %}{% translate "Save" %}{% else %}{% translate "Create organization" %}{% endif %}</button></div>
+</form>
+{% if organization_obj.pk %}
+<form method="post" action="{% url 'organization_delete' organization_obj.pk %}" class="card card-danger" style="max-width:720px;margin-top:24px" data-confirm="{% translate 'Delete this organization with all its boards, notice sets, contents and memberships? This cannot be undone.' %}">{% csrf_token %}
+  <div class="card-head"><div><h2>{% translate "Delete organization" %}</h2><p>{% translate "Removes every board, notice set and file of this organization. Screens showing its boards go blank." %}</p></div></div>
+  <div class="card-body">
+    <div class="field"><label for="confirm_name">{% blocktranslate with name=organization_obj.name %}Type “{{ name }}” to confirm{% endblocktranslate %}</label><input type="text" id="confirm_name" name="confirm_name" autocomplete="off"></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-danger-solid">{% icon "trash" "sm" %} {% translate "Delete organization" %}</button></div>
+</form>
+{% endif %}
+{% endblock %}

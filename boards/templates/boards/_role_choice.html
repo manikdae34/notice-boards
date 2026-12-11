@@ -1,0 +1,6 @@
+{% load i18n %}
+<label class="role-option"><input type="radio" name="{{ field.html_name }}" value="editor" {% if field.value == "editor" %}checked{% endif %}>
+  <div><strong>{% translate "Editor" %}</strong><span>{% translate "Uploads content, builds notice sets, and changes what plays, headlines, tickers and alerts on existing boards." %}</span></div></label>
+<label class="role-option"><input type="radio" name="{{ field.html_name }}" value="admin" {% if field.value == "admin" %}checked{% endif %}>
+  <div><strong>{% translate "Admin" %}</strong><span>{% translate "Everything an editor can do, plus creating and deleting boards, layouts, branding and managing members." %}</span></div></label>
+{{ field.errors }}

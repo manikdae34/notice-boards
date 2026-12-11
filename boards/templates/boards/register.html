@@ -1,0 +1,70 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Create an account" %}{% endblock %}
+{% block auth_content %}
+<form method="post" novalidate>{% csrf_token %}
+  <a class="crumb" href="{% url 'login' %}">{% icon "left" "sm" %} {% translate "Back to sign in" %}</a>
+  <h1 style="margin-bottom:6px">{% translate "Create an account" %}</h1>
+  <p class="muted" style="margin-bottom:24px">{% translate "Sign up yourself. An admin of your organization reviews the request and decides what you can do." %}</p>
+
+  {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+
+  {% if no_org %}
+    <div class="alert-banner">{% icon "info" %} {% translate "No organization is accepting sign-ups yet. Ask your office to add you as a member instead." %}</div>
+  {% endif %}
+
+  <div class="field{% if form.username.errors %} has-error{% endif %}">
+    <label for="id_username">{% translate "Username" %}</label>
+    <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="150" autofocus required value="{{ form.username.value|default:'' }}">
+    {% if form.username.errors %}{{ form.username.errors }}{% else %}<span class="help">{% translate "Letters, numbers and @ . + - _ only." %}</span>{% endif %}
+  </div>
+  <div class="field{% if form.first_name.errors %} has-error{% endif %}">
+    <label for="id_first_name">{% translate "Full name" %}</label>
+    <input type="text" name="first_name" id="id_first_name" autocomplete="name" maxlength="150" required value="{{ form.first_name.value|default:'' }}">
+    {{ form.first_name.errors }}
+  </div>
+  <div class="field{% if form.email.errors %} has-error{% endif %}">
+    <label for="id_email">{% translate "Email" %}</label>
+    <input type="email" name="email" id="id_email" autocomplete="email" maxlength="254" required value="{{ form.email.value|default:'' }}">
+    {% if form.email.errors %}{{ form.email.errors }}{% else %}<span class="help">{% translate "We use this to send you a reset link if you forget your password." %}</span>{% endif %}
+  </div>
+  <div class="field{% if form.phone.errors %} has-error{% endif %}">
+    <label for="id_phone">{% translate "Mobile number" %}</label>
+    <input type="tel" name="phone" id="id_phone" autocomplete="tel" placeholder="01711-223344" maxlength="20" value="{{ form.phone.value|default:'' }}">
+    {% if form.phone.errors %}{{ form.phone.errors }}{% else %}<span class="help">{% translate "For emergency alert texts (SMS), if your organization uses them." %}</span>{% endif %}
+  </div>
+  <div class="field{% if form.organization.errors %} has-error{% endif %}">
+    <label for="id_organization">{% translate "Organization" %}</label>
+    <select name="organization" id="id_organization" required>
+      <option value="">{% translate "Choose your office or department…" %}</option>
+      {% for org in form.fields.organization.queryset %}
+        <option value="{{ org.pk }}" {% if form.organization.value|stringformat:"s" == org.pk|stringformat:"s" %}selected{% endif %}>{{ org.name }}</option>
+      {% endfor %}
+    </select>
+    {% if form.organization.errors %}{{ form.organization.errors }}{% else %}<span class="help">{% translate "Which office or department you work for." %}</span>{% endif %}
+  </div>
+
+  <div class="field{% if form.requested_role.errors %} has-error{% endif %}">
+    <span class="label">{% translate "What would you like to do?" %}</span>
+    <label class="role-option"><input type="radio" name="requested_role" value="editor" {% if form.requested_role.value == "editor" %}checked{% endif %}>
+      <div><strong>{% translate "Editor" %}</strong><span>{% translate "Upload notices, build notice sets, and change what plays on existing boards." %}</span></div></label>
+    <label class="role-option"><input type="radio" name="requested_role" value="admin" {% if form.requested_role.value == "admin" %}checked{% endif %}>
+      <div><strong>{% translate "Admin" %}</strong><span>{% translate "Also create and delete boards, set branding, and manage members." %}</span></div></label>
+    {% if form.requested_role.errors %}{{ form.requested_role.errors }}{% else %}<span class="help">{% translate "An admin reviews every request and decides the final role." %}</span>{% endif %}
+  </div>
+
+  <div class="field{% if form.password1.errors %} has-error{% endif %}">
+    <label for="id_password1">{% translate "Password" %}</label>
+    <input type="password" name="password1" id="id_password1" autocomplete="new-password" required>
+    {{ form.password1.errors }}
+  </div>
+  <div class="field{% if form.password2.errors %} has-error{% endif %}">
+    <label for="id_password2">{% translate "Repeat password" %}</label>
+    <input type="password" name="password2" id="id_password2" autocomplete="new-password" required>
+    {{ form.password2.errors }}
+  </div>
+
+  <button class="btn btn-primary btn-block" {% if no_org %}disabled{% endif %}>{% translate "Create account" %}</button>
+  <p class="small muted" style="margin-top:18px">{% translate "Already have an account?" %} <a href="{% url 'login' %}">{% translate "Sign in" %}</a></p>
+</form>
+{% endblock %}

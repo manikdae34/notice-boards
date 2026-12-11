@@ -1,0 +1,141 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Settings" %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% translate "Settings" %}</h1><p>{% translate "Branding used by every board. Screens update automatically when you save." %}</p></div></div>
+<form method="post" enctype="multipart/form-data" data-dirty-guard>{% csrf_token %}
+<div class="editor-layout">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>{% translate "Organization" %}</h2></div>
+      <div class="card-body">
+        {% include "boards/_field.html" with field=form.name %}
+        {% include "boards/_field.html" with field=form.alt_name %}
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Logos" %}</h2><p>{% translate "Shown at the left and right of the screen header. PNG or SVG with a transparent background looks best." %}</p></div></div>
+      <div class="card-body grid grid-2">
+        {% for field in form %}{% if field.name == "logo" or field.name == "extra_logo" %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label>
+          <div class="logo-box">
+            <div class="logo-preview"><img id="prev-{{ field.name }}" src="{% if field.value %}{{ field.value.url }}{% endif %}" alt="" {% if not field.value %}hidden{% endif %}></div>
+            <div style="min-width:0">
+              <input type="file" name="{{ field.html_name }}" id="{{ field.id_for_label }}" accept="image/*" data-preview="prev-{{ field.name }}">
+              {% if field.value %}<label class="small" style="display:flex;gap:6px;margin-top:6px"><input type="checkbox" name="{{ field.html_name }}-clear"> {% translate "Remove" %}</label>{% endif %}
+            </div>
+          </div>
+          {{ field.errors }}
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>{% translate "Colours" %}</h2></div>
+      <div class="card-body">
+        {% for field in form %}{% if field.name|slice:"-3:" == "_bg" or field.name|slice:"-3:" == "_fg" or field.name == "screen_bg_light" %}
+        <div class="color-field"><label for="{{ field.id_for_label }}">{{ field.label|capfirst }}</label>{{ field }}</div>{{ field.errors }}
+        {% endif %}{% endfor %}
+      </div>
+    </section>
+    <section class="card" id="alert-emails">
+      <div class="card-head"><div><h2>{% icon "mail" "sm" %} {% translate "Emergency alert emails" %}</h2><p>{% translate "Email people the moment an emergency alert starts on any board, including scheduled alerts when their start time comes." %}</p></div></div>
+      <div class="card-body">
+        {% if email_is_console %}<div class="info-banner" style="margin-bottom:14px">{% icon "info" "sm" %}<div>{% translate "Email isn't set up on this server yet, so emails are only written to the server log. Fill in the DJANGO_EMAIL_* settings in the .env file to send real email." %}</div></div>{% endif %}
+        {% translate "Each alert emails once, when it starts" as hint %}{% include "boards/_switch.html" with field=form.alert_email_enabled hint=hint reveal="reveal-alert-emails" %}
+        <div class="reveal" id="reveal-alert-emails">
+          <div class="field">
+            <span class="label">{{ form.alert_email_to.label|capfirst }}</span>
+            {% for value, label in form.alert_email_to.field.choices %}
+            <label class="role-option" style="margin:0"><input type="radio" name="{{ form.alert_email_to.html_name }}" value="{{ value }}" {% if form.alert_email_to.value == value %}checked{% endif %}><div><strong>{{ label }}</strong></div></label>
+            {% endfor %}
+            {{ form.alert_email_to.errors }}
+          </div>
+          {% include "boards/_field.html" with field=form.alert_email_extra %}
+          <div style="max-width:240px">{% include "boards/_field.html" with field=form.alert_email_language %}</div>
+          <div class="locked-note" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <span>{% blocktranslate count n=alert_recipients|length %}Right now this emails {{ n }} address.{% plural %}Right now this emails {{ n }} addresses.{% endblocktranslate %}
+              {% if alert_recipients %}<span class="muted" title="{{ alert_recipients|join:', ' }}">({{ alert_recipients|slice:":3"|join:", " }}{% if alert_recipients|length > 3 %}, …{% endif %})</span>{% endif %}
+              <span class="help" style="display:block">{% translate "People without an email address on their account are skipped. Saved settings only." %}</span></span>
+            <button class="btn btn-sm" type="submit" form="alert-email-test-form">{% icon "mail" "sm" %} {% translate "Send me a test" %}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="card" id="alert-sms">
+      <div class="card-head"><div><h2>{% icon "phone" "sm" %} {% translate "Emergency alert texts (SMS)" %}</h2><p>{% translate "Text people's mobile phones the moment an emergency alert starts. Useful for people who aren't at a computer." %}</p></div></div>
+      <div class="card-body">
+        {% if sms_status.0 == "console" %}<div class="info-banner" style="margin-bottom:14px">{% icon "info" "sm" %}<div>{% translate "No SMS gateway is set up on this server yet, so texts are only written to the server log. Fill in the SMS_* settings in the .env file to send real texts." %}</div></div>
+        {% elif sms_status.0 == "off" %}<div class="info-banner" style="margin-bottom:14px">{% icon "info" "sm" %}<div>{% translate "SMS is switched off on this server (SMS_BACKEND=off), so no texts will be sent." %}</div></div>
+        {% elif sms_status.0 == "incomplete" %}<div class="info-banner warn" style="margin-bottom:14px">{% icon "alert" "sm" %}<div>{% translate "The SMS gateway isn't fully set up, so texts will fail." %} {{ sms_status.1 }}</div></div>{% endif %}
+        {% translate "Each alert texts once, when it starts" as sms_hint %}{% include "boards/_switch.html" with field=form.alert_sms_enabled hint=sms_hint reveal="reveal-alert-sms" %}
+        <div class="reveal" id="reveal-alert-sms">
+          <div class="field">
+            <span class="label">{{ form.alert_sms_to.label|capfirst }}</span>
+            {% for value, label in form.alert_sms_to.field.choices %}
+            <label class="role-option" style="margin:0"><input type="radio" name="{{ form.alert_sms_to.html_name }}" value="{{ value }}" {% if form.alert_sms_to.value == value %}checked{% endif %}><div><strong>{{ label }}</strong></div></label>
+            {% endfor %}
+            {{ form.alert_sms_to.errors }}
+          </div>
+          {% include "boards/_field.html" with field=form.alert_sms_extra %}
+          <div style="max-width:440px">{% include "boards/_field.html" with field=form.alert_sms_language %}</div>
+          <div class="locked-note" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <span>{% blocktranslate count n=sms_recipients|length %}Right now this texts {{ n }} number.{% plural %}Right now this texts {{ n }} numbers.{% endblocktranslate %}
+              {% if sms_recipients %}<span class="muted" title="{{ sms_recipients|join:', ' }}">({{ sms_recipients|slice:":3"|join:", " }}{% if sms_recipients|length > 3 %}, …{% endif %})</span>{% endif %}
+              <span class="help" style="display:block">{% blocktranslate %}People add their mobile number under My account; admins can add it on a member's page. At most {{ sms_limit }} numbers get a text for one alert. Saved settings only.{% endblocktranslate %}</span></span>
+            <button class="btn btn-sm" type="submit" form="alert-sms-test-form" {% if not my_phone %}title="{% translate 'Add your mobile number under My account first.' %}"{% endif %}>{% icon "phone" "sm" %} {% translate "Text me a test" %}</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="card" id="alert-push">
+      <div class="card-head"><div><h2>{% icon "bell" "sm" %} {% translate "Emergency alert push notifications" %}</h2><p>{% translate "Pop up a notification on people's phones and computers the moment an emergency alert starts. Free, and works even when the site isn't open." %}</p></div></div>
+      <div class="card-body">
+        {% if push_status.0 != "ready" %}<div class="info-banner warn" style="margin-bottom:14px">{% icon "alert" "sm" %}<div>{% translate "Push notifications aren't set up on this server yet. Run “python manage.py generate_vapid_keys”, put the keys and PUSH_VAPID_SUBJECT in the .env file, and restart." %} {{ push_status.1 }}</div></div>{% endif %}
+        {% translate "Each alert notifies once, when it starts" as push_hint %}{% include "boards/_switch.html" with field=form.alert_push_enabled hint=push_hint reveal="reveal-alert-push" %}
+        <div class="reveal" id="reveal-alert-push">
+          <div class="field">
+            <span class="label">{{ form.alert_push_to.label|capfirst }}</span>
+            {% for value, label in form.alert_push_to.field.choices %}
+            <label class="role-option" style="margin:0"><input type="radio" name="{{ form.alert_push_to.html_name }}" value="{{ value }}" {% if form.alert_push_to.value == value %}checked{% endif %}><div><strong>{{ label }}</strong></div></label>
+            {% endfor %}
+            {{ form.alert_push_to.errors }}
+          </div>
+          <div class="locked-note" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
+            <span>{% blocktranslate count n=push_devices|length %}Right now this notifies {{ n }} device.{% plural %}Right now this notifies {{ n }} devices.{% endblocktranslate %}
+              <span class="help" style="display:block">{% translate "Each person turns notifications on for their own phone or computer under My account, and the dashboard reminds them. Saved settings only." %}</span></span>
+            <a class="btn btn-sm" href="{% url 'account' %}#push">{% icon "bell" "sm" %} {% translate "Set up my devices" %}</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <aside class="editor-side">
+    <div class="card">
+      <div class="card-head"><h2>{% translate "Preview" %}</h2></div>
+      <div class="card-body">
+        <div class="header-preview" id="header-preview">
+          <div data-hp="header" style="justify-content:space-between">
+            {% if org.logo %}<img src="{{ org.logo.url }}" alt="">{% else %}<span></span>{% endif %}
+            <div style="text-align:center"><strong data-hp="name">{{ org.name }}</strong><div class="small" data-hp="alt">{{ org.alt_name }}</div></div>
+            {% if org.extra_logo %}<img src="{{ org.extra_logo.url }}" alt="">{% else %}<span></span>{% endif %}
+          </div>
+          <div data-hp="headline" class="small" style="justify-content:center">{% translate "Headline text" %}</div>
+          <div class="hp-screens">
+            <div data-hp="screen" class="small" style="color:#e2e8f0">{% translate "Notice area" %}<span>{% translate "Dark theme" %}</span></div>
+            <div data-hp="screen-light" class="small" style="color:#0f172a">{% translate "Notice area" %}<span>{% translate "Light theme" %}</span></div>
+          </div>
+          <div data-hp="ticker" class="small">{% translate "Ticker: scrolling news line" %} •</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+<div class="card sticky-actions" style="margin-top:20px"><div class="form-actions" style="border-top:0;border-radius:var(--radius)">
+  <button class="btn btn-primary">{% icon "check" "sm" %} {% translate "Save settings" %}</button>
+</div></div>
+</form>
+<form id="alert-email-test-form" method="post" action="{% url 'alert_email_test' %}">{% csrf_token %}</form>
+<form id="alert-sms-test-form" method="post" action="{% url 'alert_sms_test' %}">{% csrf_token %}</form>
+{% endblock %}

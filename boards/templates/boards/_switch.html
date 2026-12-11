@@ -1,0 +1,5 @@
+<label class="switch" for="{{ field.id_for_label }}">
+  <input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}" {% if field.value %}checked{% endif %}{% if reveal %} data-reveal="{{ reveal }}"{% endif %}>
+  <div><strong>{{ field.label|capfirst }}</strong>{% if hint %}<span>{{ hint }}</span>{% endif %}</div>
+</label>
+{{ field.errors }}

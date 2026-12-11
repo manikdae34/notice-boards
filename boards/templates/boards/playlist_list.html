@@ -1,0 +1,42 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Notice sets" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Notice sets" %}</h1><p>{% translate "A notice set is a playlist of contents. Assign it to a zone of one or more boards." %}</p></div>
+  <a class="btn btn-primary" href="{% url 'playlist_create' %}">{% icon "plus" %} {% translate "New notice set" %}</a>
+</div>
+<form class="toolbar" method="get">
+  <div class="search">{% icon "search" "sm" %}<input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search notice sets' %}"></div>
+  {% if q %}<a class="btn btn-sm btn-ghost" href="{% url 'playlist_list' %}">{% translate "Clear" %}</a>{% endif %}
+</form>
+<div class="card">
+{% if playlists %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Mode" %}</th><th>{% translate "Items" %}</th><th>{% translate "Used on" %}</th><th>{% translate "Updated" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for p in playlists %}
+      <tr>
+        <td data-label="{% translate 'Name' %}"><a href="{% url 'playlist_edit' p.pk %}"><strong>{{ p.name }}</strong></a>{% if p.description %}<div class="small muted">{{ p.description }}</div>{% endif %}</td>
+        <td data-label="{% translate 'Mode' %}"><span class="badge">{{ p.get_mode_display }}</span></td>
+        <td data-label="{% translate 'Items' %}">{% if p.item_count %}{{ p.item_count }}{% else %}<span class="badge badge-warning">{% translate "Empty" %}</span>{% endif %}</td>
+        <td data-label="{% translate 'Used on' %}">{% if p.board_count %}{% blocktranslate count n=p.board_count %}{{ n }} board{% plural %}{{ n }} boards{% endblocktranslate %}{% else %}<span class="muted">{% translate "Not used" %}</span>{% endif %}</td>
+        <td class="small muted nowrap" data-label="{% translate 'Updated' %}">{{ p.updated_at|naturaltime }}</td>
+        <td class="cell-actions"><div class="actions">
+          <a class="btn btn-sm" href="{% url 'playlist_edit' p.pk %}">{% icon "edit" "sm" %} {% translate "Edit" %}</a>
+          <form method="post" action="{% url 'playlist_duplicate' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-icon" title="{% translate 'Duplicate' %}">{% icon "copy" "sm" %}</button></form>
+          <form method="post" action="{% url 'playlist_delete' p.pk %}" data-confirm="{% blocktranslate with name=p.name %}Delete the notice set “{{ name }}”? Zones that show it will become empty. Contents stay in the library.{% endblocktranslate %}">{% csrf_token %}<button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Delete' %}">{% icon "trash" "sm" %}</button></form>
+        </div></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+{% else %}
+  <div class="empty">{% icon "layers" "lg" %}
+    {% if q %}<h3>{% translate "Nothing matches your search" %}</h3>
+    {% else %}<h3>{% translate "No notice sets yet" %}</h3><p>{% translate "Group contents from the library into a set, choose how they rotate, and assign the set to a board." %}</p>
+    <a class="btn btn-primary" href="{% url 'playlist_create' %}">{% icon "plus" %} {% translate "New notice set" %}</a>{% endif %}
+  </div>
+{% endif %}
+</div>
+{% endblock %}

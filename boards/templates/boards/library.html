@@ -1,0 +1,92 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Content library" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Content library" %}</h1><p>{% translate "Everything you can put on a screen. Upload once, use it in as many notice sets as you like." %}</p></div>
+  <a class="btn" href="{% url 'text_create' %}">{% icon "text" %} {% translate "Write a text notice" %}</a>
+</div>
+
+<div class="grid split" style="margin-bottom:24px">
+  <form class="card" method="post" action="{% url 'library_upload' %}" enctype="multipart/form-data">{% csrf_token %}
+    <div class="card-body">
+      <div class="dropzone" data-dropzone tabindex="0" role="button" aria-label="{% translate 'Upload files' %}">
+        {% icon "upload" "lg" %}
+        <div><strong>{% translate "Drop images or videos here" %}</strong> {% translate "or click to choose" %}</div>
+        <div class="small">{% blocktranslate with mb=max_upload_mb %}JPG, PNG, GIF, WEBP, SVG, MP4, WEBM · up to {{ mb }} MB each · several at once{% endblocktranslate %}</div>
+      </div>
+      <input type="file" name="files" multiple accept="image/*,video/*" hidden>
+      <div class="row" style="margin-top:12px">
+        <input class="input" type="text" name="tags" placeholder="{% translate 'Tags for this upload (optional), e.g. report, march' %}">
+        <noscript><button class="btn btn-primary">{% translate "Upload" %}</button></noscript>
+      </div>
+      <div class="progress" id="upload-progress" hidden style="margin-top:12px"><div style="width:0"></div></div>
+      <div class="small muted" id="upload-status" aria-live="polite"></div>
+    </div>
+  </form>
+  <div class="card"><div class="card-body">
+    <div class="row" style="margin-bottom:10px">{% icon "hdd" %}<h2>{% translate "Storage" %}</h2></div>
+    <div class="stat-value">{{ org.storage_used_bytes|filesizeformat }}</div>
+    <div class="small muted" style="margin-bottom:10px">{% blocktranslate with q=org.storage_quota_mb %}of {{ q }} MB used{% endblocktranslate %}</div>
+    <div class="progress{% if org.storage_percent > 90 %} danger{% elif org.storage_percent > 75 %} warn{% endif %}"><div style="width:{{ org.storage_percent|stringformat:'s' }}%"></div></div>
+    <p class="small muted" style="margin:12px 0 0"><a href="?unused=1">{% translate "Find contents not used in any set" %}</a> {% translate "to free up space." %}</p>
+  </div></div>
+</div>
+
+<form class="toolbar" method="get">
+  <div class="search">{% icon "search" "sm" %}<input class="input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search name, tag or text' %}"></div>
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <div class="chips">
+    <a class="chip{% if not kind %} on{% endif %}" href="?q={{ q|urlencode }}&sort={{ sort }}">{% translate "All" %}</a>
+    {% for value, label in kinds %}<a class="chip{% if kind == value %} on{% endif %}" href="?kind={{ value }}&q={{ q|urlencode }}&sort={{ sort }}">{{ label }}</a>{% endfor %}
+    {% if unused %}<a class="chip on" href="?kind={{ kind }}&q={{ q|urlencode }}">{% translate "Unused only" %} ✕</a>{% endif %}
+  </div>
+  <select class="input" name="sort" style="width:auto;margin-left:auto" onchange="this.form.submit()" aria-label="{% translate 'Sort' %}">
+    <option value="new" {% if sort == "new" %}selected{% endif %}>{% translate "Newest first" %}</option>
+    <option value="old" {% if sort == "old" %}selected{% endif %}>{% translate "Oldest first" %}</option>
+    <option value="name" {% if sort == "name" %}selected{% endif %}>{% translate "Name A–Z" %}</option>
+    <option value="size" {% if sort == "size" %}selected{% endif %}>{% translate "Largest first" %}</option>
+  </select>
+  {% if unused %}<input type="hidden" name="unused" value="1">{% endif %}
+</form>
+
+<form method="post" action="{% url 'asset_bulk_delete' %}" data-confirm="{% translate 'Delete the selected contents? They will also be removed from every notice set that uses them.' %}">{% csrf_token %}
+  <div class="card" id="bulk-bar" hidden style="margin-bottom:14px"><div class="card-body row" style="padding:10px 16px">
+    <strong><span id="bulk-count">0</span> {% translate "selected" %}</strong>
+    <button type="button" class="btn btn-sm btn-ghost" id="bulk-clear">{% translate "Clear" %}</button>
+    <button class="btn btn-sm btn-danger-solid" style="margin-left:auto">{% icon "trash" "sm" %} {% translate "Delete selected" %}</button>
+  </div></div>
+
+  {% if page.object_list %}
+  <div class="media-grid">
+    {% for a in page %}
+    <div class="card media-card">
+      <input class="media-select" type="checkbox" name="assets" value="{{ a.pk }}" aria-label="{% blocktranslate with name=a.name %}Select {{ name }}{% endblocktranslate %}">
+      <a class="media-thumb" href="{% url 'asset_edit' a.pk %}">
+        {% include "boards/_thumb.html" with asset=a %}
+        <span class="badge kind">{% if a.kind == "image" %}{% icon "image" "sm" %}{% elif a.kind == "video" %}{% icon "video" "sm" %}{% else %}{% icon "text" "sm" %}{% endif %} {{ a.get_kind_display }}</span>
+      </a>
+      <div class="media-meta">
+        <strong title="{{ a.name }}">{{ a.name }}</strong>
+        <span>{{ a.created_at|naturalday }} · {{ a.file_size|filesizeformat }}</span>
+        <span>{% if a.use_count %}{% blocktranslate count n=a.use_count %}In {{ n }} set{% plural %}In {{ n }} sets{% endblocktranslate %}{% else %}<em>{% translate "Not used" %}</em>{% endif %}</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card"><div class="empty">{% icon "image" "lg" %}
+    {% if q or kind or unused %}<h3>{% translate "Nothing matches" %}</h3><p><a href="{% url 'library' %}">{% translate "Clear filters" %}</a></p>
+    {% else %}<h3>{% translate "Your library is empty" %}</h3><p>{% translate "Drop files in the box above, or write a text notice." %}</p>{% endif %}
+  </div></div>
+  {% endif %}
+</form>
+
+{% if page.has_other_pages %}
+<nav class="pagination" aria-label="{% translate 'Pages' %}">
+  {% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}&kind={{ kind }}&q={{ q|urlencode }}&sort={{ sort }}{% if unused %}&unused=1{% endif %}">{% icon "left" "sm" %}</a>{% endif %}
+  <span class="small muted">{% blocktranslate with n=page.number total=page.paginator.num_pages %}Page {{ n }} of {{ total }}{% endblocktranslate %}</span>
+  {% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}&kind={{ kind }}&q={{ q|urlencode }}&sort={{ sort }}{% if unused %}&unused=1{% endif %}" style="transform:scaleX(-1)">{% icon "left" "sm" %}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

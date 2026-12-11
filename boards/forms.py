@@ -1,0 +1,565 @@
+import os
+
+from django import forms
+from django.conf import settings
+from django.contrib.auth import get_user_model, password_validation
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+from .auth import users_with_email
+from .layouts import zone_count
+from . import sms
+from .models import Asset, Board, Membership, Organization, Playlist, PlaylistItem, Profile, RegistrationRequest
+
+
+def clean_phone_value(raw):
+    """A typed mobile number, stored in E.164 form (+8801711223344)."""
+    raw = (raw or "").strip()
+    if not raw:
+        return ""
+    number = sms.normalize(raw)
+    if number is None:
+        raise forms.ValidationError(_("This doesn't look like a mobile number. Write it like 01711-223344 "
+                                      "or +8801711223344."))
+    return number
+
+
+def phone_field():
+    return forms.CharField(label=_("Mobile number"), max_length=20, required=False,
+                           widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel",
+                                                         "placeholder": "01711-223344"}),
+                           help_text=_("For emergency alert texts (SMS), if your organization uses them."))
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"accept": "image/*,video/*"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single = super().clean
+        if isinstance(data, (list, tuple)):
+            return [single(d, initial) for d in data]
+        return [single(data, initial)] if data else []
+
+
+def check_upload(upload, org, already_adding=0):
+    """Validate type, size and remaining quota of one uploaded file."""
+    if Asset.kind_for_filename(upload.name) is None:
+        raise forms.ValidationError(
+            _("%(name)s: only images (JPG, PNG, GIF, WEBP, SVG) and videos (MP4, WEBM) are supported."),
+            params={"name": upload.name})
+    limit = settings.NOTICEBOARD_MAX_UPLOAD_MB * 1024 * 1024
+    if upload.size > limit:
+        raise forms.ValidationError(_("%(name)s is larger than %(mb)s MB."),
+                                    params={"name": upload.name, "mb": settings.NOTICEBOARD_MAX_UPLOAD_MB})
+    quota = org.storage_quota_mb * 1024 * 1024
+    if org.storage_used_bytes() + already_adding + upload.size > quota:
+        raise forms.ValidationError(_("Not enough storage left for %(name)s. Delete unused content first."),
+                                    params={"name": upload.name})
+
+
+class UploadForm(forms.Form):
+    files = MultipleFileField(label=_("Files"))
+    tags = forms.CharField(label=_("Tags"), required=False,
+                           help_text=_("Optional, comma separated. Added to every uploaded file."))
+
+    def __init__(self, *args, organization, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.organization = organization
+
+    def clean_files(self):
+        files = self.cleaned_data["files"]
+        running = 0
+        for f in files:
+            check_upload(f, self.organization, running)
+            running += f.size
+        return files
+
+    def save(self, user):
+        created = []
+        for f in self.cleaned_data["files"]:
+            name = os.path.splitext(os.path.basename(f.name))[0].replace("_", " ").strip() or f.name
+            created.append(Asset.objects.create(
+                organization=self.organization, name=name[:200], kind=Asset.kind_for_filename(f.name), file=f,
+                tags=self.cleaned_data["tags"], created_by=user))
+        return created
+
+
+class TextAssetForm(forms.ModelForm):
+    class Meta:
+        model = Asset
+        fields = ["name", "text", "text_align", "text_size", "tags"]
+        widgets = {
+            "text": forms.Textarea(attrs={"rows": 8}),
+            "text_size": forms.NumberInput(attrs={"type": "range", "min": 50, "max": 300, "step": 10}),
+        }
+
+    def clean_text(self):
+        text = self.cleaned_data["text"]
+        if not text.strip():
+            raise forms.ValidationError(_("Write the notice text."))
+        return text
+
+    def clean_text_size(self):
+        return max(50, min(300, self.cleaned_data["text_size"]))
+
+
+class FileAssetForm(forms.ModelForm):
+    """Rename, retag or replace the file of an image or video."""
+
+    file = forms.FileField(label=_("Replace file"), required=False,
+                           widget=forms.FileInput(attrs={"accept": "image/*,video/*"}))
+
+    class Meta:
+        model = Asset
+        fields = ["name", "tags"]
+
+    def clean_file(self):
+        upload = self.cleaned_data.get("file")
+        if upload:
+            check_upload(upload, self.instance.organization)
+            if Asset.kind_for_filename(upload.name) != self.instance.kind:
+                raise forms.ValidationError(_("The new file must be the same type as the old one."))
+        return upload
+
+    def save(self, commit=True):
+        upload = self.cleaned_data.get("file")
+        if upload:
+            old = self.instance.file
+            if old and old.name:
+                old.storage.delete(old.name)
+            self.instance.file = upload
+        return super().save(commit)
+
+
+class PlaylistForm(forms.ModelForm):
+    class Meta:
+        model = Playlist
+        fields = ["name", "description", "mode", "transition", "default_duration", "scroll_speed", "fit",
+                  "show_captions"]
+        widgets = {
+            "default_duration": forms.NumberInput(attrs={"min": 2, "max": 600}),
+            "scroll_speed": forms.NumberInput(attrs={"min": 10, "max": 300}),
+        }
+
+
+class DateTimeLocalInput(forms.DateTimeInput):
+    input_type = "datetime-local"
+
+    def __init__(self, **kwargs):
+        super().__init__(format="%Y-%m-%dT%H:%M", **kwargs)
+
+
+class PlaylistItemForm(forms.ModelForm):
+    class Meta:
+        model = PlaylistItem
+        fields = ["order", "duration", "caption", "starts_at", "ends_at"]
+        widgets = {
+            "order": forms.HiddenInput(attrs={"data-order": ""}),
+            "duration": forms.NumberInput(attrs={"min": 2, "max": 3600, "placeholder": "auto"}),
+            "caption": forms.TextInput(attrs={"placeholder": _("Optional caption")}),
+            "starts_at": DateTimeLocalInput(),
+            "ends_at": DateTimeLocalInput(),
+        }
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("starts_at"), data.get("ends_at")
+        if start and end and end <= start:
+            self.add_error("ends_at", _("Must be after the start time."))
+        return data
+
+
+PlaylistItemFormSet = forms.inlineformset_factory(
+    Playlist, PlaylistItem, form=PlaylistItemForm, extra=0, can_delete=True)
+
+
+class BoardForm(forms.ModelForm):
+    """Board settings. Editors get a reduced form: what plays, headline, ticker and alert."""
+
+    EDITOR_FIELDS = {"show_headline", "headline", "show_ticker", "ticker_text", "ticker_speed",
+                     "alert_active", "alert_text", "alert_starts_at", "alert_ends_at",
+                     "alert_sound", "alert_sound_repeat", "alert_volume"}
+
+    class Meta:
+        model = Board
+        fields = [
+            "name", "location", "layout", "orientation", "is_active",
+            "show_header", "title", "show_clock", "show_date", "clock_locale",
+            "screen_theme", "dark_from", "dark_until",
+            "show_headline", "headline",
+            "show_ticker", "ticker_text", "ticker_speed",
+            "alert_active", "alert_text", "alert_starts_at", "alert_ends_at",
+            "alert_sound", "alert_sound_repeat", "alert_volume",
+        ]
+        widgets = {
+            "layout": forms.RadioSelect,
+            "headline": forms.Textarea(attrs={"rows": 3}),
+            "ticker_text": forms.Textarea(attrs={"rows": 3}),
+            "alert_text": forms.Textarea(attrs={"rows": 3}),
+            "alert_starts_at": DateTimeLocalInput(),
+            "alert_ends_at": DateTimeLocalInput(),
+            "alert_volume": forms.NumberInput(attrs={"type": "range", "min": 10, "max": 100, "step": 10}),
+            "screen_theme": forms.RadioSelect,
+            "dark_from": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+            "dark_until": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        }
+
+    def __init__(self, *args, organization, limited=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.limited = limited
+        if limited:
+            for name in list(self.fields):
+                if name not in self.EDITOR_FIELDS:
+                    del self.fields[name]
+        # The theme fields always arrive from the page, but older forms or API
+        # clients may leave them out: keep the board's current values then.
+        for name in ("screen_theme", "dark_from", "dark_until", "alert_sound", "alert_sound_repeat", "alert_volume"):
+            if name in self.fields:
+                self.fields[name].required = False
+        playlists = organization.playlists.order_by("name")
+        for i in range(4):
+            self.fields[f"zone_{i}"] = forms.ModelChoiceField(
+                queryset=playlists, required=False, label=_("Zone %(n)s") % {"n": chr(65 + i)},
+                empty_label=_("Nothing (empty zone)"))
+        if self.instance.pk:
+            for zone in self.instance.zones.all():
+                if zone.index < 4:
+                    self.initial[f"zone_{zone.index}"] = zone.playlist_id
+
+    def _keep_current(self, name):
+        value = self.cleaned_data.get(name)
+        return value if value not in (None, "") else getattr(self.instance, name)
+
+    def clean_screen_theme(self):
+        return self._keep_current("screen_theme")
+
+    def clean_dark_from(self):
+        return self._keep_current("dark_from")
+
+    def clean_dark_until(self):
+        return self._keep_current("dark_until")
+
+    def clean_alert_sound(self):
+        return self._keep_current("alert_sound")
+
+    def clean_alert_sound_repeat(self):
+        return self._keep_current("alert_sound_repeat")
+
+    def clean_alert_volume(self):
+        return self._keep_current("alert_volume")
+
+    def clean(self):
+        data = super().clean()
+        if data.get("alert_active") and not (data.get("alert_text") or "").strip():
+            self.add_error("alert_text", _("Write the alert text, or switch the alert off."))
+        self._clean_alert_schedule(data)
+        if (data.get("screen_theme") == Board.ScreenTheme.AUTO and data.get("dark_from") is not None
+                and data.get("dark_from") == data.get("dark_until")):
+            self.add_error("dark_until", _("Pick a different time from \"dark from\", or choose Dark or Light."))
+        return data
+
+    def _alert_end_touched(self, end):
+        if not self.instance.alert_active:
+            return True
+        old = self.instance.alert_ends_at
+        # The form works in whole minutes, so compare at that precision.
+        return old is None or old.replace(second=0, microsecond=0) != end.replace(second=0, microsecond=0)
+
+    def _clean_alert_schedule(self, data):
+        if "alert_active" not in self.fields:
+            return
+        if not data.get("alert_active"):
+            # Switched off: forget the schedule so switching on later starts fresh.
+            data["alert_starts_at"] = data["alert_ends_at"] = None
+            return
+        start, end = data.get("alert_starts_at"), data.get("alert_ends_at")
+        if start and end and end <= start:
+            self.add_error("alert_ends_at", _("Must be after the start time."))
+        elif end and end <= timezone.now() and self._alert_end_touched(end):
+            # Only when the alert or its end changed, so an alert that has run
+            # its course doesn't block saving the rest of the board.
+            self.add_error("alert_ends_at", _("This time has already passed. Pick a later end, or leave it empty."))
+
+    def zone_fields(self):
+        return [self[f"zone_{i}"] for i in range(4)]
+
+    def save(self, commit=True):
+        board = super().save(commit)
+        if commit:
+            zones = {z.index: z for z in board.ensure_zones()}
+            for i in range(zone_count(board.layout)):
+                zone = zones[i]
+                zone.playlist = self.cleaned_data.get(f"zone_{i}")
+                zone.save(update_fields=["playlist"])
+        return board
+
+
+class OrganizationForm(forms.ModelForm):
+    class Meta:
+        model = Organization
+        fields = ["name", "alt_name", "logo", "extra_logo",
+                  "header_bg", "header_fg", "headline_bg", "headline_fg",
+                  "ticker_bg", "ticker_fg", "screen_bg", "screen_bg_light",
+                  "alert_email_enabled", "alert_email_to", "alert_email_extra", "alert_email_language",
+                  "alert_sms_enabled", "alert_sms_to", "alert_sms_extra", "alert_sms_language",
+                  "alert_push_enabled", "alert_push_to"]
+        widgets = {
+            **{f: forms.TextInput(attrs={"type": "color"}) for f in
+               ["header_bg", "header_fg", "headline_bg", "headline_fg", "ticker_bg", "ticker_fg",
+                "screen_bg", "screen_bg_light"]},
+            "alert_email_to": forms.RadioSelect,
+            "alert_email_extra": forms.Textarea(attrs={"rows": 2, "placeholder": "security@example.com"}),
+            "alert_sms_to": forms.RadioSelect,
+            "alert_push_to": forms.RadioSelect,
+            "alert_sms_extra": forms.Textarea(attrs={"rows": 2, "placeholder": "01711-223344"}),
+        }
+
+    # Fields older forms may not send: keep the current value then.
+    OPTIONAL = ("screen_bg_light", "alert_email_to", "alert_email_language", "alert_sms_to", "alert_sms_language",
+                "alert_push_to")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in self.OPTIONAL:
+            self.fields[name].required = False
+
+    def _keep(self, name):
+        return self.cleaned_data.get(name) or getattr(self.instance, name)
+
+    def clean_screen_bg_light(self):
+        return self._keep("screen_bg_light")
+
+    def clean_alert_email_to(self):
+        return self._keep("alert_email_to")
+
+    def clean_alert_email_language(self):
+        return self._keep("alert_email_language")
+
+    def clean_alert_sms_to(self):
+        return self._keep("alert_sms_to")
+
+    def clean_alert_push_to(self):
+        return self._keep("alert_push_to")
+
+    def clean_alert_sms_language(self):
+        return self._keep("alert_sms_language")
+
+    def clean_alert_sms_extra(self):
+        if "alert_sms_extra" not in self.data:  # an older form: keep what is saved
+            return self.instance.alert_sms_extra
+        text = self.cleaned_data.get("alert_sms_extra", "")
+        bad = sms.invalid_numbers(text)
+        if bad:
+            raise forms.ValidationError(_("These don't look like mobile numbers: %(list)s") % {"list": ", ".join(bad)})
+        return "\n".join(dict.fromkeys(sms.normalize(n) for n in sms.split_numbers(text)))
+
+    def clean_alert_email_extra(self):
+        from .notifications import invalid_addresses, split_addresses
+        text = self.cleaned_data.get("alert_email_extra", "")
+        bad = invalid_addresses(text)
+        if bad:
+            raise forms.ValidationError(_("These don't look like email addresses: %(list)s") % {"list": ", ".join(bad)})
+        return "\n".join(split_addresses(text))
+
+    def save(self, commit=True):
+        # Delete replaced or cleared logo files so they don't use up storage.
+        for field in ("logo", "extra_logo"):
+            if field in self.changed_data:
+                old = Organization.objects.filter(pk=self.instance.pk).values_list(field, flat=True).first()
+                if old:
+                    self.instance._meta.get_field(field).storage.delete(old)
+        return super().save(commit)
+
+
+class OrganizationAdminForm(forms.ModelForm):
+    """What a platform superuser controls: the tenant itself, not its branding."""
+
+    class Meta:
+        model = Organization
+        fields = ["name", "alt_name", "storage_quota_mb", "is_active"]
+
+
+class NewMemberForm(forms.Form):
+    username = forms.CharField(label=_("Username"), max_length=150)
+    first_name = forms.CharField(label=_("Full name"), max_length=150, required=False)
+    email = forms.EmailField(label=_("Email"), required=False)
+    phone = phone_field()
+    password = forms.CharField(label=_("Password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+                               required=False, help_text=_("Needed for a new account. Share it with the person "
+                                                           "privately; they can change it after signing in."))
+    role = forms.ChoiceField(label=_("Role"), choices=Membership.Role.choices, initial=Membership.Role.EDITOR,
+                             widget=forms.RadioSelect)
+
+    def __init__(self, *args, organization, can_attach_existing=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.organization = organization
+        self.can_attach_existing = can_attach_existing
+        self.existing_user = None
+        if can_attach_existing:
+            self.fields["username"].help_text = _("If this username already exists, that account is added "
+                                                  "to this organization and the other fields are ignored.")
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        user = get_user_model().objects.filter(username__iexact=username).first()
+        if user:
+            if user.memberships.filter(organization=self.organization).exists():
+                raise forms.ValidationError(_("This person is already a member."))
+            orphan = not user.is_superuser and not user.memberships.exists()
+            if not (self.can_attach_existing or orphan):
+                raise forms.ValidationError(_("This username is taken. Choose another one."))
+            self.existing_user = user
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email", "").strip()
+        if email and users_with_email(email).exists():
+            raise forms.ValidationError(_("Another account already uses this email address."))
+        return email
+
+    def clean_phone(self):
+        return clean_phone_value(self.cleaned_data.get("phone"))
+
+    def clean(self):
+        data = super().clean()
+        if self.existing_user:
+            self.errors.pop("email", None)  # ignored for existing accounts anyway
+            self.errors.pop("phone", None)
+        if not self.existing_user and "username" in data:
+            password = data.get("password")
+            if not password:
+                self.add_error("password", _("Set a password for the new account."))
+            else:
+                try:
+                    password_validation.validate_password(password)
+                except forms.ValidationError as e:
+                    self.add_error("password", e)
+        return data
+
+    def save(self):
+        data = self.cleaned_data
+        user = self.existing_user
+        if user is not None and not user.is_active:
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+        if user is None:
+            user = get_user_model().objects.create_user(
+                username=data["username"], password=data["password"], email=data.get("email", ""),
+                first_name=data.get("first_name", ""))
+            if data.get("phone"):
+                Profile.objects.update_or_create(user=user, defaults={"phone": data["phone"]})
+        return Membership.objects.create(user=user, organization=self.organization, role=data["role"])
+
+
+class MemberRoleForm(forms.ModelForm):
+    class Meta:
+        model = Membership
+        fields = ["role"]
+        widgets = {"role": forms.RadioSelect}
+
+
+class AccountDetailsForm(forms.ModelForm):
+    """Name, email and mobile number of an account. The email is where "forgot password" links go."""
+
+    phone = phone_field()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["phone"].initial = Profile.phone_of(self.instance) if self.instance.pk else ""
+
+    class Meta:
+        model = get_user_model()
+        fields = ["first_name", "email"]
+        labels = {"first_name": _("Full name"), "email": _("Email")}
+        help_texts = {"email": _("Used to sign in and to send a reset link if the password is forgotten.")}
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email", "").strip()
+        if email and users_with_email(email, exclude_pk=self.instance.pk).exists():
+            raise forms.ValidationError(_("Another account already uses this email address."))
+        return email
+
+    def clean_phone(self):
+        if "phone" not in self.data:  # an older form: keep what is saved
+            return self.fields["phone"].initial
+        return clean_phone_value(self.cleaned_data.get("phone"))
+
+    def save(self, commit=True):
+        user = super().save(commit)
+        if commit:
+            Profile.objects.update_or_create(user=user, defaults={"phone": self.cleaned_data.get("phone", "")})
+        return user
+
+
+class RegisterForm(forms.Form):
+    """The public sign-up form.
+
+    Anyone can fill this in. It creates the account and a pending request, but
+    it does not grant access: an admin of the chosen organization decides the
+    role before the person can work.
+    """
+
+    username = forms.CharField(label=_("Username"), max_length=150,
+                                help_text=_("Letters, numbers and @ . + - _ only."))
+    first_name = forms.CharField(label=_("Full name"), max_length=150)
+    email = forms.EmailField(label=_("Email"),
+                              help_text=_("We use this to send you a reset link if you forget your password."))
+    phone = phone_field()
+    organization = forms.ModelChoiceField(
+        label=_("Organization"), queryset=Organization.objects.none(),
+        help_text=_("Which office or department you work for."))
+    requested_role = forms.ChoiceField(
+        label=_("What would you like to do?"), choices=Membership.Role.choices, initial=Membership.Role.EDITOR,
+        widget=forms.RadioSelect,
+        help_text=_("An admin reviews every request and decides the final role."))
+    password1 = forms.CharField(label=_("Password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+    password2 = forms.CharField(label=_("Repeat password"), widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}))
+
+    def __init__(self, *args, organizations=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if organizations is not None:
+            self.fields["organization"].queryset = organizations
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        if get_user_model().objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(_("This username is taken. Try another one."))
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip()
+        if users_with_email(email).exists():
+            raise forms.ValidationError(_("Another account already uses this email address."))
+        return email
+
+    def clean_phone(self):
+        return clean_phone_value(self.cleaned_data.get("phone"))
+
+    def clean(self):
+        data = super().clean()
+        p1, p2 = data.get("password1"), data.get("password2")
+        if p1 and p2 and p1 != p2:
+            self.add_error("password2", _("The two passwords do not match."))
+        elif p1:
+            try:
+                password_validation.validate_password(p1)
+            except forms.ValidationError as e:
+                self.add_error("password1", e)
+        return data
+
+    def save(self):
+        """Create the account and the pending request. Returns the request."""
+        data = self.cleaned_data
+        user = get_user_model().objects.create_user(
+            username=data["username"], password=data["password1"], email=data["email"],
+            first_name=data["first_name"])
+        if data.get("phone"):
+            Profile.objects.update_or_create(user=user, defaults={"phone": data["phone"]})
+        return RegistrationRequest.objects.create(
+            user=user, organization=data["organization"], requested_role=data["requested_role"])

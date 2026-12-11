@@ -1,0 +1,13 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "No organization" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px;margin:60px auto"><div class="empty">{% icon "building" "lg" %}
+  <h3>{% translate "You are not part of any organization yet" %}</h3>
+  <p>{% translate "Ask the admin of your office to add you as a member, then sign in again. Or sign up yourself and wait for an admin to review your request." %}</p>
+  <div class="actions" style="justify-content:center">
+    <a class="btn btn-primary" href="{% url 'register' %}">{% icon "plus" "sm" %} {% translate "Create an account" %}</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost">{% icon "logout" "sm" %} {% translate "Log out" %}</button></form>
+  </div>
+</div></div>
+{% endblock %}

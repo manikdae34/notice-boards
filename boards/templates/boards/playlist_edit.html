@@ -1,0 +1,121 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{{ playlist.name }}{% endblock %}
+{% block content %}
+<a class="crumb" href="{% url 'playlist_list' %}">{% icon "left" "sm" %} {% translate "Notice sets" %}</a>
+<div class="page-head">
+  <div><h1>{{ playlist.name }}</h1>
+    <p>{% if boards %}{% translate "Showing on:" %} {% for b in boards %}<a href="{% url 'board_edit' b.pk %}">{{ b.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% translate "Not assigned to any board yet." %}{% endif %}</p></div>
+  <div class="page-actions">
+    <button class="btn btn-primary" type="button" data-open-dialog="#picker">{% icon "plus" %} {% translate "Add contents" %}</button>
+  </div>
+</div>
+
+{% if formset.non_form_errors %}<div class="alert-banner">{{ formset.non_form_errors }}</div>{% endif %}
+
+<form method="post" data-dirty-guard novalidate>{% csrf_token %}
+{{ formset.management_form }}
+<div class="editor-layout">
+  <section class="card">
+    <div class="card-head"><div><h2>{% translate "Contents" %}</h2><p>{% translate "Drag to change the order. Use the calendar button to show an item only between two dates." %}</p></div>
+      <span class="badge">{{ formset.forms|length }}</span></div>
+    <div class="card-body">
+      {% if formset.forms %}
+      <div class="item-list" data-sortable>
+        {% for f in formset %}
+        {% with a=f.instance.asset %}
+        <div class="item{% if f.instance.starts_at or f.instance.ends_at or f.starts_at.errors or f.ends_at.errors %} show-schedule{% endif %}">
+          {{ f.id }}{{ f.order }}
+          <input type="checkbox" name="{{ f.DELETE.html_name }}" hidden>
+          <div class="grip" title="{% translate 'Drag to reorder' %}">{% icon "grip" %}</div>
+          <div class="item-thumb">{% include "boards/_thumb.html" with asset=a %}</div>
+          <div style="min-width:0">
+            <div class="item-title">
+              <span class="badge item-num">{{ forloop.counter }}</span>
+              <strong>{{ a.name }}</strong>
+              <span class="badge">{{ a.get_kind_display }}</span>
+              {% if f.status == "scheduled" %}<span class="badge badge-info">{% icon "calendar" "sm" %} {% translate "Scheduled" %}</span>
+              {% elif f.status == "expired" %}<span class="badge badge-warning">{% translate "Expired" %}</span>{% endif %}
+            </div>
+            <div class="item-fields">
+              <label class="sr-only" for="{{ f.duration.id_for_label }}">{% translate "Seconds" %}</label>
+              <div title="{% translate 'Seconds on screen. Empty uses the set default.' %}">{{ f.duration }}</div>
+              <div><label class="sr-only" for="{{ f.caption.id_for_label }}">{% translate "Caption" %}</label>{{ f.caption }}</div>
+              <div class="item-schedule">
+                <label>{% translate "Show from" %}{{ f.starts_at }}{{ f.starts_at.errors }}</label>
+                <label>{% translate "Show until" %}{{ f.ends_at }}{{ f.ends_at.errors }}</label>
+              </div>
+            </div>
+            {{ f.duration.errors }}
+          </div>
+          <div class="item-side">
+            <button class="btn btn-sm btn-icon btn-ghost" type="button" data-move="up" title="{% translate 'Move up' %}">{% icon "up" "sm" %}</button>
+            <button class="btn btn-sm btn-icon btn-ghost" type="button" data-move="down" title="{% translate 'Move down' %}">{% icon "down" "sm" %}</button>
+            <button class="btn btn-sm btn-icon btn-ghost" type="button" data-schedule title="{% translate 'Schedule' %}">{% icon "calendar" "sm" %}</button>
+            <button class="btn btn-sm btn-icon btn-danger" type="button" data-remove title="{% translate 'Remove' %}">{% icon "trash" "sm" %}</button>
+          </div>
+        </div>
+        {% endwith %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">{% icon "image" "lg" %}<h3>{% translate "This set is empty" %}</h3>
+        <p>{% translate "Add images, videos or text notices from your content library." %}</p>
+        <button class="btn btn-primary" type="button" data-open-dialog="#picker">{% icon "plus" %} {% translate "Add contents" %}</button></div>
+      {% endif %}
+    </div>
+  </section>
+
+  <aside class="editor-side">
+    <div class="card">
+      <div class="card-head"><h2>{% translate "How it plays" %}</h2></div>
+      <div class="card-body">{% include "boards/_playlist_settings.html" %}</div>
+    </div>
+  </aside>
+</div>
+<div class="card sticky-actions" style="margin-top:20px">
+  <div class="form-actions" style="border-top:0;border-radius:var(--radius)">
+    <button form="delete-form" class="btn btn-danger">{% icon "trash" "sm" %} {% translate "Delete set" %}</button>
+    <a class="btn" href="{% url 'playlist_list' %}">{% translate "Cancel" %}</a>
+    <button class="btn btn-primary">{% icon "check" "sm" %} {% translate "Save changes" %}</button>
+  </div>
+</div>
+</form>
+<form id="delete-form" method="post" action="{% url 'playlist_delete' playlist.pk %}" data-confirm="{% blocktranslate with name=playlist.name %}Delete the notice set “{{ name }}”? Zones that show it will become empty.{% endblocktranslate %}">{% csrf_token %}</form>
+
+<dialog id="picker">
+  <form method="post" action="{% url 'playlist_add_items' playlist.pk %}" id="picker-form">{% csrf_token %}
+    <div class="dialog-head"><h2>{% translate "Add from library" %}</h2><button class="btn btn-ghost btn-icon" type="button" data-close-dialog aria-label="{% translate 'Close' %}">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      {% if assets %}
+      <div class="toolbar">
+        <div class="search">{% icon "search" "sm" %}<input class="input" id="picker-search" type="search" placeholder="{% translate 'Search by name' %}"></div>
+        <div class="chips">
+          <button type="button" class="chip on" data-pick-kind="">{% translate "All" %}</button>
+          <button type="button" class="chip" data-pick-kind="image">{% translate "Images" %}</button>
+          <button type="button" class="chip" data-pick-kind="video">{% translate "Videos" %}</button>
+          <button type="button" class="chip" data-pick-kind="text">{% translate "Text" %}</button>
+        </div>
+      </div>
+      <div class="picker-grid">
+        {% for a in assets %}
+        <label class="pick" data-name="{{ a.name|lower }} {{ a.tags|lower }}" data-kind="{{ a.kind }}">
+          <input type="checkbox" name="assets" value="{{ a.pk }}">
+          <div class="media-thumb">{% include "boards/_thumb.html" with asset=a %}</div>
+          <div class="name" title="{{ a.name }}">{{ a.name }}</div>
+        </label>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">{% icon "image" "lg" %}<h3>{% translate "Your library is empty" %}</h3><p>{% translate "Upload images or videos, or write a text notice first." %}</p></div>
+      {% endif %}
+    </div>
+    <div class="dialog-foot">
+      <a class="btn btn-ghost" href="{% url 'library' %}" style="margin-right:auto">{% icon "upload" "sm" %} {% translate "Go to library to upload" %}</a>
+      <span class="small muted"><span id="picker-count">0</span> {% translate "selected" %}</span>
+      <button class="btn" type="button" data-close-dialog>{% translate "Cancel" %}</button>
+      <button class="btn btn-primary" id="picker-submit" disabled>{% translate "Add to set" %}</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

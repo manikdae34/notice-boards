@@ -1,0 +1,36 @@
+{% load static i18n nb %}<!DOCTYPE html>
+{% get_current_language as LANG %}
+<html lang="{{ LANG }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0f1f2e">
+  <title>{% block title %}{% translate "Sign in" %}{% endblock %} · Notice Board</title>
+  <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
+  {% include "boards/_theme_head.html" %}
+</head>
+<body>
+{% include "boards/_icons.html" %}
+<div class="auth">
+  <div class="auth-art">
+    <div class="row"><span class="brand-mark">{% icon "monitor" %}</span><strong>Notice Board</strong></div>
+    <div>
+      <h2>{% translate "Every screen in your office, updated from one place." %}</h2>
+      <p>{% translate "Upload notices, arrange them into sets, choose a layout, and every board picks up the change in seconds." %}</p>
+    </div>
+    <span class="small" style="color:#8fbfb8">© {% now "Y" %}</span>
+  </div>
+  <div class="auth-form">
+    <div class="auth-box">{% block auth_content %}{% endblock %}</div>
+    <form class="lang-switch lang-light" action="{% url 'set_language' %}" method="post" style="position:fixed;bottom:18px;right:18px;width:200px">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
+      <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

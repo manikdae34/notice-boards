@@ -1,0 +1,91 @@
+/* Display screen. Sizes use viewport units so it looks the same on any TV. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+body { font-family: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, sans-serif; color: #fff; }
+body.kiosk { cursor: none; }
+
+/* Notice-area colours. Dark is the default; .theme-light swaps them. Header,
+   headline and ticker always use the organization's branding colours. */
+#screen {
+  --fg: #ffffff; --zone-bg: rgba(255,255,255,.03); --zone-shadow: none; --faint: rgba(255,255,255,.25);
+  --dot: rgba(255,255,255,.35); --dot-on: #ffffff;
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  background: var(--screen-bg, #0f172a); color: var(--fg);
+  transition: background-color 1.2s ease, color 1.2s ease;
+}
+#screen.theme-light {
+  --fg: #0f172a; --zone-bg: #ffffff; --zone-shadow: 0 .2vh 1vh rgba(15,23,42,.08); --faint: rgba(15,23,42,.35);
+  --dot: rgba(15,23,42,.25); --dot-on: #0f172a;
+  background: var(--screen-bg-light, #f1f5f9);
+}
+#screen.theme-light .d-zones { gap: 1vh; padding: 1vh; }
+@media (prefers-reduced-motion: reduce) { #screen, .zone { transition: none; } }
+
+.d-header { display: flex; align-items: center; gap: 1.5vw; padding: .9vh 1.6vw; background: var(--header-bg); color: var(--header-fg); flex: none; min-height: 9vh; }
+.d-header .logo { height: 7.4vh; width: 7.4vh; object-fit: contain; flex: none; }
+.d-header .titles { flex: 1; text-align: center; min-width: 0; }
+.d-header h1 { margin: 0; font-size: 3.6vh; font-weight: 700; line-height: 1.2; }
+.d-header .alt { font-size: 2.2vh; opacity: .85; }
+.d-clock { text-align: right; flex: none; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.d-clock .time { font-size: 3.6vh; font-weight: 700; }
+.d-clock .date { font-size: 1.9vh; opacity: .85; }
+.d-clock.floating { position: absolute; top: 1.5vh; right: 1.5vw; z-index: 5; background: rgba(0,0,0,.55); padding: .8vh 1.2vw; border-radius: 1vh; color: #fff; }
+
+.d-headline { background: var(--headline-bg); color: var(--headline-fg); padding: 1vh 2vw; font-size: 2.8vh; font-weight: 600; text-align: center; flex: none; white-space: pre-line; line-height: 1.35; max-height: 16vh; overflow: hidden; }
+
+.d-zones { flex: 1; display: grid; gap: .6vh; padding: .6vh; min-height: 0; }
+.zone { position: relative; overflow: hidden; background: var(--zone-bg); box-shadow: var(--zone-shadow); transition: background-color 1.2s ease; border-radius: .6vh; container-type: size; min-width: 0; min-height: 0; }
+.zone.empty { display: grid; place-items: center; color: var(--faint); font-size: 2vh; }
+
+/* slides */
+.slide { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity .9s ease, transform .9s ease; }
+.slide.active { opacity: 1; z-index: 1; }
+.t-none .slide { transition: none; }
+.t-slide .slide { transform: translateX(100%); opacity: 1; }
+.t-slide .slide.active { transform: none; }
+.t-slide .slide.leaving { transform: translateX(-100%); }
+.t-zoom .slide { transform: scale(1.06); }
+.t-zoom .slide.active { transform: none; }
+.slide img, .slide video { width: 100%; height: 100%; object-fit: var(--fit, contain); display: block; }
+
+.text-item { padding: 4cqmin 5cqmin; width: 100%; max-height: 100%; overflow: hidden; white-space: pre-line; line-height: 1.5;
+  font-size: calc(2.4vw * var(--s, 1)); font-size: calc(6cqmin * var(--s, 1)); }
+.text-item.left { text-align: left; }
+.text-item.center { text-align: center; }
+
+.caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; color: #fff; padding: 1.2vh 1.6vw; background: linear-gradient(transparent, rgba(0,0,0,.8)); font-size: 2.4vh; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
+/* progress dots */
+.dots { position: absolute; bottom: .9vh; right: 1vw; z-index: 3; display: flex; gap: .5vh; }
+.dots span { width: .9vh; height: .9vh; border-radius: 50%; background: var(--dot); }
+.dots span.on { background: var(--dot-on); }
+
+/* scroll mode */
+.scroller { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+.scroller .s-item { position: relative; }
+.scroller img, .scroller video { width: 100%; display: block; }
+.scroller .text-item { max-height: none; }
+.scroller .caption { position: static; background: rgba(0,0,0,.5); }
+
+/* ticker */
+.d-ticker { flex: none; background: var(--ticker-bg); color: var(--ticker-fg); height: 6vh; overflow: hidden; position: relative; display: flex; align-items: center; }
+.d-ticker .track { position: absolute; white-space: nowrap; font-size: 2.9vh; font-weight: 600; will-change: transform; padding-left: 100%; }
+.d-ticker .track span::after { content: "◆"; margin: 0 3vw; opacity: .7; font-size: .7em; vertical-align: middle; }
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
+/* emergency alert */
+.d-alert { position: absolute; inset: 0; z-index: 50; background: #b91c1c; color: #fff; display: grid; place-items: center; text-align: center; padding: 6vh 6vw; animation: alert-pulse 2s ease-in-out infinite; }
+.d-alert .box { max-width: 90vw; }
+.d-alert .sign { font-size: 12vh; line-height: 1; margin-bottom: 3vh; }
+.d-alert .msg { font-size: 6vh; font-weight: 700; white-space: pre-line; line-height: 1.35; }
+@keyframes alert-pulse { 50% { background: #7f1d1d; } }
+
+/* states */
+.d-off { position: absolute; inset: 0; display: grid; place-items: center; background: #000; color: #475569; font-size: 2vh; z-index: 40; }
+.d-offline { position: absolute; bottom: 7vh; left: 1vw; z-index: 60; background: rgba(0,0,0,.7); color: #fbbf24; font-size: 1.6vh; padding: .6vh 1vw; border-radius: .6vh; display: none; }
+body.is-offline .d-offline { display: block; }
+.d-sound-blocked { position: absolute; bottom: 7vh; right: 1vw; z-index: 80; max-width: 46vw; background: rgba(0,0,0,.8); color: #fde68a; font-size: 1.7vh; padding: .8vh 1.4vw; border-radius: .8vh; border: 1px solid rgba(253,230,138,.4); text-align: center; }
+.d-sound-blocked[hidden] { display: none; }
+.d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #64748b; font-size: 2.2vh; }
+.d-hint { position: absolute; right: 1.5vw; bottom: calc(6vh + 1.6vh); z-index: 70; background: rgba(0,0,0,.75); color: #fff; padding: 1vh 2vw; border-radius: 1vh; font-size: 1.8vh; transition: opacity .5s; }
+

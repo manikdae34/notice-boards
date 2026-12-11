@@ -1,0 +1,89 @@
+{% extends "boards/base.html" %}
+{% load i18n nb humanize %}
+{% block title %}{% translate "Sign-up requests" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{% translate "Sign-up requests" %}</h1><p>{% blocktranslate with name=organization.name %}People who asked to join “{{ name }}”. Give them a role, or turn them down.{% endblocktranslate %}</p></div>
+</div>
+
+<form class="toolbar" method="get">
+  <label class="sr-only" for="f-status">{% translate "Status" %}</label>
+  <select class="input" id="f-status" name="status" style="max-width:220px" onchange="this.form.submit()">
+    <option value="pending" {% if status == "pending" %}selected{% endif %}>{% translate "Waiting for review" %}{% if pending_count %} ({{ pending_count }}){% endif %}</option>
+    <option value="approved" {% if status == "approved" %}selected{% endif %}>{% translate "Approved" %}</option>
+    <option value="rejected" {% if status == "rejected" %}selected{% endif %}>{% translate "Rejected" %}</option>
+  </select>
+  <noscript><button class="btn">{% translate "Filter" %}</button></noscript>
+</form>
+
+<div class="card">
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>{% translate "Person" %}</th><th>{% translate "Asked for" %}</th><th>{% translate "Asked on" %}</th><th></th></tr></thead>
+    <tbody>
+    {% for r in requests %}
+      <tr>
+        <td data-label="{% translate 'Person' %}"><div class="row"><span class="avatar avatar-soft">{{ r.user.get_username|first }}</span>
+          <div><strong>{{ r.user.get_full_name|default:r.user.get_username }}</strong>
+          <div class="small muted">{{ r.user.get_username }}{% if r.user.email %} · {{ r.user.email }}{% endif %}{% if r.user.profile.phone %} · {{ r.user.profile.phone }}{% endif %}</div></div></div></td>
+        <td data-label="{% translate 'Asked for' %}">{% if r.status == "approved" %}
+            <span class="badge badge-info">{% translate "Approved" %}</span>
+            <div class="small muted">{% blocktranslate with role=r.get_granted_role_display %}Now: {{ role }}{% endblocktranslate %}</div>
+          {% elif r.status == "rejected" %}
+            <span class="badge badge-danger">{% translate "Rejected" %}</span>
+            {% if r.note %}<div class="small muted">{{ r.note }}</div>{% endif %}
+          {% else %}
+            {% if r.requested_role == "admin" %}<span class="badge badge-info">{% translate "Admin" %}</span>{% else %}<span class="badge">{% translate "Editor" %}</span>{% endif %}
+          {% endif %}
+        </td>
+        <td class="small muted" data-label="{% translate 'Asked on' %}">{{ r.created_at|naturaltime }}</td>
+        <td class="cell-actions"><div class="actions">
+          {% if r.status == "pending" %}
+            <button class="btn btn-sm btn-primary" type="button" data-open-dialog="#approve-{{ r.pk }}">{% icon "check" "sm" %} {% translate "Give a role" %}</button>
+            <form method="post" action="{% url 'registration_reject' r.pk %}" data-confirm="{% blocktranslate with name=r.user.get_username %}Turn down the request from {{ name }}?{% endblocktranslate %}" data-confirm-button="{% translate 'Turn down' %}">{% csrf_token %}
+              <button class="btn btn-sm btn-icon btn-danger" title="{% translate 'Turn down' %}">{% icon "x" "sm" %}</button></form>
+          {% else %}
+            <span class="small muted">{% if r.reviewed_by %}{% blocktranslate with who=r.reviewed_by.get_full_name|default:r.reviewed_by.get_username %}by {{ who }}{% endblocktranslate %}{% endif %}</span>
+          {% endif %}
+        </div></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">
+        <div class="empty">{% icon "users" "lg" %}
+          {% if status == "pending" %}<h3>{% translate "Nobody is waiting" %}</h3>
+          <p>{% translate "When someone signs up for this organization, their request appears here for you to review." %}</p>
+          {% else %}<h3>{% translate "Nothing here yet" %}</h3>{% endif %}
+        </div>
+      </td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+
+{% for r in requests %}
+  {% if r.status == "pending" %}
+  <dialog id="approve-{{ r.pk }}">
+    <form method="post" action="{% url 'registration_approve' r.pk %}" novalidate>{% csrf_token %}
+      <div class="dialog-head"><h2>{% translate "Give a role" %}</h2><button class="btn btn-ghost btn-icon" type="button" data-close-dialog aria-label="{% translate 'Close' %}">{% icon "x" %}</button></div>
+      <div class="dialog-body">
+        <p class="muted" style="margin-top:0">{% blocktranslate with name=r.user.get_full_name|default:r.user.get_username org=organization.name %}What should {{ name }} be allowed to do in “{{ org }}”?{% endblocktranslate %}</p>
+        <div class="field">
+          <span class="label">{% translate "Role" %}</span>
+          <label class="role-option"><input type="radio" name="role" value="editor" {% if r.requested_role == "editor" %}checked{% endif %}>
+            <div><strong>{% translate "Editor" %}</strong><span>{% translate "Uploads content, builds notice sets, and changes what plays, headlines, tickers and alerts on existing boards." %}</span></div></label>
+          <label class="role-option"><input type="radio" name="role" value="admin" {% if r.requested_role == "admin" %}checked{% endif %}>
+            <div><strong>{% translate "Admin" %}</strong><span>{% translate "Everything an editor can do, plus creating and deleting boards, layouts, branding and managing members." %}</span></div></label>
+        </div>
+        <div class="field">
+          <label for="id_note_{{ r.pk }}">{% translate "Note" %} <span class="muted">({% translate "optional" %})</span></label>
+          <input type="text" name="note" id="id_note_{{ r.pk }}" maxlength="300" placeholder="{% translate 'A short word for the person' %}">
+        </div>
+      </div>
+      <div class="dialog-foot">
+        <button class="btn" type="button" data-close-dialog>{% translate "Cancel" %}</button>
+        <button class="btn btn-primary">{% translate "Give this role" %}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+{% endfor %}
+{% endblock %}

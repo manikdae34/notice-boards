@@ -1,0 +1,1 @@
+{% load i18n %}{% if test %}[{% translate "TEST" %}] {% endif %}{% blocktranslate with board=board.name org=org.name %}Emergency alert on “{{ board }}” · {{ org }}{% endblocktranslate %}

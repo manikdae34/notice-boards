@@ -1,0 +1,16 @@
+{% extends "boards/base.html" %}
+{% load i18n nb %}
+{% block title %}{% translate "Waiting for approval" %}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:60px auto"><div class="empty">
+  <div class="auth-status warn" style="margin:0 auto 18px">{% icon "clock" "lg" %}</div>
+  <h3>{% translate "Your request is waiting for review" %}</h3>
+  <p>{% blocktranslate with name=request.organization.name %}An admin of {{ name }} will look at your request and decide what you can do. You will get access as soon as they approve it.{% endblocktranslate %}</p>
+  <div class="badge badge-warning" style="margin-bottom:18px">{% blocktranslate with role=request.get_requested_role_display %}Asked for: {{ role }}{% endblocktranslate %}</div>
+  <p class="small muted">{% translate "You can sign in and come back at any time to check." %}</p>
+  <div class="actions" style="justify-content:center">
+    <a class="btn" href="{% url 'account' %}">{% icon "edit" "sm" %} {% translate "My details" %}</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost">{% icon "logout" "sm" %} {% translate "Log out" %}</button></form>
+  </div>
+</div></div>
+{% endblock %}
