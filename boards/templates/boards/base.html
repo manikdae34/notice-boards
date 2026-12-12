@@ -91,6 +91,7 @@
           </span>
         </a>
         <a class="topbar-icon" href="{% url 'alert_history' %}" data-tip="{% translate 'Alert history' %}" aria-label="{% translate 'Alert history' %}">{% icon "bell" %}</a>
+        {% if passkey_login_enabled %}<a class="topbar-icon" href="{% url 'passkey_add' %}" data-tip="{% translate 'Passkeys' %}" aria-label="{% translate 'Passkeys' %}">{% icon "fingerprint" %}</a>{% endif %}
         <div class="theme-switch" data-label="{% translate 'Theme' %}" hidden>
           <div class="theme-seg" role="group" aria-label="{% translate 'Theme' %}">
             <button type="button" data-theme-set="light" aria-pressed="false" aria-label="{% translate 'Light' %}" title="{% translate 'Light' %}">{% icon "sun" %}</button>

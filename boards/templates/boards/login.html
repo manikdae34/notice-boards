@@ -67,6 +67,15 @@
 
 {% block auth_scripts %}
 {% if passkey_login_enabled %}
+<script>
+  window.NB_PASSKEY_I18N = {
+    failed: "{% translate 'Could not sign in with a passkey. Use your password instead.' %}",
+    insecure: "{% translate 'Passkeys need HTTPS, or localhost, to work.' %}",
+    unsupported: "{% translate 'This browser cannot use a passkey. Sign in with your password.' %}",
+    alreadyAdded: "{% translate 'That passkey is already on this device.' %}",
+    unknown: "{% translate 'The browser could not use the passkey. Sign in with your password.' %}"
+  };
+</script>
 <script src="{% static 'mfa/js/webauthn-json.js' %}"></script>
 <script src="{% static 'boards/js/passkey-login.js' %}"></script>
 {% endif %}

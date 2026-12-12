@@ -35,6 +35,27 @@
     return;
   }
 
+  // Say what went wrong, in words the person can act on. The browser's own
+  // wording ("This is an invalid domain") does not say which address is the
+  // problem or why.
+  function why(error) {
+    const message = (error && error.message) || "";
+    if (error && error.name === "SecurityError") {
+      return "This address cannot be used for a passkey. Browsers only allow a "
+        + "passkey on a site with a proper address (not a bare IP number) — "
+        + "try https, or localhost while developing.";
+    }
+    if (message.toLowerCase().includes("invalid domain")) {
+      return "This address cannot be used for a passkey. Browsers only allow a "
+        + "passkey on a site with a proper address (not a bare IP number) — "
+        + "try https, or localhost while developing.";
+    }
+    if (error && error.name === "NotSupportedError") {
+      return "This browser cannot make a passkey. Try a recent Chrome, Edge, Firefox or Safari.";
+    }
+    return "That did not work: " + (message || "unknown error");
+  }
+
   button.addEventListener("click", async () => {
     button.disabled = true;
     say("Waiting for your fingerprint, face or screen lock…");
@@ -52,7 +73,7 @@
       if (error && (error.name === "NotAllowedError" || error.name === "AbortError")) {
         say("Cancelled. Nothing was changed.", "");
       } else {
-        say("That did not work: " + (error && error.message ? error.message : "unknown error"), "error");
+        say(why(error), "error");
       }
     }
   });

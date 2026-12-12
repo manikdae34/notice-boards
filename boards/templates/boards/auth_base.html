@@ -29,7 +29,14 @@
     <span class="small auth-copy">© {% now "Y" %}</span>
   </div>
   <div class="auth-form">
-    <div class="auth-box">{% block auth_content %}{% endblock %}</div>
+    <div class="auth-box">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="alert-banner" role="status"><div>{{ message }}</div></div>
+        {% endfor %}
+      {% endif %}
+      {% block auth_content %}{% endblock %}
+    </div>
     <form class="lang-switch lang-light auth-lang" action="{% url 'set_language' %}" method="post">{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>

@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 import tempfile
@@ -3301,6 +3302,39 @@ class PasskeyTests(TestCase):
         self.assertIn('title="Passkey"', body)
         self.assertIn('aria-label="Sign in with a passkey"', body)
 
+    def test_the_sign_in_page_gives_the_script_its_words(self):
+        """The script explains what went wrong; the words are in the page's
+        language."""
+        body = self.client.get(reverse("login")).content.decode()
+        self.assertIn("NB_PASSKEY_I18N", body)
+        self.assertIn("Passkeys need HTTPS, or localhost, to work.", body)
+
+    def test_the_sign_in_page_shows_a_message_left_by_the_server(self):
+        """A passkey the server turned down has to say so on the page.
+
+        The sign-in page used to drop every message, so a refused passkey
+        looked like nothing had happened. This walks the real path: a passkey
+        the server cannot accept, then the page the person lands on.
+        """
+        resp = self.client.get(reverse("login"))
+        self.assertNotContains(resp, "alert-banner")
+
+        # A passkey the server turns down: allauth leaves a message and sends
+        # the person back to the sign-in page.
+        self.client.post(reverse("mfa_login_webauthn"), {
+            "credential": json.dumps({"id": "nonsense", "rawId": "nonsense",
+                                      "type": "public-key",
+                                      "response": {"clientDataJSON": "nonsense",
+                                                   "authenticatorData": "nonsense",
+                                                   "signature": "nonsense",
+                                                   "userHandle": ""},
+                                      "clientExtensionResults": {}}),
+        })
+
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, "alert-banner")
+        self.assertContains(resp, "could not be used")
+
     def test_the_passkey_post_is_not_nested_in_the_sign_in_form(self):
         """A form inside a form is dropped by the browser, so the passkey post
         must not be a <form> in the page: the script builds it."""
@@ -3388,6 +3422,320 @@ class PasskeyTests(TestCase):
         self.authenticator()
         resp = self.client.post(reverse("login"), {"login": "pk", "password": "pw-12345-long"})
         self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
+
+    # ---- finding the passkey page again
+
+    def test_the_header_carries_a_link_to_the_passkeys(self):
+        """A passkey is set up on its own page; the header is on every page, so
+        it is the one place a link to it can always be found."""
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("passkey_add"), body)
+        self.assertIn("i-fingerprint", body)
+
+    def test_the_dashboard_says_to_add_a_passkey(self):
+        """Someone who has not set one up is told how, and where."""
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn(reverse("passkey_add"), body)
+        self.assertIn("passkey", body.lower())
+
+    def test_the_dashboard_stops_asking_once_a_passkey_is_set_up(self):
+        self.authenticator()
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("dashboard")).content.decode()
+        self.assertNotIn("Add a passkey", body)
+        self.assertIn("Your passkey is set up", body)
+
+    # ---- using a passkey from another device
+
+    def test_the_sign_in_asks_for_any_passkey_not_a_named_one(self):
+        """The browser is left free to offer a passkey it holds elsewhere.
+
+        The server sends an empty ``allowCredentials``, so the browser may use
+        any passkey for this site — including one on a phone, reached by
+        scanning the QR code the browser shows ("use a different device").
+        Naming a credential here would tie the sign-in to one device and lose
+        that.
+        """
+        resp = self.client.get(reverse("mfa_login_webauthn"),
+                               HTTP_ACCEPT="application/json")
+        self.assertEqual(resp.status_code, 200)
+        options = resp.json()["request_options"]["publicKey"]
+        self.assertEqual(options["allowCredentials"], [])
+
+    def test_the_sign_in_does_not_ask_the_browser_to_use_one_device_only(self):
+        """``mediation`` and ``userVerification`` are left as the browser
+        likes them, so the device picker — and the QR code in it — is shown."""
+        resp = self.client.get(reverse("mfa_login_webauthn"),
+                               HTTP_ACCEPT="application/json")
+        options = resp.json()["request_options"]["publicKey"]
+        self.assertNotIn("mediation", options)
+        # The user must prove it is them: this is what makes the phone's
+        # Face ID or fingerprint answer the challenge.
+        self.assertEqual(options["userVerification"], "required")
+
+    def test_a_passkey_is_stored_as_a_discoverable_credential(self):
+        """A passkey made here can be found later without being named.
+
+        The credential is registered as a resident (discoverable) one, which is
+        what lets the browser offer it on a machine that has never seen it.
+        """
+        self.client.force_login(self.user)
+        # The page asks for the password first, before it offers to make one.
+        self.client.post(reverse("passkey_add"),
+                         {"action": "confirm_password", "password": "pw-12345-long"})
+        body = self.client.get(reverse("passkey_add")).content.decode()
+        self.assertIn('"residentKey": "required"', body)
+
+
+class PasskeyOriginTests(TestCase):
+    """Which origins a passkey may be used from.
+
+    ``fido2`` refuses every plain-http origin except ``http://localhost``,
+    which is stricter than the browsers: they treat ``http://127.0.0.1:8000``
+    as a secure origin too. With the stock rule, a passkey made on the
+    address the README tells people to use is signed without complaint and
+    then thrown away by the server with a bare "Incorrect code."
+
+    These tests pin down the app's own rule.
+    """
+
+    def check(self, rp_id, origin):
+        from boards.passkeys import origin_checker
+
+        return origin_checker(rp_id)(origin)
+
+    # ---- the development addresses
+
+    def test_a_loopback_address_over_plain_http_is_allowed(self):
+        """The address the README tells people to use."""
+        self.assertTrue(self.check("127.0.0.1", "http://127.0.0.1:8000"))
+        self.assertTrue(self.check("localhost", "http://localhost:8000"))
+        self.assertTrue(self.check("::1", "http://[::1]:8000"))
+
+    def test_the_whole_loopback_range_is_allowed(self):
+        self.assertTrue(self.check("127.0.0.2", "http://127.0.0.2:8000"))
+
+    # ---- a site on the internet
+
+    def test_a_https_origin_is_allowed_for_the_site_itself(self):
+        self.assertTrue(self.check("example.com", "https://example.com"))
+
+    def test_a_https_subdomain_is_allowed(self):
+        self.assertTrue(self.check("example.com", "https://app.example.com"))
+
+    def test_another_site_is_not_allowed(self):
+        self.assertFalse(self.check("example.com", "https://other.com"))
+        self.assertFalse(self.check("example.com", "https://example.com.evil.com"))
+
+    def test_plain_http_is_not_allowed_for_a_site_on_the_internet(self):
+        """Only a loopback address may be used over plain http."""
+        self.assertFalse(self.check("example.com", "http://example.com"))
+        self.assertFalse(self.check("example.com", "http://127.0.0.1:8000"))
+
+    def test_a_plain_http_address_that_is_not_the_site_is_not_allowed(self):
+        self.assertFalse(self.check("127.0.0.1", "http://localhost:8000"))
+
+    def test_nothing_is_allowed_without_a_host(self):
+        self.assertFalse(self.check("", "https://example.com"))
+        self.assertFalse(self.check("example.com", ""))
+
+
+class PasskeyHostTests(TestCase):
+    """The relying-party id is the site's host, taken off properly."""
+
+    def test_the_host_is_taken_off_without_its_port(self):
+        from boards.passkeys import host_of
+
+        self.assertEqual(host_of("example.com"), "example.com")
+        self.assertEqual(host_of("example.com:8000"), "example.com")
+
+    def test_an_ipv6_host_is_taken_off_whole(self):
+        """Splitting on the first colon would leave just "["."""
+        from boards.passkeys import host_of
+
+        self.assertEqual(host_of("[::1]:8000"), "::1")
+        self.assertEqual(host_of("[::1]"), "::1")
+
+    def test_the_relying_party_is_the_site_the_request_came_to(self):
+        """The browser ties a passkey to the host of the page it was made on,
+        so the relying-party id has to be that host."""
+        from allauth.core import context
+
+        from boards.passkeys import NoticeBoardMFAAdapter
+
+        request = self.client.get(reverse("login")).wsgi_request
+        with context.request_context(request):
+            entity = NoticeBoardMFAAdapter().get_public_key_credential_rp_entity()
+        self.assertEqual(entity["id"], "testserver")
+
+
+class PasskeySignInTests(TestCase):
+    """Signing in with a passkey, from start to finish.
+
+    A real key is made with ``fido2``, registered the way the browser would
+    register it, and then used to sign in the way the sign-in page does it:
+    the challenge from the server, the browser's signed answer, and the answer
+    posted back.
+
+    The address used here is ``http://127.0.0.1:8000`` — the one the README
+    tells people to open. It is the address that used to fail: ``fido2``
+    refused the plain-http origin and the sign-in ended in a bare "Incorrect
+    code."
+    """
+
+    HOST = "127.0.0.1"
+    ORIGIN = "http://127.0.0.1:8000"
+
+    def setUp(self):
+        self.org = Organization.objects.create(name="Org A")
+        self.user = get_user_model().objects.create_user(
+            "pk", "pk@example.com", "pw-12345-long", first_name="Pat")
+        Membership.objects.create(user=self.user, organization=self.org, role="admin")
+        self.client = self.client_class(SERVER_NAME=self.HOST,
+                                         HTTP_HOST=f"{self.HOST}:8000")
+        self.key = self.make_key()
+
+    # ---- making a key, the way a browser does
+
+    def make_key(self):
+        """Make a passkey and register it, as the browser would."""
+        import base64
+
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from fido2.cose import ES256
+        from fido2.server import Fido2Server
+        from fido2.webauthn import (
+            AttestationObject,
+            AttestedCredentialData,
+            AuthenticatorData,
+            CollectedClientData,
+            PublicKeyCredentialRpEntity,
+            PublicKeyCredentialUserEntity,
+            UserVerificationRequirement,
+        )
+
+        from allauth.mfa.models import Authenticator
+
+        rp = PublicKeyCredentialRpEntity(id=self.HOST, name="Notice Board")
+        server = Fido2Server(rp)
+        options, _state = server.register_begin(
+            user=PublicKeyCredentialUserEntity(
+                id=b"user-id-1", name=self.user.username,
+                display_name=self.user.username),
+            user_verification=UserVerificationRequirement.DISCOURAGED,
+            resident_key_requirement="required")
+        client_data = CollectedClientData.create(
+            type="webauthn.create", origin=self.ORIGIN,
+            challenge=options.public_key.challenge)
+
+        private_key = ec.generate_private_key(ec.SECP256R1())
+        cose_key = ES256.from_cryptography_key(private_key.public_key())
+        attestation = AttestedCredentialData.create(
+            aaguid=bytes.fromhex("00000000000000000000000000000000"),
+            credential_id=b"cred-id-1", public_key=cose_key)
+        auth_data = AuthenticatorData.create(
+            rp_id_hash=rp.id_hash,
+            flags=AuthenticatorData.FLAG.AT | AuthenticatorData.FLAG.UV,
+            counter=0, credential_data=bytes(attestation))
+        att_obj = AttestationObject.create(
+            fmt="none", auth_data=auth_data, att_stmt={})
+
+        credential = {
+            "id": base64.urlsafe_b64encode(b"cred-id-1").decode(),
+            "rawId": base64.urlsafe_b64encode(b"cred-id-1").decode(),
+            "type": "public-key",
+            "response": {
+                "clientDataJSON": base64.urlsafe_b64encode(bytes(client_data)).decode(),
+                "attestationObject": base64.urlsafe_b64encode(bytes(att_obj)).decode(),
+                "transports": ["internal"],
+            },
+        }
+        Authenticator.objects.create(
+            user=self.user, type=Authenticator.Type.WEBAUTHN,
+            data={"name": "This device", "credential": credential})
+        return private_key
+
+    def sign_the_challenge(self, challenge):
+        """Answer the server's challenge, the way the browser does."""
+        import base64
+        import hashlib
+
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from django.utils.http import int_to_base36, urlsafe_base64_encode
+        from fido2.webauthn import AuthenticatorData, CollectedClientData
+
+        client_data = CollectedClientData.create(
+            type="webauthn.get", origin=self.ORIGIN, challenge=challenge)
+        auth_data = AuthenticatorData.create(
+            rp_id_hash=hashlib.sha256(self.HOST.encode()).digest(),
+            flags=AuthenticatorData.FLAG.UP | AuthenticatorData.FLAG.UV,
+            counter=1)
+        # The signature covers the authenticator data and the hash of the
+        # client data.
+        signed = bytes(auth_data) + hashlib.sha256(bytes(client_data)).digest()
+        signature = self.key.sign(signed, ec.ECDSA(hashes.SHA256()))
+        return {
+            "id": base64.urlsafe_b64encode(b"cred-id-1").decode(),
+            "rawId": base64.urlsafe_b64encode(b"cred-id-1").decode(),
+            "type": "public-key",
+            "response": {
+                "clientDataJSON": base64.urlsafe_b64encode(bytes(client_data)).decode(),
+                "authenticatorData": base64.urlsafe_b64encode(bytes(auth_data)).decode(),
+                "signature": base64.urlsafe_b64encode(signature).decode(),
+                "userHandle": urlsafe_base64_encode(int_to_base36(self.user.pk).encode()),
+            },
+        }
+
+    def get_challenge(self):
+        import base64
+
+        resp = self.client.get(reverse("mfa_login_webauthn"),
+                               headers={"Accept": "application/json"})
+        self.assertEqual(resp.status_code, 200)
+        options = resp.json()["request_options"]["publicKey"]
+        self.assertEqual(options["rpId"], self.HOST)
+        challenge = base64.urlsafe_b64decode(
+            options["challenge"] + "=" * (-len(options["challenge"]) % 4))
+        return challenge
+
+    # ---- the tests
+
+    def test_a_passkey_signs_in_from_a_loopback_address(self):
+        import json
+
+        challenge = self.get_challenge()
+        answer = self.sign_the_challenge(challenge)
+        self.client.post(reverse("mfa_login_webauthn"),
+                         data={"credential": json.dumps(answer)},
+                         headers={"Accept": "application/json"})
+
+        # The person is signed in.
+        self.assertIn("_auth_user_id", self.client.session)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.user.pk)
+
+    def test_an_answer_from_another_site_is_refused(self):
+        """The origin check still holds: an answer that claims to come from
+        somewhere else is not accepted."""
+        import base64
+        import json
+
+        challenge = self.get_challenge()
+        answer = self.sign_the_challenge(challenge)
+        # The answer claims to come from somewhere else.
+        answer["response"]["clientDataJSON"] = base64.urlsafe_b64encode(
+            json.dumps({
+                "type": "webauthn.get",
+                "challenge": base64.urlsafe_b64encode(challenge).decode(),
+                "origin": "https://evil.example.com",
+            }).encode()).decode()
+
+        self.client.post(reverse("mfa_login_webauthn"),
+                         data={"credential": json.dumps(answer)},
+                         headers={"Accept": "application/json"})
+        self.assertNotIn("_auth_user_id", self.client.session)
 
 
 class AllauthWiringTests(TestCase):

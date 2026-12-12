@@ -1156,6 +1156,151 @@ msgstr "শেষ নোটিফিকেশন %(when)s আগে"
 msgid "Remove"
 msgstr "সরান"
 
+#: boards/templates/boards/account.html:31
+#: boards/templates/boards/base.html:93
+msgid "Passkeys"
+msgstr "পাসকি"
+
+#: boards/templates/boards/account.html:35
+msgid "Sign in with your fingerprint, face or screen lock, without typing a password."
+msgstr ""
+"পাসওয়ার্ড টাইপ না করেই আপনার আঙুলের ছাপ, মুখ বা স্ক্রিন লক দিয়ে সাইন ইন "
+"করুন।"
+
+#: boards/templates/boards/dashboard.html:157
+msgid "Add a passkey, to sign in without typing a password"
+msgstr "পাসওয়ার্ড টাইপ না করে সাইন ইন করতে একটি পাসকি যোগ করুন"
+
+#: boards/templates/boards/dashboard.html:157
+msgid "Your passkey is set up"
+msgstr "আপনার পাসকি প্রস্তুত"
+
+#: boards/templates/boards/passkeys.html:8
+msgid ""
+"Sign in with your fingerprint, face or screen lock instead of typing a "
+"password."
+msgstr ""
+"পাসওয়ার্ড টাইপ না করেই আপনার আঙুলের ছাপ, মুখ বা স্ক্রিন লক দিয়ে সাইন ইন "
+"করুন।"
+
+#: boards/templates/boards/passkeys.html:17
+msgid "Added"
+msgstr "যোগ করা হয়েছে"
+
+#: boards/templates/boards/passkeys.html:17
+msgid "Last used"
+msgstr "সর্বশেষ ব্যবহার"
+
+#: boards/templates/boards/passkeys.html:25
+msgid ""
+"Remove this passkey? That device will no longer be able to sign in on its "
+"own."
+msgstr ""
+"পাসকিটি সরাবেন? ডিভাইসটি আর নিজে থেকে সাইন ইন করতে পারবে না।"
+
+#: boards/templates/boards/passkeys.html:33
+msgid "No passkeys yet"
+msgstr "এখনও কোনো পাসকি নেই"
+
+#: boards/templates/boards/passkeys.html:34
+msgid ""
+"Add one below, then you can sign in with it from the sign-in page."
+msgstr ""
+"নিচে একটি যোগ করুন, তারপর সাইন ইন পেজ থেকে সেটি দিয়ে সাইন ইন করতে "
+"পারবেন।"
+
+#: boards/templates/boards/passkeys.html:63
+msgid "Name this passkey"
+msgstr "এই পাসকির নাম দিন"
+
+#: boards/templates/boards/passkeys.html:65
+msgid ""
+"A name like “Office laptop” helps you tell your passkeys apart."
+msgstr ""
+"“অফিসের ল্যাপটপ”-এর মতো একটি নাম দিলে পাসকিগুলো আলাদা বুঝতে সুবিধা হয়।"
+
+#: boards/templates/boards/passkeys.html:68
+msgid "Add this passkey"
+msgstr "এই পাসকিটি যোগ করুন"
+
+#: boards/templates/boards/passkeys.html:8
+msgid "Your passkeys"
+msgstr "আপনার পাসকিগুলো"
+
+#: boards/templates/boards/passkeys.html:8
+msgid ""
+"Each passkey is one device or security key. Removing one only affects that "
+"device."
+msgstr ""
+"প্রতিটি পাসকি একটি ডিভাইস বা সিকিউরিটি কী। একটি সরালে শুধু সেই ডিভাইসটিই "
+"প্রভাবিত হয়।"
+
+#: boards/templates/boards/passkeys.html:24
+msgid "Add a passkey"
+msgstr "একটি পাসকি যোগ করুন"
+
+#: boards/templates/boards/passkeys.html:24
+msgid "You will be asked for your fingerprint, face or screen lock."
+msgstr "আপনার আঙুলের ছাপ, মুখ বা স্ক্রিন লক চাওয়া হবে।"
+
+#: boards/templates/boards/passkeys.html:19
+msgid "For your security, confirm your password before adding a passkey."
+msgstr ""
+"নিরাপত্তার জন্য পাসকি যোগ করার আগে আপনার পাসওয়ার্ড নিশ্চিত করুন।"
+
+#: boards/templates/boards/passkeys.html:19
+msgid "That password is not right."
+msgstr "পাসওয়ার্ডটি সঠিক নয়।"
+
+#: boards/views_passkeys.py:53
+msgid "Activate your account before adding a passkey."
+msgstr "পাসকি যোগ করার আগে আপনার অ্যাকাউন্ট সক্রিয় করুন।"
+
+#: boards/views_passkeys.py:75
+msgid "Passkey added. Next time you can sign in with it."
+msgstr "পাসকি যোগ হয়েছে। এবার আপনি এটি দিয়ে সাইন ইন করতে পারবেন।"
+
+#: boards/views_passkeys.py:77
+msgid "That passkey did not check out. Please try again."
+msgstr "পাসকিটি যাচাই হয়নি। আবার চেষ্টা করুন।"
+
+#: boards/views_passkeys.py:97
+msgid ""
+"Passkey removed. That device can no longer sign in on its own."
+msgstr "পাসকি সরানো হয়েছে। ডিভাইসটি আর নিজে থেকে সাইন ইন করতে পারবে না।"
+
+#: boards/passkeys.py:105
+msgid ""
+"That passkey could not be used. It may belong to another address, or the "
+"page may have been open too long. Try again, or sign in with your password."
+msgstr ""
+"পাসকিটি ব্যবহার করা যায়নি। এটি অন্য ঠিকানার হতে পারে, অথবা পেজটি অনেক "
+"দিন খোলা ছিল। আবার চেষ্টা করুন, অথবা পাসওয়ার্ড দিয়ে সাইন ইন করুন।"
+
+#: boards/templates/boards/login.html:71
+msgid "Could not sign in with a passkey. Use your password instead."
+msgstr "পাসকি দিয়ে সাইন ইন করা যায়নি। পরিবর্তে পাসওয়ার্ড ব্যবহার করুন।"
+
+#: boards/templates/boards/login.html:72
+msgid "Passkeys need HTTPS, or localhost, to work."
+msgstr ""
+"পাসকি কাজ করতে HTTPS বা localhost দরকার।"
+
+#: boards/templates/boards/login.html:73
+msgid "This browser cannot use a passkey. Sign in with your password."
+msgstr ""
+"এই ব্রাউজার পাসকি ব্যবহার করতে পারে না। পাসওয়ার্ড দিয়ে সাইন ইন করুন।"
+
+#: boards/templates/boards/login.html:74
+msgid "That passkey is already on this device."
+msgstr "পাসকিটি এই ডিভাইসে ইতিমধ্যেই আছে।"
+
+#: boards/templates/boards/login.html:75
+msgid ""
+"The browser could not use the passkey. Sign in with your password."
+msgstr ""
+"ব্রাউজার পাসকিটি ব্যবহার করতে পারেনি। পাসওয়ার্ড দিয়ে সাইন ইন করুন।"
+
 #: boards/templates/boards/activate.html:3
 #: boards/templates/boards/activate.html:7
 #, fuzzy

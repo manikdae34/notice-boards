@@ -61,6 +61,11 @@ SECURE_HSTS_PRELOAD = env_bool("DJANGO_HSTS_PRELOAD", False)
 # would think every request was insecure and redirect in a loop.
 if env_bool("DJANGO_BEHIND_PROXY", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # The proxy also passes the address the browser used. Django must take the
+    # host from that header, not from the proxy's own address: a passkey is
+    # tied to the host the browser saw, so a wrong host here makes every
+    # passkey unusable.
+    USE_X_FORWARDED_HOST = True
 
 INSTALLED_APPS = [
     "django.contrib.admin",

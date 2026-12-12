@@ -154,6 +154,9 @@
           <li>{% if playlist_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">2</span>{% endif %}<a href="{% url 'playlist_create' %}">{% translate "Group them into a notice set" %}</a></li>
           <li>{% if boards %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">3</span>{% endif %}{% if is_org_admin %}<a href="{% url 'board_create' %}">{% translate "Create a board, pick a layout, assign sets" %}</a>{% else %}<span>{% translate "Create a board, pick a layout, assign sets" %}</span>{% endif %}</li>
           <li>{% if online_count %}<span class="badge badge-success">{% icon "check" "sm" %}</span>{% else %}<span class="badge">4</span>{% endif %}<span>{% translate "Open the board's screen link on the TV" %}</span></li>
+          {% if passkey_login_enabled %}
+          <li>{% if has_passkey %}<span class="badge badge-success">{% icon "check" "sm" %}</span><a href="{% url 'passkey_add' %}">{% translate "Your passkey is set up" %}</a>{% else %}<span class="badge">5</span><a href="{% url 'passkey_add' %}">{% translate "Add a passkey, to sign in without typing a password" %}</a>{% endif %}</li>
+          {% endif %}
         </ol>
       </div>
     </div>

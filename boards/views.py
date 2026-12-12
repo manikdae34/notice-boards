@@ -24,6 +24,7 @@ from .models import AlertEvent, Asset, Board, Playlist, PlaylistItem, Profile
 from . import notifications, push, sms
 from .services import build_display_payload
 from .tenancy import admin_required, org_required
+from .views_passkeys import passkeys_of
 
 
 def _safe_next(request, fallback):
@@ -59,6 +60,7 @@ def dashboard(request):
         "push_nudge": (org.alert_push_enabled and push.is_ready()
                        and not request.user.push_subscriptions.exists()
                        and (request.role == "admin" or org.alert_push_to == org.AlertEmailTo.MEMBERS)),
+        "has_passkey": passkeys_of(request.user).exists(),
     }
     return render(request, "boards/dashboard.html", context)
 
