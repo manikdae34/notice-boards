@@ -1,0 +1,39 @@
+[Unit]
+Description=notice-boards gunicorn daemon
+Requires=noticeboard.socket
+After=network.target
+
+[Service]
+User=sarker
+# www-data so nginx can read the socket and serve /media/ uploads.
+Group=www-data
+WorkingDirectory=/home/sarker/notice-boards
+Environment="PYTHONUNBUFFERED=1"
+# The .env file in the app directory holds the secrets. systemd reads it here
+# so that gunicorn's workers get the same settings as the management commands
+# (migrate, collectstatic) that the deploy script runs.
+EnvironmentFile=-/home/sarker/notice-boards/.env
+ExecStart=/home/sarker/notice-boards/env/bin/gunicorn \
+          --access-logfile - \
+          --error-logfile - \
+          --workers 3 \
+          --timeout 120 \
+          --graceful-timeout 30 \
+          --forwarded-allow-ips="*" \
+          --bind unix:/run/noticeboard.sock \
+          config.wsgi:application
+
+# --timeout 120: notice board videos and images can be large, and uploading
+#   one can outlast gunicorn's 30s default.
+# --forwarded-allow-ips="*": requests arrive over a unix socket, which has no
+#   peer IP, so gunicorn's default 127.0.0.1-only whitelist would strip nginx's
+#   X-Forwarded-* headers. That would break two things at once: the HTTPS
+#   redirect loop, and passkeys (a passkey is tied to the host the browser saw,
+#   so a wrong host makes every passkey unusable). Safe because the socket is
+#   mode 0660 and only the service user and nginx can reach it.
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

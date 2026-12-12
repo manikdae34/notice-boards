@@ -1,0 +1,12 @@
+[Unit]
+Description=notice-boards gunicorn socket
+
+[Socket]
+# nginx proxies to this path; only nginx (www-data) and the service user need it.
+ListenStream=/run/noticeboard.sock
+SocketUser=sarker
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

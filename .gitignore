@@ -7,5 +7,11 @@ staticfiles/
 .env
 .env.*
 !.env.example
+!.env.production.example
 .puku-cli/
 screenshot/
+
+# production runtime (the server's own copies)
+env/
+logs/
+backups/

@@ -5,5 +5,10 @@ pywebpush>=2.0  # browser push notifications for emergency alerts
 certifi>=2024.2.2  # CA bundle for outgoing mail; the system store is not always usable
 django-allauth>=65.23.1,<66  # sign-in and sign-up
 fido2>=1.1.2,<3  # passkey (WebAuthn) sign-in, used by django-allauth's mfa app
-# For PostgreSQL (DJANGO_DB_ENGINE=postgresql):
+
+# --- production only -------------------------------------------------------
+# The server runs the app under gunicorn; `runserver` is for development only.
+gunicorn>=23,<24
+# PostgreSQL driver (DJANGO_DB_ENGINE=postgresql). Install it on the server
+# with:  pip install "psycopg[binary]>=3.2"
 # psycopg[binary]>=3.2

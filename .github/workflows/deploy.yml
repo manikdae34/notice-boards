@@ -1,0 +1,209 @@
+name: Deploy Notice Board
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why is this deploy being run by hand?"
+        required: false
+        default: "manual"
+
+# Two deploys must never run at the same time: they would fight over the same
+# server directory and the same socket. A new push waits for the running one
+# to finish rather than cancelling it half-way through a migration.
+concurrency:
+  group: noticeboard-deploy
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12"
+  DJANGO_SETTINGS_MODULE: config.settings
+
+jobs:
+  # ---------------------------------------------------------------- checks
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyflakes
+
+      - name: Check for unused names and undefined ones
+        run: python -m pyflakes boards config scripts
+
+      - name: Check the workflow file itself
+        run: |
+          python - <<'PY'
+          import sys
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not installed; skipping the YAML parse.")
+              sys.exit(0)
+          with open(".github/workflows/deploy.yml") as handle:
+              yaml.safe_load(handle)
+          print("deploy.yml parses.")
+          PY
+
+  django-checks:
+    name: Django checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: System checks
+        env:
+          DJANGO_SECRET_KEY: ci-only-secret-key
+          DJANGO_DEBUG: "0"
+        run: python manage.py check
+
+      - name: Deployment checks
+        env:
+          DJANGO_SECRET_KEY: ci-only-secret-key
+          DJANGO_DEBUG: "0"
+          DJANGO_ALLOWED_HOSTS: noticeboard.cc.cd
+          DJANGO_CSRF_TRUSTED_ORIGINS: https://noticeboard.cc.cd
+          DJANGO_HTTPS: "1"
+          DJANGO_BEHIND_PROXY: "1"
+          DJANGO_HSTS_SECONDS: "31536000"
+        run: python manage.py check --deploy
+
+      - name: No model changes are missing
+        env:
+          DJANGO_SECRET_KEY: ci-only-secret-key
+        run: python manage.py makemigrations --check --dry-run
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        env:
+          DJANGO_SECRET_KEY: ci-only-secret-key
+          DJANGO_DEBUG: "0"
+        run: python manage.py test
+
+      # The Bangla messages are compiled from .po files. If a .po file has been
+      # edited but the .mo file has not, the site would quietly fall back to
+      # English for those strings.
+      - name: The translations are compiled
+        run: |
+          python scripts/compile_messages.py
+          if ! git diff --quiet -- locale/; then
+            echo "!!! The compiled translations are out of date."
+            echo "!!! Run: python scripts/compile_messages.py && git commit locale/"
+            git diff --stat -- locale/
+            exit 1
+          fi
+          echo "Translations are up to date."
+
+  # ---------------------------------------------------------------- deploy
+  deploy:
+    name: Deploy to the Ubuntu server
+    needs: [lint, django-checks, test]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://noticeboard.cc.cd
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sync the code to the server
+        run: |
+          rsync -avz --delete \
+            -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new" \
+            --exclude '.git/' \
+            --exclude '.github/' \
+            --exclude 'env/' \
+            --exclude '.venv/' \
+            --exclude '.env' \
+            --exclude 'db.sqlite3' \
+            --exclude 'db.sqlite3-journal' \
+            --exclude 'media/' \
+            --exclude 'staticfiles/' \
+            --exclude 'backups/' \
+            --exclude 'logs/' \
+            --exclude '*.log' \
+            --exclude '__pycache__/' \
+            --exclude '.DS_Store' \
+            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}"
+
+      - name: Run the deploy script on the server
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "bash '${{ secrets.DEPLOY_PATH }}/deploy/deploy.sh' '${{ secrets.DEPLOY_PATH }}'"
+
+      - name: Smoke test
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --unix-socket /run/noticeboard.sock http://noticeboard.cc.cd/ || true"
+
+      - name: Smoke test over the public address
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code="$(curl -sS -o /dev/null -w '%{http_code}' https://noticeboard.cc.cd/ || true)"
+            if [ "$code" = "200" ]; then
+              echo "The site is answering: HTTP $code"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP ${code:-none}, waiting..."
+            sleep 3
+          done
+          echo "!!! The site did not answer over https://noticeboard.cc.cd/"
+          exit 1
+
+      - name: The service is running
+        if: always()
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "systemctl is-active noticeboard.socket; systemctl is-active noticeboard; sudo journalctl -u noticeboard --no-pager -n 20 || true"
