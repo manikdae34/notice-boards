@@ -1,10 +1,30 @@
 {% extends "boards/auth_base.html" %}
 {% load i18n nb %}
 {% block title %}{% translate "Account activated" %}{% endblock %}
+{% block canvas_kicker %}{% translate "You are in" %}{% endblock %}
+{% block canvas_headline %}{% translate "Your account is open. The boards are waiting." %}{% endblock %}
+{% block canvas_lede %}{% translate "Your email address is confirmed. Sign in and tell us which office you work for." %}{% endblock %}
+{% block canvas_panel_title %}{% translate "Your boards" %}{% endblock %}
+{% block canvas_panel_sub %}{% translate "Right now" %}{% endblock %}
+{% block canvas_panel_live %}{% translate "Ready" %}{% endblock %}
+{% block canvas_stat_one_value %}12{% endblock %}
+{% block canvas_stat_one_label %}{% translate "Boards on the wall" %}{% endblock %}
+{% block canvas_stat_two_value %}340{% endblock %}
+{% block canvas_stat_two_label %}{% translate "Notices shown" %}{% endblock %}
+{% block canvas_stat_three_value %}&lt;2s{% endblock %}
+{% block canvas_stat_three_label %}{% translate "To go live" %}{% endblock %}
 {% block auth_content %}
-<div class="auth-status">{% icon "check" "lg" %}</div>
-<h1 style="margin-bottom:6px">{% translate "Your account is active" %}</h1>
-<p class="muted">{% translate "Your email address is confirmed. You can sign in now." %}</p>
-<a class="btn btn-primary btn-block" href="{% url 'login' %}?next={% url 'registration_pending' %}" style="margin-top:20px">{% translate "Sign in" %}</a>
-<p class="small muted" style="margin-top:16px;text-align:center">{% translate "Next, tell us which office you work for." %}</p>
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status ok">{% icon "check" "lg" %}</div>
+  <h1 class="signin-title">{% translate "Your account is active" %}</h1>
+  <p class="signin-sub">{% translate "Your email address is confirmed. You can sign in now." %}</p>
+  <a class="btn btn-primary btn-block signin-submit" href="{% url 'login' %}?next={% url 'registration_pending' %}" style="margin-top:20px">
+    {% translate "Sign in" %} {% icon "external" "sm" %}
+  </a>
+  <p class="small muted auth-footnote" style="text-align:center">{% translate "Next, tell us which office you work for." %}</p>
+</div>
 {% endblock %}

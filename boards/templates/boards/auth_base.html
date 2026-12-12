@@ -16,19 +16,89 @@
 {% include "boards/_icons.html" %}
 <div class="auth">
   <div class="auth-art">
-    {% block auth_art %}
-    <div class="row"><span class="brand-mark">{% icon "monitor" %}</span><strong>Notice Board</strong></div>
-    <div>
-      <h2>{% translate "Every screen in your office, updated from one place." %}</h2>
-      <p>{% translate "Upload notices, arrange them into sets, choose a layout, and every board picks up the change in seconds." %}</p>
-      <ul class="auth-points">
-        <li>{% icon "check" "sm" %}<span>{% translate "Live preview on every screen" %}</span></li>
-        <li>{% icon "check" "sm" %}<span>{% translate "Emergency alerts that push at once" %}</span></li>
-        <li>{% icon "check" "sm" %}<span>{% translate "Set times, layouts and notice sets" %}</span></li>
+    {% comment %}
+    The dark canvas on the left of the auth pages.
+
+    Every auth page gets one: the sign-in page, the sign-up page, the
+    password-reset pages and the activation pages. They all share the same
+    background — a faint grid, two slowly drifting glows, a panel carrying
+    the app's own numbers and a few marks floating over it — so the pages
+    feel like one place rather than a set of forms.
+
+    What changes from page to page is the words. A page that wants its own
+    words overrides the blocks below; the ones it leaves alone keep the
+    defaults here.
+
+    Nothing here is interactive. It is there to make the page feel alive
+    while the person fills in the form.
+    {% endcomment %}
+    <div class="signin-scene" aria-hidden="true">
+      <span class="signin-orb signin-orb-a"></span>
+      <span class="signin-orb signin-orb-b"></span>
+      <span class="signin-grid"></span>
+    </div>
+
+    <div class="signin-art">
+      <p class="signin-kicker"><span class="signin-kicker-dot"></span>{% block canvas_kicker %}{% translate "Live on every screen" %}{% endblock %}</p>
+      <h2 class="signin-headline">{% block canvas_headline %}{% translate "Every screen in your office, updated from one place." %}{% endblock %}</h2>
+      <p class="signin-lede">{% block canvas_lede %}{% translate "Upload a notice, choose a layout, and every board picks up the change in seconds." %}{% endblock %}</p>
+
+      {% comment %}
+      The panel: the app's own numbers, on a card that floats over the
+      canvas.
+      {% endcomment %}
+      <div class="signin-panel">
+        <div class="signin-panel-head">
+          <span class="signin-panel-logo">{% icon "monitor" %}</span>
+          <div>
+            <strong>{% block canvas_panel_title %}{% translate "Screens online" %}{% endblock %}</strong>
+            <span class="signin-panel-sub">{% block canvas_panel_sub %}{% translate "Right now" %}{% endblock %}</span>
+          </div>
+          <span class="signin-live"><span class="signin-live-dot"></span>{% block canvas_panel_live %}{% translate "Live" %}{% endblock %}</span>
+        </div>
+
+        <div class="signin-panel-body">
+          <div class="signin-stat">
+            <div class="signin-stat-value">{% block canvas_stat_one_value %}24{% endblock %}</div>
+            <div class="signin-stat-label">{% block canvas_stat_one_label %}{% translate "Screens online" %}{% endblock %}</div>
+          </div>
+          <div class="signin-stat">
+            <div class="signin-stat-value">{% block canvas_stat_two_value %}128{% endblock %}</div>
+            <div class="signin-stat-label">{% block canvas_stat_two_label %}{% translate "Notices published" %}{% endblock %}</div>
+          </div>
+          <div class="signin-stat">
+            <div class="signin-stat-value">{% block canvas_stat_three_value %}&lt;2s{% endblock %}</div>
+            <div class="signin-stat-label">{% block canvas_stat_three_label %}{% translate "To go live" %}{% endblock %}</div>
+          </div>
+        </div>
+
+        {% comment %}
+        A small bar chart: it stands in for the week's publishing rhythm.
+        {% endcomment %}
+        <div class="signin-spark">
+          <span style="height:38%"></span><span style="height:62%"></span><span style="height:45%"></span>
+          <span style="height:80%"></span><span style="height:55%"></span><span style="height:92%"></span>
+          <span style="height:70%"></span><span class="is-now" style="height:100%"></span>
+        </div>
+
+        {% comment %}
+        The tiles that drift around the card.
+        {% endcomment %}
+        <span class="signin-tile signin-tile-a">{% icon "alert" %}</span>
+        <span class="signin-tile signin-tile-b">{% icon "fingerprint" %}</span>
+        <span class="signin-tile signin-tile-c">{% icon "layers" %}</span>
+        <span class="signin-tile signin-tile-d">{% icon "image" %}</span>
+      </div>
+
+      {% comment %}
+      The three things the app does, as a short list of ticks.
+      {% endcomment %}
+      <ul class="auth-points signin-points">
+        <li>{% icon "check" "sm" %}<span>{% block canvas_point_one %}{% translate "Live preview on every screen" %}{% endblock %}</span></li>
+        <li>{% icon "check" "sm" %}<span>{% block canvas_point_two %}{% translate "Emergency alerts that push at once" %}{% endblock %}</span></li>
+        <li>{% icon "check" "sm" %}<span>{% block canvas_point_three %}{% translate "Set times, layouts and notice sets" %}{% endblock %}</span></li>
       </ul>
     </div>
-    <span class="small auth-copy">© {% now "Y" %}</span>
-    {% endblock %}
   </div>
   <div class="auth-form">
     <div class="auth-box">

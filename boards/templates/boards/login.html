@@ -1,7 +1,6 @@
 {% extends "boards/auth_base.html" %}
 {% load static i18n nb %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
-{% block auth_art %}{% include "boards/_signin_art.html" %}{% endblock %}
 {% block auth_content %}
 <form method="post" data-no-double-submit>{% csrf_token %}
   <div class="auth-card signin-card">

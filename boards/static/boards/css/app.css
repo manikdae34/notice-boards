@@ -1040,6 +1040,11 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
   gap: 30px;
   overflow: hidden;
 }
+/* The old panel painted a red glow and a grid of its own. The canvas
+   draws its own, so those two are turned off here — otherwise they sit
+   underneath it and make the glow twice as strong. */
+.auth:has(.signin-scene) .auth-art::before,
+.auth:has(.signin-scene) .auth-art::after { content: none; }
 /* The grid and the two glows behind the panel. */
 .signin-scene { position: absolute; inset: 0; pointer-events: none; }
 .signin-grid {
@@ -1171,6 +1176,8 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 .signin-sub { margin: 0 0 26px; color: var(--muted); font-size: .93rem; }
 .signin-sub a { color: var(--primary); font-weight: 600; }
 .signin-sub a:hover { color: var(--primary-hover); }
+/* The small print under a form: the last thing on the page, so it is quiet. */
+.auth-footnote { margin: 16px 0 0; font-size: .82rem; line-height: 1.55; }
 
 /* The card is still a card, but a flatter one: the page reads as a form
    on a surface, not as a panel inside a panel. */

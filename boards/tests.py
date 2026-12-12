@@ -7,12 +7,15 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.test.client import MULTIPART_CONTENT
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from . import activation
 from .auth import username_from_email
@@ -2878,12 +2881,35 @@ class SignInPageTests(MediaRootMixin, TestCase):
         resp = self.page()
         self.assertContains(resp, 'class="social-caption"')
 
-    def test_only_the_sign_in_page_gets_the_new_design(self):
-        """The other ten pages share the same base template. They must keep
-        the plain panel, or the sign-in change would spread everywhere."""
-        resp = self.client.get(reverse("register"))
-        self.assertNotContains(resp, "signin-scene")
-        self.assertNotContains(resp, "signin-panel")
+    def test_every_auth_page_gets_the_new_design(self):
+        """The canvas belongs to all ten auth pages, not just the sign-in
+        one. They share the base template, so they share the left panel
+        too."""
+        for name in ("login", "register", "password_reset", "password_reset_done",
+                     "password_reset_complete", "activate", "activation_sent",
+                     "activation_done"):
+            with self.subTest(page=name):
+                resp = self.client.get(reverse(name))
+                self.assertContains(resp, "signin-scene")
+                self.assertContains(resp, "signin-panel")
+
+    def test_each_auth_page_has_its_own_words(self):
+        """The panel says different things on different pages, so a person
+        on the sign-up page is not reading about signing in."""
+        pairs = [
+            ("register", "Join your office", "One account, and every board in your office is yours."),
+            ("password_reset", "Account recovery", "A new password, and you are back in."),
+            ("password_reset_done", "On its way", "A reset link is in your inbox."),
+            ("password_reset_complete", "You are in", "Your password is changed. The boards are waiting."),
+            ("activate", "Prove your address", "One code, and your account is open."),
+            ("activation_sent", "Almost there", "We sent you a code. It is waiting in your inbox."),
+            ("activation_done", "You are in", "Your account is open. The boards are waiting."),
+        ]
+        for name, kicker, headline in pairs:
+            with self.subTest(page=name):
+                resp = self.client.get(reverse(name))
+                self.assertContains(resp, kicker)
+                self.assertContains(resp, headline)
 
     def test_the_new_design_is_scoped_to_the_sign_in_page(self):
         """The rules that touch the shared containers are scoped.
@@ -2935,6 +2961,89 @@ class SignInPageTests(MediaRootMixin, TestCase):
         self.assertContains(resp, "data-lang-toggle")
         self.assertContains(resp, 'aria-controls="lang-menu-list"')
         self.assertContains(resp, "boards/js/auth.js")
+
+
+class AuthCanvasTests(MediaRootMixin, TestCase):
+    """The dark canvas beside the auth forms.
+
+    Every auth page carries the same canvas — the grid, the drifting
+    glows, the panel with the app's numbers — so the ten pages feel like
+    one place. Only the words change from page to page.
+    """
+
+    def test_the_canvas_is_on_every_auth_page(self):
+        """Each page that a person reaches before signing in shows the
+        canvas: the sign-in page, the sign-up page, the password-reset
+        pages and the activation pages."""
+        pages = [
+            reverse("login"),
+            reverse("register"),
+            reverse("password_reset"),
+            reverse("password_reset_done"),
+            reverse("password_reset_complete"),
+            reverse("activate"),
+            reverse("activation_sent"),
+            reverse("activation_done"),
+        ]
+        for path in pages:
+            with self.subTest(page=path):
+                resp = self.client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, "signin-scene")
+                self.assertContains(resp, "signin-panel")
+                self.assertContains(resp, "signin-spark")
+
+    def test_the_canvas_is_on_the_password_reset_confirm_page(self):
+        """The page that asks for the new password. It needs a real reset
+        link, so one is made for a user of this test."""
+        user = get_user_model().objects.create_user("canvasuser", "canvas@example.com", "pa55word!")
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        # A valid link sends the person on to the page that holds the form.
+        resp = self.client.get(reverse("password_reset_confirm", args=[uid, token]), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "signin-scene")
+        self.assertContains(resp, "Account recovery")
+
+    def test_the_canvas_is_on_the_stale_activation_link_page(self):
+        """The page that says a link has run out. It answers with a 400 —
+        the link really is no good — but it still shows the canvas."""
+        resp = self.client.get(reverse("activate_link", args=["not-a-real-token"]))
+        self.assertEqual(resp.status_code, 400)
+        self.assertContains(resp, "signin-scene", status_code=400)
+        self.assertContains(resp, "Try again", status_code=400)
+        self.assertContains(resp, "That link has run out. A new code takes a moment.",
+                            status_code=400)
+
+    def test_the_panel_numbers_are_plain_numbers(self):
+        """The numbers in the panel are the app's own figures. They are
+        written straight into the page, so they must not carry the
+        quotation marks a template tag would add."""
+        resp = self.client.get(reverse("register"))
+        self.assertContains(resp, '<div class="signin-stat-value">12</div>')
+        self.assertContains(resp, '<div class="signin-stat-value">340</div>')
+        self.assertContains(resp, '<div class="signin-stat-value">1</div>')
+
+    def test_each_page_says_something_of_its_own(self):
+        """Two pages must not read the same. The sign-up page talks about
+        joining the office; the reset page talks about getting back in."""
+        register = self.client.get(reverse("register"))
+        self.assertContains(register, "Join your office")
+        self.assertNotContains(register, "Live on every screen")
+
+        reset = self.client.get(reverse("password_reset"))
+        self.assertContains(reset, "Account recovery")
+        self.assertNotContains(reset, "Join your office")
+
+    def test_the_canvas_words_are_translated(self):
+        """A person reading the page in Bangla gets the panel in Bangla
+        too, not a mix of two languages."""
+        response = self.client.get(reverse("register"), headers={"accept-language": "bn"})
+        self.assertContains(response, "আপনার অফিসে যোগ দিন", status_code=200)
+        self.assertContains(response, "একটি অ্যাকাউন্ট, আর আপনার অফিসের প্রতিটি বোর্ড আপনার।",
+                            status_code=200)
+        # The English words must be gone from the panel.
+        self.assertNotContains(response, "Join your office", status_code=200)
 
 
 class DashboardLayoutTests(MediaRootMixin, TestCase):

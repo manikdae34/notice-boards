@@ -1,12 +1,33 @@
 {% extends "boards/auth_base.html" %}
 {% load i18n nb %}
 {% block title %}{% translate "This link cannot be used" %}{% endblock %}
+{% block canvas_kicker %}{% translate "Try again" %}{% endblock %}
+{% block canvas_headline %}{% translate "That link has run out. A new code takes a moment." %}{% endblock %}
+{% block canvas_lede %}{% translate "Ask for a new activation code and we will email you another one." %}{% endblock %}
+{% block canvas_panel_title %}{% translate "Your boards" %}{% endblock %}
+{% block canvas_panel_sub %}{% translate "One code away" %}{% endblock %}
+{% block canvas_panel_live %}{% translate "Locked" %}{% endblock %}
+{% block canvas_stat_one_value %}12{% endblock %}
+{% block canvas_stat_one_label %}{% translate "Boards on the wall" %}{% endblock %}
+{% block canvas_stat_two_value %}340{% endblock %}
+{% block canvas_stat_two_label %}{% translate "Notices shown" %}{% endblock %}
+{% block canvas_stat_three_value %}1{% endblock %}
+{% block canvas_stat_three_label %}{% translate "Code to unlock them" %}{% endblock %}
+{% block canvas_point_one %}{% translate "The code stops working after a day" %}{% endblock %}
+{% block canvas_point_two %}{% translate "You can ask for a new one at any time" %}{% endblock %}
+{% block canvas_point_three %}{% translate "Nothing is sent to anyone else" %}{% endblock %}
 {% block auth_content %}
-<div class="auth-status">{% icon "clock" "lg" %}</div>
-<h1 style="margin-bottom:6px">{% translate "This link cannot be used" %}</h1>
-<p class="muted">{% translate "The link has expired, or it has already been used. Ask for a new activation code and we will email you another one." %}</p>
-<div class="row" style="gap:10px;margin-top:20px">
-  <a class="btn btn-primary" href="{% url 'activate' %}" style="flex:1">{% translate "Enter a code" %}</a>
-  <a class="btn" href="{% url 'activation_sent' %}" style="flex:1">{% translate "Ask for a new one" %}</a>
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status warn">{% icon "clock" "lg" %}</div>
+  <h1 class="signin-title">{% translate "This link cannot be used" %}</h1>
+  <p class="signin-sub">{% translate "The link has expired, or it has already been used. Ask for a new activation code and we will email you another one." %}</p>
+  <div class="row signin-row" style="gap:10px;margin-top:20px">
+    <a class="btn btn-primary" href="{% url 'activate' %}" style="flex:1">{% translate "Enter a code" %}</a>
+    <a class="btn" href="{% url 'activation_sent' %}" style="flex:1">{% translate "Ask for a new one" %}</a>
+  </div>
 </div>
 {% endblock %}

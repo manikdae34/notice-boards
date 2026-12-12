@@ -1,26 +1,59 @@
 {% extends "boards/auth_base.html" %}
 {% load i18n nb %}
 {% block title %}{% translate "Activate your account" %}{% endblock %}
+{% block canvas_kicker %}{% translate "Prove your address" %}{% endblock %}
+{% block canvas_headline %}{% translate "One code, and your account is open." %}{% endblock %}
+{% block canvas_lede %}{% translate "We emailed you a six-digit code. Type it here and the boards are yours to run." %}{% endblock %}
+{% block canvas_panel_title %}{% translate "Your boards" %}{% endblock %}
+{% block canvas_panel_sub %}{% translate "One code away" %}{% endblock %}
+{% block canvas_panel_live %}{% translate "Locked" %}{% endblock %}
+{% block canvas_stat_one_value %}12{% endblock %}
+{% block canvas_stat_one_label %}{% translate "Boards on the wall" %}{% endblock %}
+{% block canvas_stat_two_value %}340{% endblock %}
+{% block canvas_stat_two_label %}{% translate "Notices shown" %}{% endblock %}
+{% block canvas_stat_three_value %}1{% endblock %}
+{% block canvas_stat_three_label %}{% translate "Code to unlock them" %}{% endblock %}
+{% block canvas_point_one %}{% translate "The code stops working after a day" %}{% endblock %}
+{% block canvas_point_two %}{% translate "You can ask for a new one at any time" %}{% endblock %}
+{% block canvas_point_three %}{% translate "Nothing is sent to anyone else" %}{% endblock %}
 {% block auth_content %}
 <form method="post" novalidate>{% csrf_token %}
-  <a class="crumb" href="{% url 'login' %}">{% icon "left" "sm" %} {% translate "Back to sign in" %}</a>
-  <h1 style="margin-bottom:6px">{% translate "Activate your account" %}</h1>
-  <p class="muted" style="margin-bottom:24px">{% translate "Enter the six-digit code we emailed you." %}</p>
+  <div class="auth-card signin-card">
+    {% comment %}
+    The brand mark and the heading sit above the card, the way the page's
+    own name and a greeting sit above a form.
+    {% endcomment %}
+    <div class="signin-brand">
+      <span class="brand-mark">{% icon "monitor" %}</span>
+      <strong>Notice Board</strong>
+    </div>
+    <h1 class="signin-title">{% translate "Activate your account" %}</h1>
+    <p class="signin-sub">{% translate "Enter the six-digit code we emailed you." %}</p>
 
-  {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
 
-  <div class="field{% if form.email.errors %} has-error{% endif %}">
-    <label for="id_email">{% translate "Email" %}</label>
-    <input type="email" name="email" id="id_email" autocomplete="email" maxlength="254" autofocus required value="{{ form.email.value|default:'' }}">
-    {{ form.email.errors }}
+    <div class="field signin-field{% if form.email.errors %} has-error{% endif %}">
+      <label for="id_email">{% translate "Email" %}</label>
+      <span class="input-wrap">
+        {% icon "mail" %}
+        <input type="email" name="email" id="id_email" autocomplete="email" maxlength="254" autofocus required value="{{ form.email.value|default:'' }}">
+      </span>
+      {{ form.email.errors }}
+    </div>
+    <div class="field signin-field{% if form.code.errors %} has-error{% endif %}">
+      <label for="id_code">{% translate "Activation code" %}</label>
+      <span class="input-wrap">
+        {% icon "check" %}
+        <input type="text" name="code" id="id_code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required value="{{ form.code.value|default:'' }}">
+      </span>
+      {% if form.code.errors %}{{ form.code.errors }}{% else %}<span class="help">{% translate "Six digits, from the email we sent you." %}</span>{% endif %}
+    </div>
+
+    <button class="btn btn-primary btn-block signin-submit" type="submit">
+      {% translate "Activate account" %} {% icon "external" "sm" %}
+    </button>
   </div>
-  <div class="field{% if form.code.errors %} has-error{% endif %}">
-    <label for="id_code">{% translate "Activation code" %}</label>
-    <input type="text" name="code" id="id_code" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required value="{{ form.code.value|default:'' }}">
-    {% if form.code.errors %}{{ form.code.errors }}{% else %}<span class="help">{% translate "Six digits, from the email we sent you." %}</span>{% endif %}
-  </div>
 
-  <button class="btn btn-primary btn-block">{% translate "Activate account" %}</button>
-  <p class="small muted" style="margin-top:18px;text-align:center">{% translate "No code?" %} <a href="{% url 'activation_sent' %}">{% translate "Ask for a new one" %}</a></p>
+  <p class="auth-alt signin-alt-line">{% translate "No code?" %} <a href="{% url 'activation_sent' %}">{% translate "Ask for a new one" %}</a></p>
 </form>
 {% endblock %}

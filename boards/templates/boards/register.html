@@ -1,15 +1,44 @@
 {% extends "boards/auth_base.html" %}
 {% load i18n nb %}
 {% block title %}{% translate "Create an account" %}{% endblock %}
+{% comment %}
+The words on the dark canvas beside this form. Each auth page has its own.
+{% endcomment %}
+{% block canvas_kicker %}{% translate "Join your office" %}{% endblock %}
+{% block canvas_headline %}{% translate "One account, and every board in your office is yours." %}{% endblock %}
+{% block canvas_lede %}{% translate "Sign up with your work email address. An admin of your organization adds you to it, and the boards light up." %}{% endblock %}
+{% block canvas_panel_title %}{% translate "Boards in your office" %}{% endblock %}
+{% block canvas_panel_sub %}{% translate "Once you are in" %}{% endblock %}
+{% block canvas_panel_live %}{% translate "Ready" %}{% endblock %}
+{% block canvas_stat_one_value %}12{% endblock %}
+{% block canvas_stat_one_label %}{% translate "Boards on the wall" %}{% endblock %}
+{% block canvas_stat_two_value %}340{% endblock %}
+{% block canvas_stat_two_label %}{% translate "Notices shown" %}{% endblock %}
+{% block canvas_stat_three_value %}1{% endblock %}
+{% block canvas_stat_three_label %}{% translate "Account to run them" %}{% endblock %}
+{% block canvas_point_one %}{% translate "Add your notices in a minute" %}{% endblock %}
+{% block canvas_point_two %}{% translate "Choose a layout for each screen" %}{% endblock %}
+{% block canvas_point_three %}{% translate "Push an emergency alert to every screen" %}{% endblock %}
 {% block auth_content %}
 <form method="post" novalidate data-no-double-submit>{% csrf_token %}
-  <div class="auth-card">
-    <a class="crumb" href="{% url 'login' %}">{% icon "left" "sm" %} {% translate "Back to sign in" %}</a>
-    <h1 style="margin-top:10px">{% translate "Create an account" %}</h1>
+  <div class="auth-card signin-card">
+    {% comment %}
+    The brand mark and the heading sit above the card, the way the page's
+    own name and a greeting sit above a form.
+    {% endcomment %}
+    <div class="signin-brand">
+      <span class="brand-mark">{% icon "monitor" %}</span>
+      <strong>Notice Board</strong>
+    </div>
+    <h1 class="signin-title">{% translate "Create an account" %}</h1>
+    <p class="signin-sub">
+      {% translate "Sign up to your account." %}
+      <a href="{% url 'login' %}">{% translate "Sign in" %}</a>
+    </p>
 
     {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
 
-    <div class="field{% if form.first_name.errors %} has-error{% endif %}">
+    <div class="field signin-field{% if form.first_name.errors %} has-error{% endif %}">
       <label for="id_first_name">{% translate "Full name" %}</label>
       <span class="input-wrap">
         {% icon "user" %}
@@ -18,7 +47,7 @@
       {{ form.first_name.errors }}
     </div>
 
-    <div class="field{% if form.email.errors %} has-error{% endif %}">
+    <div class="field signin-field{% if form.email.errors %} has-error{% endif %}">
       <label for="id_email">{% translate "Email" %}</label>
       <span class="input-wrap">
         {% icon "mail" %}
@@ -27,7 +56,7 @@
       {{ form.email.errors }}
     </div>
 
-    <div class="field{% if form.password1.errors %} has-error{% endif %}">
+    <div class="field signin-field{% if form.password1.errors %} has-error{% endif %}">
       <label for="id_password1">{% translate "Password" %}</label>
       <span class="input-wrap has-trailing">
         {% icon "lock" %}
@@ -44,7 +73,7 @@
       {{ form.password1.errors }}
     </div>
 
-    <div class="field{% if form.password2.errors %} has-error{% endif %}">
+    <div class="field signin-field{% if form.password2.errors %} has-error{% endif %}">
       <label for="id_password2">{% translate "Repeat password" %}</label>
       <span class="input-wrap has-trailing">
         {% icon "lock" %}
@@ -58,9 +87,9 @@
       {{ form.password2.errors }}
     </div>
 
-    <button class="btn btn-primary btn-block" type="submit">{% translate "Create account" %}</button>
+    <button class="btn btn-primary btn-block signin-submit" type="submit">
+      {% translate "Create account" %} {% icon "external" "sm" %}
+    </button>
   </div>
-
-  <p class="auth-alt" style="margin-top:20px">{% translate "Already have an account?" %} <a href="{% url 'login' %}">{% translate "Sign in" %}</a></p>
 </form>
 {% endblock %}

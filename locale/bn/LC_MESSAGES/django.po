@@ -3278,7 +3278,7 @@ msgstr ""
 
 #: boards/templates/boards/register.html:34
 msgid "At least 8 characters"
-msgstr ""
+msgstr "কমপক্ষে ৮টি অক্ষর"
 
 #: boards/templates/boards/register.html:61
 #, fuzzy
@@ -5367,3 +5367,141 @@ msgstr "ভাষা"
 
 #~ msgid "This username is taken. Try another one."
 #~ msgstr "এই ইউজারনেমটি নেওয়া হয়ে গেছে। অন্য একটি চেষ্টা করুন।"
+
+msgid "Join your office"
+msgstr "আপনার অফিসে যোগ দিন"
+
+msgid "One account, and every board in your office is yours."
+msgstr "একটি অ্যাকাউন্ট, আর আপনার অফিসের প্রতিটি বোর্ড আপনার।"
+
+msgid "Sign up with your work email address. An admin of your organization adds you to it, and the boards light up."
+msgstr "আপনার কর্মস্থলের ইমেইল ঠিকানা দিয়ে সাইন আপ করুন। আপনার প্রতিষ্ঠানের একজন অ্যাডমিন আপনাকে যোগ করবেন, তারপর বোর্ডগুলো জ্বলে উঠবে।"
+
+msgid "Boards in your office"
+msgstr "আপনার অফিসের বোর্ড"
+
+msgid "Once you are in"
+msgstr "ঢুকে গেলেই"
+
+msgid "Boards on the wall"
+msgstr "দেয়ালে সাজানো বোর্ড"
+
+msgid "Notices shown"
+msgstr "প্রদর্শিত নোটিশ"
+
+msgid "Account to run them"
+msgstr "এগুলো চালানোর একটি অ্যাকাউন্ট"
+
+msgid "Add your notices in a minute"
+msgstr "এক মিনিটেই নোটিশ যোগ করুন"
+
+msgid "Choose a layout for each screen"
+msgstr "প্রতিটি স্ক্রিনের জন্য লেআউট বাছুন"
+
+msgid "Push an emergency alert to every screen"
+msgstr "জরুরি সতর্কবার্তা পাঠান প্রতিটি স্ক্রিনে"
+
+msgid "Account recovery"
+msgstr "অ্যাকাউন্ট পুনরুদ্ধার"
+
+msgid "A new password, and you are back in."
+msgstr "নতুন পাসওয়ার্ড, আর আপনি ভেতরে।"
+
+msgid "Your boards"
+msgstr "আপনার বোর্ড"
+
+msgid "Waiting for you"
+msgstr "আপনার জন্য অপেক্ষা করছে"
+
+msgid "Paused"
+msgstr "থামানো"
+
+msgid "Password to unlock them"
+msgstr "এগুলো খুলতে পাসওয়ার্ড"
+
+msgid "One link, valid for a short time"
+msgstr "একটি লিংক, স্বল্প সময়ের জন্য বৈধ"
+
+msgid "Choose the password yourself"
+msgstr "পাসওয়ার্ডটি নিজে বেছে নিন"
+
+msgid "Your boards pick up where they left off"
+msgstr "আপনার বোর্ড যেখানে ছিল সেখান থেকেই শুরু করে"
+
+msgid "Choose the password you want. The boards you manage will be waiting when you get back."
+msgstr "যে পাসওয়ার্ড চান সেটি বেছে নিন। আপনি ফিরে আসলে আপনার দেখা বোর্ডগুলো অপেক্ষা করছে।"
+
+msgid "On its way"
+msgstr "পথে"
+
+msgid "A reset link is in your inbox."
+msgstr "একটি রিসেট লিংক আপনার ইনবক্সে আছে।"
+
+msgid "It works once and expires in a few hours."
+msgstr "এটি একবার কাজ করে এবং কয়েক ঘণ্টায় মেয়াদ শেষ হয়।"
+
+msgid "You are in"
+msgstr "আপনি ভেতরে"
+
+msgid "Your password is changed. The boards are waiting."
+msgstr "আপনার পাসওয়ার্ড পরিবর্তন হয়েছে। বোর্ডগুলো অপেক্ষা করছে।"
+
+msgid "Sign in with the password you have just chosen."
+msgstr "আপনি একটু আগে যে পাসওয়ার্ড বেছে নিয়েছেন তা দিয়ে সাইন ইন করুন।"
+
+msgid "Prove your address"
+msgstr "ঠিকানা যাচাই করুন"
+
+msgid "One code, and your account is open."
+msgstr "একটি কোড, আর আপনার অ্যাকাউন্ট খোলা।"
+
+msgid "We emailed you a six-digit code. Type it here and the boards are yours to run."
+msgstr "আমরা আপনাকে ছয় সংখ্যার একটি কোড পাঠিয়েছি। এখানে লিখুন, তারপর বোর্ডগুলো আপনার চালানোর জন্য প্রস্তুত।"
+
+msgid "One code away"
+msgstr "আর একটি কোড বাকি"
+
+msgid "Locked"
+msgstr "বন্ধ"
+
+msgid "Code to unlock them"
+msgstr "এগুলো খুলতে কোড"
+
+msgid "The code stops working after a day"
+msgstr "একদিন পর কোডটি আর কাজ করবে না"
+
+msgid "You can ask for a new one at any time"
+msgstr "আপনি যেকোনো সময় নতুন কোড চাইতে পারেন"
+
+msgid "Nothing is sent to anyone else"
+msgstr "অন্য কারও কাছে কিছুই পাঠানো হয় না"
+
+msgid "Almost there"
+msgstr "প্রায় হয়ে গেছে"
+
+msgid "We sent you a code. It is waiting in your inbox."
+msgstr "আমরা আপনাকে একটি কোড পাঠিয়েছি। এটি আপনার ইনবক্সে অপেক্ষা করছে।"
+
+msgid "Open the link in that email, or type the six-digit code on the activation page."
+msgstr "সেই ইমেইলের লিংকটি খুলুন, অথবা অ্যাক্টিভেশন পেজে ছয় সংখ্যার কোডটি লিখুন।"
+
+msgid "Your account is open. The boards are waiting."
+msgstr "আপনার অ্যাকাউন্ট খোলা হয়েছে। বোর্ডগুলো অপেক্ষা করছে।"
+
+msgid "Your email address is confirmed. Sign in and tell us which office you work for."
+msgstr "আপনার ইমেইল ঠিকানা নিশ্চিত হয়েছে। সাইন ইন করে জানান আপনি কোন অফিসে কাজ করেন।"
+
+msgid "Try again"
+msgstr "আবার চেষ্টা করুন"
+
+msgid "That link has run out. A new code takes a moment."
+msgstr "সেই লিংকের মেয়াদ শেষ হয়ে গেছে। নতুন কোড পেতে একটু সময় লাগবে।"
+
+msgid "Ask for a new activation code and we will email you another one."
+msgstr "নতুন অ্যাক্টিভেশন কোড চান, আমরা আপনাকে আরেকটি ইমেইল করে দেব।"
+
+msgid "Sign up to your account."
+msgstr "আপনার অ্যাকাউন্টে সাইন আপ করুন।"
+
+msgid "Ready"
+msgstr "প্রস্তুত"
