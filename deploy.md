@@ -86,6 +86,11 @@ server.
 
 **The database is never reset.** `migrate` only ever adds what is missing.
 
+**The server has no git history.** The `rsync` step excludes `.git`, so what
+lives in `/home/sarker/notice-boards` is a plain copy of the repository, not a
+clone. That is why Part 3 says to roll back by copying an older commit across
+rather than by running `git checkout` on the server.
+
 ---
 
 ## Part 1 — GitHub settings
@@ -135,6 +140,27 @@ Add yourself. Every deploy then waits for your approval.
 
 ## Part 2 — Server setup (done once)
 
+Do these in order. Each one builds on the last, and the checklist at the end
+of this guide (Part 6) is the same list in a shorter form.
+
+| Step | What it is | Where it runs |
+|---|---|---|
+| 2.1 | The deploy SSH key | your machine |
+| 2.2 | Passwordless sudo, for the deploy script | the server |
+| 2.3 | The system packages | the server |
+| 2.4 | The PostgreSQL user and database | the server |
+| 2.5 | The DNS record | your DNS provider |
+| 2.6 | The app directory and the code | both |
+| 2.7 | The environment file | the server |
+| 2.8 | The first deploy | the server |
+| 2.9 | An admin account | the server |
+| 2.10 | nginx | the server |
+| 2.11 | The TLS certificate | the server |
+| 2.12 | The alert emails | the server |
+
+`ssh cone` in the steps below is your own alias for this server in
+`~/.ssh/config`. If you do not have one, use `sarker@117.55.237.32` instead.
+
 ### 2.1 The deploy SSH key
 
 > **Generate the key on your own machine, not on the server.**
@@ -146,18 +172,30 @@ Add yourself. Every deploy then waits for your approval.
 > generate the pair on the server, you end up copying the private key off the
 > server by hand, and the server then holds a key that can log into itself.
 
+This matches what the other projects on this server already do — the server's
+`authorized_keys` holds `jibon-deploy`, `shaili-deploy`, `cropmap-server-deploy-key`,
+`fcshare-deploy` and `bazaar-deploy`, one key per project.
+
 On your own machine:
 
 ```bash
-ssh-keygen -t ed25519 -C "notice-boards-deploy" -f ~/.ssh/noticeboard_deploy
+ssh-keygen -t ed25519 -C "notice-boards-deploy" -f ~/.ssh/noticeboard_deploy -N ""
 ```
 
-Put the **public** key (`~/.ssh/noticeboard_deploy.pub`) on the server:
+`-N ""` sets an empty passphrase, because the pipeline runs unattended and
+cannot be asked for one.
+
+Put the **public** key (`~/.ssh/noticeboard_deploy.pub`) on the server. `cone` is
+the short name for this server in `~/.ssh/config`:
 
 ```bash
-ssh sarker@117.55.237.32 "mkdir -p ~/.ssh && chmod 700 ~/.ssh"
-ssh sarker@117.55.237.32 "cat >> ~/.ssh/authorized_keys" < ~/.ssh/noticeboard_deploy.pub
-ssh sarker@117.55.237.32 "chmod 600 ~/.ssh/authorized_keys"
+cat ~/.ssh/noticeboard_deploy.pub | ssh cone "cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+Check that it landed:
+
+```bash
+ssh cone "ssh-keygen -lf ~/.ssh/authorized_keys | grep notice-boards-deploy"
 ```
 
 Then paste the **private** key into the `DEPLOY_SSH_KEY` secret on GitHub:
@@ -169,16 +207,24 @@ cat ~/.ssh/noticeboard_deploy
 Keep the `~` part out of the secret: paste only the `-----BEGIN OPENSSH PRIVATE
 KEY-----` block.
 
-Check that the pair worked before wiring it into GitHub:
+Check that the pair works before wiring it into GitHub:
 
 ```bash
 ssh -i ~/.ssh/noticeboard_deploy sarker@117.55.237.32 "echo it works"
 ```
 
+> **Why a separate key rather than the one you log in with.** Your personal
+> `~/.ssh/id_ed25519` is already on this server and already registered with
+> GitHub, so reusing it would work and would save a step. The dedicated key is
+> better because a leak of this project's `DEPLOY_SSH_KEY` secret then grants
+> only the deploy, not your interactive access to the server and everything
+> else that key opens.
+
 ### 2.2 Passwordless sudo
 
-The deploy script needs `sudo` for three things only: installing the systemd
-units, `daemon-reload` and restarting the service. Grant exactly those:
+The deploy script needs `sudo` for four things: installing the systemd units,
+`daemon-reload`, restarting the service, and reading the logs when something
+goes wrong. Grant exactly those:
 
 ```bash
 sudo visudo /etc/sudoers.d/noticeboard-deploy
@@ -187,14 +233,43 @@ sudo visudo /etc/sudoers.d/noticeboard-deploy
 with this line:
 
 ```
-sarker ALL=(ALL) NOPASSWD: /bin/cp /etc/systemd/system/noticeboard.service, /bin/cp /etc/systemd/system/noticeboard.socket, /usr/bin/sed -i *, /bin/systemctl daemon-reload, /bin/systemctl enable *, /bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
+sarker ALL=(ALL) NOPASSWD: /usr/bin/cp /etc/systemd/system/noticeboard.service, /usr/bin/cp /etc/systemd/system/noticeboard.socket, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
 ```
 
-(`sed -i` needs the `*` because the script rewrites the `User=` and
-`WorkingDirectory=` lines in the unit file.)
+Two things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
+Ubuntu 24.04 `/bin` is a symlink to `/usr/bin`, but sudo matches the rule
+against the path you actually type, so write the one that `which` reports.
+And `sed -i` needs the `*` because the script rewrites the `User=` and
+`WorkingDirectory=` lines in the unit file.
 
-> The `sarker` user may already have a wider sudo rule from another project on
-> this server. If so, leave it alone — this one only adds what is missing.
+`journalctl` is in the list on purpose. Without it the pipeline cannot read
+the app's log, and the log is the first thing you want when a deploy misbehaves.
+
+> **Already done on this server.** The `sarker` user has a wider sudo rule
+> from the other projects (`cp`, `sed`, `systemctl`, `ln`, `rm`, `nginx`), and
+> the `noticeboard-deploy` rule above has been installed at mode `440`. If you
+> are setting up a fresh server, check it took:
+>
+> ```bash
+> ls -la /etc/sudoers.d/noticeboard-deploy
+> sudo -n -u sarker sudo -n journalctl -u noticeboard --no-pager -n 1
+> ```
+>
+> The first command should show `-r--r-----` and the second should print
+> `-- No entries --` rather than asking for a password.
+
+> **Writing the file needs root.** `visudo` is the safe way, but it opens an
+> editor. To write it from a script instead:
+>
+> ```bash
+> printf '%s\n' 'sarker ALL=(ALL) NOPASSWD: ...' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
+> sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
+> sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
+> ```
+>
+> The `chmod 440` matters: sudo skips files in `sudoers.d` that are group- or
+> world-writable, and a file left at 644 with a stray typo is silently
+> ignored.
 
 ### 2.3 System packages
 
@@ -240,20 +315,75 @@ a name that does not resolve to this server.**
 
 ### 2.6 The app directory and the code
 
+The directory has to exist and belong to `sarker` before anything is copied
+into it:
+
 ```bash
-ssh sarker@117.55.237.32
-cd /home/sarker
-git clone git@github.com:manikdae34/notice-boards.git notice-boards
-cd notice-boards
+ssh cone
+mkdir -p /home/sarker/notice-boards
+mkdir -p /home/sarker/notice-boards/{media,staticfiles,backups,logs}
+cd /home/sarker/notice-boards
 ```
+
+Now copy the code there. **Run this from your own machine**, not on the
+server — `rsync` copies *from* your machine *to* the server:
+
+```bash
+rsync -avz --delete \
+  -e "ssh -i ~/.ssh/noticeboard_deploy" \
+  --exclude '.git/' \
+  --exclude '.github/' \
+  --exclude 'env/' \
+  --exclude '.venv/' \
+  --exclude '.env' \
+  --exclude 'db.sqlite3' \
+  --exclude 'media/' \
+  --exclude 'staticfiles/' \
+  --exclude 'backups/' \
+  --exclude 'logs/' \
+  --exclude '__pycache__/' \
+  --exclude '.DS_Store' \
+  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+```
+
+> **The `--exclude` list is the important part.** It keeps the server's
+> `.env` (the secrets), the database file, the uploaded media and the
+> virtualenv untouched. `--delete` removes files on the server that are no
+> longer in the repository — that is what keeps a renamed file from
+> lingering — but only for the paths that are *not* excluded. **Do not remove
+> the `.env` or `media/` excludes.** Without them, one deploy would delete
+> the site's secrets and every uploaded image.
+
+`git clone` would also work for the very first copy, but the pipeline uses
+`rsync` and does not send `.git`, so the two paths drift apart. Use `rsync`
+for the first copy too, and then keep using it (Part 3).
+
+Check that it landed:
+
+```bash
+ssh cone "ls /home/sarker/notice-boards"
+```
+
+You should see `manage.py`, `requirements.txt`, `boards/`, `config/`,
+`deploy/`, `locale/` and `scripts/`.
 
 ### 2.7 The environment file
 
+The deploy script creates `.env` from the template on its first run and then
+stops, asking you to edit it. So the order is: **run the script once (2.8),
+it stops, then edit `.env`, then run it again.** If you prefer to write the
+file yourself before the first run, do it now:
+
 ```bash
+ssh cone
+cd /home/sarker/notice-boards
 cp deploy/.env.production.example .env
 chmod 600 .env
 nano .env
 ```
+
+`chmod 600` matters: the file holds the database password, the mail password
+and the push-notification private key.
 
 Fill in at least:
 
@@ -265,6 +395,8 @@ DJANGO_CSRF_TRUSTED_ORIGINS=https://noticeboard.cc.cd
 DJANGO_HTTPS=1
 DJANGO_BEHIND_PROXY=1
 DJANGO_HSTS_SECONDS=31536000
+DJANGO_HSTS_INCLUDE_SUBDOMAINS=0
+DJANGO_TIME_ZONE=Asia/Dhaka
 
 DJANGO_DB_ENGINE=postgresql
 DJANGO_DB_NAME=noticeboard
@@ -274,8 +406,20 @@ DJANGO_DB_HOST=127.0.0.1
 DJANGO_DB_PORT=5432
 
 DJANGO_MEDIA_ROOT=/home/sarker/notice-boards/media
+NOTICEBOARD_MAX_UPLOAD_MB=200
+NOTICEBOARD_POLL_SECONDS=15
 NOTICEBOARD_SITE_URL=https://noticeboard.cc.cd
+NOTICEBOARD_SITE_NAME=Notice Board
 ```
+
+The rest of the template can stay as it is until you want that feature:
+
+| Setting | Leave it | When you fill it in |
+|---|---|---|
+| `DJANGO_EMAIL_HOST` and the two around it | blank | When you want real emails. Blank means the emails are **printed to the service log** instead of being sent — the activation code would never reach anyone. For Gmail, the password must be an **App Password**. |
+| `PUSH_VAPID_PUBLIC_KEY` / `PUSH_VAPID_PRIVATE_KEY` | blank | When you want push notifications on the screens. Generate a pair with `env/bin/python manage.py generate_vapid_keys` and paste both in. |
+| `SMS_BACKEND` | `console` | `console` prints the texts to the log. Change it to `twilio` or `http` when you have an account with that provider. |
+| `SOCIAL_*_CLIENT_ID` / `SECRET` | blank | When you want sign-in with Google, Microsoft, Facebook or GitHub. A provider with a blank client id is not offered on the sign-in page at all. |
 
 Generate a secret key with:
 
@@ -289,31 +433,76 @@ env/bin/python -c "from django.core.management.utils import get_random_secret_ke
 > passkey is refused** with "That passkey could not be used." It is also what
 > stops the HTTPS redirect turning into a loop.
 
+> **`DJANGO_HSTS_SECONDS=0` until HTTPS works.** The number tells browsers
+> to refuse plain HTTP for this site for that many seconds. If you set it to
+> a year and then the certificate breaks, people cannot reach the site to
+> fix it. Set it to `31536000` once the certificate is working.
+
+Save the file, then check the app can read it:
+
+```bash
+cd /home/sarker/notice-boards
+env/bin/python manage.py check
+```
+
+It must print no errors.
+
 ### 2.8 The first deploy
 
 Run the script by hand the first time, so you can read every step:
 
 ```bash
+ssh cone
 cd /home/sarker/notice-boards
 bash deploy/deploy.sh /home/sarker/notice-boards
 ```
 
-It creates the virtualenv, installs the packages, applies the migrations,
-collects the static files, compiles the translations and starts the service.
+It does eight things in order:
 
-The first run stops after copying the template and asks you to edit `.env`.
-Edit it (2.7) and run it again.
+1. creates `env/` (the virtualenv) and installs `requirements.txt` into it;
+2. creates `logs/`, `media/`, `backups/` and `staticfiles/`;
+3. copies `deploy/.env.production.example` to `.env` **and stops** — this is
+   the first run only;
+4. copies the two systemd unit files into `/etc/systemd/system/` and
+   rewrites their `User=`, `Group=` and `WorkingDirectory=` lines for this
+   server;
+5. runs `manage.py migrate`;
+6. runs `manage.py collectstatic`;
+7. compiles the Bangla translations;
+8. restarts the socket and the service, then waits up to 30 seconds for the
+   site to answer over the unix socket.
+
+So: **run it once**, let it stop at step 3, **edit `.env` (2.7)**, then **run
+it again**. The second run goes all the way through.
+
+Check that it worked:
+
+```bash
+sudo systemctl is-active noticeboard.socket   # active
+sudo systemctl is-active noticeboard          # active
+sudo journalctl -u noticeboard -n 20          # no errors
+```
+
+The service logs to the **system journal**, not to a file — `logs/` is created
+for anything the app writes there, but the app's own output goes to
+`journalctl`. That is why `journalctl` is in the sudoers rule (2.2).
 
 ### 2.9 An admin account
 
 ```bash
+ssh cone
 cd /home/sarker/notice-boards
 env/bin/python manage.py createsuperuser
 ```
 
+It asks for a username, an email and a password. The username is the one you
+type — the automatic "username from the email" rule applies only to people who
+sign up through the web form.
+
 ### 2.10 nginx
 
 ```bash
+ssh cone
 sudo cp /home/sarker/notice-boards/deploy/nginx.conf /etc/nginx/sites-available/noticeboard
 sudo ln -s /etc/nginx/sites-available/noticeboard /etc/nginx/sites-enabled/noticeboard
 sudo nginx -t
@@ -322,6 +511,27 @@ sudo systemctl reload nginx
 
 `nginx -t` must say "syntax is ok" and "test is successful". If the site file
 is already linked, `ln -s` complains — that is harmless.
+
+Check that nginx is talking to the app:
+
+```bash
+curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --unix-socket /run/noticeboard.sock http://noticeboard.cc.cd/
+```
+
+It must print `HTTP 200` (or a redirect). If it prints `000`, the service is
+not running — go back to 2.8.
+
+And that nginx is serving the site itself:
+
+```bash
+curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H 'Host: noticeboard.cc.cd' http://127.0.0.1/
+```
+
+> **The nginx file must not be edited by hand after certbot runs.** certbot
+> rewrites it in place, adding the `443` block and the certificate lines.
+> Re-running certbot regenerates those. If you change something else in it,
+> change `deploy/nginx.conf` in the repository as well, so the next deploy
+> does not undo your change.
 
 ### 2.11 The TLS certificate
 
@@ -339,6 +549,21 @@ certbot also installs a timer that renews the certificate twice a day. Check it:
 ```bash
 sudo systemctl status certbot.timer
 sudo certbot renew --dry-run
+```
+
+Now check the site from the outside:
+
+```bash
+curl -I https://noticeboard.cc.cd/
+```
+
+Once HTTPS is working, set `DJANGO_HSTS_SECONDS=31536000` in `.env` (2.7) and
+restart the service:
+
+```bash
+cd /home/sarker/notice-boards
+sed -i 's/^DJANGO_HSTS_SECONDS=.*/DJANGO_HSTS_SECONDS=31536000/' .env
+sudo systemctl restart noticeboard
 ```
 
 ### 2.12 The alert emails (optional but needed for the site to be useful)
@@ -404,21 +629,71 @@ set up a reviewer in Part 1.
 
 ### By hand
 
+The same two steps the pipeline does, run by hand. **From your own machine**,
+copy the code across:
+
 ```bash
-ssh sarker@117.55.237.32
+rsync -avz --delete \
+  -e "ssh -i ~/.ssh/noticeboard_deploy" \
+  --exclude '.git/' \
+  --exclude '.github/' \
+  --exclude 'env/' \
+  --exclude '.venv/' \
+  --exclude '.env' \
+  --exclude 'db.sqlite3' \
+  --exclude 'media/' \
+  --exclude 'staticfiles/' \
+  --exclude 'backups/' \
+  --exclude 'logs/' \
+  --exclude '__pycache__/' \
+  --exclude '.DS_Store' \
+  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+```
+
+Then run the deploy script on the server:
+
+```bash
+ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
+```
+
+Or, if you want to watch each step, do it in two:
+
+```bash
+rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
+  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
+  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
+  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
+  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+
+ssh cone
 cd /home/sarker/notice-boards
-git pull origin main
 bash deploy/deploy.sh /home/sarker/notice-boards
 ```
 
+> **Do not run `git pull` on the server.** The pipeline's `rsync` step
+> excludes `.git`, so the server's copy has no history. There is nothing to
+> pull. Use `rsync` from your machine, the same way the pipeline does.
+
+> **One deploy at a time.** The pipeline sets
+> `concurrency: {group: noticeboard-deploy}` so two deploys never run against
+> the same directory and socket at once. If you deploy by hand while a
+> pipeline deploy is running, you can end up with a half-copied tree. Check
+> first: on GitHub, **Actions → the running workflow**.
+
 ### Rolling back
 
+Roll back by checking out the older commit **on your own machine**, copying
+that code across, and running the deploy script again:
+
 ```bash
-ssh sarker@117.55.237.32
-cd /home/sarker/notice-boards
-git log --oneline -5          # find the commit before the bad one
+git log --oneline -5                       # find the commit before the bad one
 git checkout <that commit>
-bash deploy/deploy.sh /home/sarker/notice-boards
+rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
+  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
+  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
+  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
+  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
 ```
 
 **Read this before rolling back a release that had migrations.** `migrate` only
@@ -430,7 +705,12 @@ To go back to the tip later:
 
 ```bash
 git checkout main
-bash deploy/deploy.sh /home/sarker/notice-boards
+rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
+  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
+  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
+  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
+  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
 ```
 
 ---
@@ -694,20 +974,56 @@ Keep them in step, then `sudo nginx -t && sudo systemctl reload nginx`.
 
 ## Part 6 — A quick checklist for the first deploy
 
+The order matters: each step depends on the one before it.
+
+**On the server** (`ssh cone`):
+
 - [ ] `dig +short noticeboard.cc.cd` prints `117.55.237.32`
-- [ ] Python on the server is 3.12 or newer
-- [ ] PostgreSQL has the `noticeboard` user and database
-- [ ] The deploy public key is in `~/.ssh/authorized_keys`
-- [ ] The sudoers rule is in place
-- [ ] `.env` is filled in and `chmod 600`
+- [ ] Python on the server is 3.12 or newer (`python3 --version`)
+- [ ] PostgreSQL has the `noticeboard` user and database (2.4)
+- [ ] The sudoers rule is in place (2.2) — `ls -la /etc/sudoers.d/noticeboard-deploy`
+      shows `-r--r-----`
+- [ ] The code is in `/home/sarker/notice-boards` (2.6)
+- [ ] `.env` is filled in and is mode `600`
 - [ ] `DJANGO_BEHIND_PROXY=1` is in `.env`
-- [ ] `deploy/deploy.sh` has run once by hand without error
+- [ ] `env/bin/python manage.py check` prints no errors
+- [ ] `deploy/deploy.sh` has run twice by hand without error (2.8)
+- [ ] `sudo systemctl is-active noticeboard.socket` says `active`
+- [ ] `sudo systemctl is-active noticeboard` says `active`
 - [ ] `sudo nginx -t` passes
 - [ ] `certbot --nginx -d noticeboard.cc.cd` has issued a certificate
-- [ ] `sudo systemctl is-active noticeboard` says `active`
+- [ ] `curl -I https://noticeboard.cc.cd/` answers `200`
+- [ ] `DJANGO_HSTS_SECONDS=31536000` is set now that HTTPS works
+- [ ] A superuser exists (`env/bin/python manage.py createsuperuser`, 2.9)
+- [ ] The backup timer is enabled (`systemctl list-timers noticeboard-backup.timer`)
+- [ ] The alerts timer is enabled (`systemctl list-timers noticeboard-alerts.timer`)
+
+**On the site** (in a browser):
+
 - [ ] https://noticeboard.cc.cd/ opens and looks right
+- [ ] The sign-in page accepts an email address as well as a username
+- [ ] Signing up sends **one** email with a six-digit code, and the code
+      lets you in
+- [ ] A notice can be uploaded and shows up on a display screen
 - [ ] The Bangla version works (switch the language with the button in the
       header; the choice is kept in a cookie, so there is no `/bn/` address)
 - [ ] A passkey can be created and used
-- [ ] The three GitHub variables and the one secret are set
-- [ ] The backup timer is enabled
+
+**On GitHub** (Settings → Secrets and variables → Actions):
+
+- [ ] The three repository **variables** are set: `DEPLOY_HOST`,
+      `DEPLOY_USER`, `DEPLOY_PATH` (Part 1)
+- [ ] The `DEPLOY_SSH_KEY` **secret** is set, and the key's public half is in
+      the server's `~/.ssh/authorized_keys` (2.1)
+- [ ] The `production` environment exists with you as the required reviewer
+      (Part 1)
+
+**Then push** — the first pipeline run is the real proof that all of the
+above is wired together:
+
+```bash
+git push origin main
+```
+
+Watch it on **Actions**. It should go green through Lint, Django checks,
+Tests, and then Deploy.
