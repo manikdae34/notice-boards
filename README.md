@@ -1,27 +1,66 @@
 # Notice Board
 
-Digital notice boards for offices: upload notices once, arrange them into
-sets, choose a screen layout, and every TV showing a board updates within
-seconds. Admin UI in English and বাংলা.
+Digital notice boards for offices. Upload a notice once, arrange it into a set, pick a layout, and every screen showing a board updates within seconds — no touching the TV. Admin interface in English and বাংলা.
 
-## Run it locally
+Built for government offices and workplaces where a notice has to reach every screen in the building: an emergency alert that reaches a hundred displays at the same second, a training schedule on the lobby screen, a daily report on the reception screen.
+
+![The Notice Board dashboard](docs/screenshots/dashboard.png)
+
+## Features
+
+- **Screens update themselves** — boards poll every 15 s and re-render only the parts that changed. The last good content is cached in the browser, so screens keep working through network drops and reboots.
+- **Eight layouts, up to four zones each** — split a screen into zones and give every zone its own notice set. A layout is picked from a picture, not from guesswork.
+- **Live preview** — the board editor shows the saved version beside the form. You see what the screen will look like before you save.
+- **Content library** — drag-and-drop upload of images, video and text notices, with tags, per-organization storage quota, and a search that reads the text inside a notice.
+- **Notice sets are playlists** — *slideshow*, *continuous scroll* (good for long report images) or *single*. Per-item duration, caption and show-from/until schedule. The "How it plays" panel only shows the settings the chosen mode actually uses.
+- **Emergency alerts that reach everyone at once** — start now or schedule for later, with an optional chime, siren or beep. Screens correct their own clock and start and stop the alert on the second, even while offline.
+- **Alerts by email, SMS and push** — the same alert can reach admins by email, by text message, and by push notification on their phones. Each channel is switched on separately, and each sends once per alert.
+- **Alert history** — every alert that was switched on, scheduled, changed or switched off is recorded with who did it and when. Filter it, and download it as a CSV that opens in Excel with Bengali intact.
+- **Organizations and roles** — each office has its own boards, content, branding and quota, and nobody sees another office's data. A person can belong to several offices with a different role in each.
+- **Self sign-up with an admin's approval** — anyone can create an account and prove their email address with a six-digit code. An admin then gives them a role. Nobody can change their own role or remove themselves.
+- **Passkeys and social sign-in** — sign in with a fingerprint, face or screen lock, or with Google, Microsoft, Facebook or GitHub. The password still works; a passkey is a choice, not a forced second factor.
+- **English and বাংলা** — the whole admin interface, the notices, the clock and the emails. The screen decides its own theme: dark, light, or light by day and dark at night.
+- **Works on a phone** — the sidebar becomes a drawer, tables become labelled lists, and the command palette (**Ctrl+K**) finds anything by name, tag or text.
+
+| Screen editor | Content library |
+|---|---|
+| ![The board editor, with the layout picker and a live preview](docs/screenshots/board-editor.png) | ![The content library, with drag-and-drop upload and a storage meter](docs/screenshots/content-library.png) |
+
+### The screen itself
+
+This is what a display shows. It needs no login — the link's token is the secret — so a TV or a cheap mini-PC needs nothing but a browser.
+
+![A board on a screen, showing a notice with the organization's branding, clock and date](docs/screenshots/display-screen.png)
+
+## Requirements
+
+| Requirement | Minimum | Notes |
+|---|---|---|
+| Python | 3.12+ | Django 6.0 needs 3.12 or newer. |
+| Database | PostgreSQL 14+ | SQLite is fine for development. PostgreSQL once several people edit at once — the screens poll every 15 s and a file database cannot take that. |
+| Web server | nginx | Serves `/static/` and `/media/` itself and passes the request to gunicorn over a unix socket. |
+| OS | Linux | Any distribution. The deployment guide assumes Debian or Ubuntu. |
+| Fonts | — | Google Fonts with a system fallback. Everything else is self-hosted, so screens work on an offline LAN. |
+
+No Node.js, no build step, no frontend framework. The only JavaScript is plain, written for this app.
+
+## Quick start
 
 ```bash
+git clone https://github.com/manikdae34/notice-boards.git
+cd notice-boards
+
 uv venv .venv && uv pip install --python .venv/bin/python -r requirements.txt
-cp .env.example .env    # then fill in DJANGO_SECRET_KEY etc. (see "Configuration")
+cp .env.example .env      # then fill in DJANGO_SECRET_KEY and DJANGO_ALLOWED_HOSTS
 .venv/bin/python manage.py migrate
-.venv/bin/python scripts/compile_messages.py   # Bengali UI (or: manage.py compilemessages)
-.venv/bin/python manage.py seed_demo           # optional: demo organizations and accounts (below)
+.venv/bin/python scripts/compile_messages.py      # the Bengali interface
+.venv/bin/python manage.py seed_demo              # optional: demo offices and accounts
 .venv/bin/python manage.py runserver
 ```
 
-Open http://localhost:8000, sign in, go to **Notice boards**, and open a
-board's **screen link** on the TV's browser (double-click or press F for full
-screen).
+Open http://localhost:8000, sign in, go to **Notice boards**, and open a board's **screen link** on the TV's browser (double-click, or press F for full screen).
 
-> Use `localhost`, not `127.0.0.1`. Browsers will not accept a bare IP number
-> as a site's name, and a passkey is tied to that name — so passkeys do not
-> work on `http://127.0.0.1:8000`. See **Passkeys** below.
+> Use `localhost`, not `127.0.0.1`. Browsers will not accept a bare IP number as a site's name, and a passkey is tied to that name — so passkeys do not work on `http://127.0.0.1:8000`. See **Passkeys** below.
 
 Demo accounts from `seed_demo`:
 
@@ -30,6 +69,214 @@ Demo accounts from `seed_demo`:
 | `admin` / `admin12345` | Platform admin: every organization, plus **Organizations** |
 | `editor` / `editor12345` | Editor in কৃষি সম্প্রসারণ অধিদপ্তর |
 | `rajshahi` / `rajshahi12345` | Admin of Rajshahi Regional Office only |
+
+## Project layout
+
+```
+.
+├── boards/                     # the application
+│   ├── models.py               # Board, Playlist, Asset, Organization, Membership
+│   ├── views.py                # the dashboard and the boards
+│   ├── views_accounts.py       # members, organizations, sign-up requests
+│   ├── views_activation.py     # the six-digit code and the activation link
+│   ├── views_passkeys.py       # passkeys (allauth's cryptography, our pages)
+│   ├── views_push.py           # web push subscriptions and the service worker
+│   ├── layouts.py              # the eight screen layouts
+│   ├── tenancy.py              # which organization the request belongs to
+│   ├── auth.py                 # sign in with a username or an email address
+│   ├── activation.py           # issuing and checking the activation code
+│   ├── notifications.py        # email, SMS and push for the alerts
+│   ├── allauth_adapter.py      # how allauth behaves in this app
+│   ├── management/commands/    # send_alert_emails, seed_demo, generate_vapid_keys
+│   ├── migrations/             # including the app's own copies of allauth's
+│   ├── templates/boards/       # every page of the admin app
+│   └── static/boards/          # CSS, JavaScript and icons
+├── config/                     # settings, URLs, WSGI
+├── locale/bn/LC_MESSAGES/      # the Bengali messages
+├── templates/account/          # the pages that override allauth's
+├── scripts/compile_messages.py # compiles .po to .mo without needing gettext
+├── deploy/                     # deploy.sh, nginx.conf, the systemd units
+├── docs/screenshots/           # the pictures in this README
+└── deploy.md                   # the full deployment guide
+```
+
+## Deployment
+
+The app runs under gunicorn behind nginx, over a unix socket, with systemd keeping it alive. **Every push to `main` runs the checks and then deploys** — a broken commit never reaches the server.
+
+```
+   push to main
+        │
+        ├── lint · Django checks · tests ── fail → nothing is deployed
+        │
+        └── deploy
+              1. rsync the code to the server
+              2. bash deploy/deploy.sh
+                   install · migrate · collectstatic · compile translations
+                   restart the socket and the service
+              3. smoke test over the socket, then over https
+```
+
+The database is never reset: `migrate` only ever adds what is missing.
+
+Full instructions — packages, PostgreSQL, DNS, the `.env`, nginx, a TLS certificate, backups, updates and troubleshooting — are in **[deploy.md](deploy.md)**.
+
+The short version on a Debian-family server:
+
+```bash
+sudo apt install python3-venv nginx postgresql rsync curl
+git clone git@github.com:manikdae34/notice-boards.git /home/sarker/notice-boards
+cd /home/sarker/notice-boards
+bash deploy/deploy.sh /home/sarker/notice-boards    # stops the first time: fill in .env
+bash deploy/deploy.sh /home/sarker/notice-boards    # then it goes all the way through
+```
+
+## Configuration
+
+All settings and secrets live in `.env` next to `manage.py`. `.env.example` is the
+commented template listing every option; `.env` itself is git-ignored and
+readable only by its owner (`chmod 600 .env`). Blank values fall back to the
+defaults, and variables set in the real environment (systemd, Docker, CI)
+override the file.
+
+What you need to fill in for production: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`,
+`DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, the `DJANGO_EMAIL_*`
+settings, the `SMS_*` settings if you send alert texts, the `PUSH_VAPID_*`
+settings for push notifications, `NOTICEBOARD_SITE_URL`, the `SOCIAL_*` settings
+if you offer social sign-in, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
+plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`).
+
+The app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
+secret key signs everyone out and voids open password-reset links.
+
+### Serving over HTTPS
+
+Once the site is behind HTTPS, set `DJANGO_HTTPS=1`: the session and CSRF
+cookies become secure-only and plain HTTP is redirected to HTTPS. If nginx or
+another proxy ends TLS and passes the real scheme in `X-Forwarded-Proto`, also
+set `DJANGO_BEHIND_PROXY=1` so Django does not redirect in a loop. HSTS is a
+separate, deliberate choice: `DJANGO_HSTS_SECONDS` (e.g. `31536000` for a year)
+tells browsers to refuse plain HTTP for the site, so only set it once HTTPS is
+known to work. All three default to off, so `runserver` over plain HTTP keeps
+working in development.
+
+## Signing in
+
+People sign in with their **username or their email address** (email is not
+case-sensitive). An exact username match is tried first, so usernames that
+contain "@" keep working. Email sign-in needs the address to belong to exactly
+one account: the account and member forms refuse an address another account
+already uses, and if two older accounts share one, those people sign in with
+their username instead. The logic is in `boards/auth.py`.
+
+### Signing in with Google, Microsoft, Facebook or GitHub
+
+The sign-in page can also offer a button for Google, Microsoft, Facebook or
+GitHub. Put the **Client ID** and **Client Secret** from the provider's own
+page into `.env`:
+
+```bash
+SOCIAL_GOOGLE_CLIENT_ID=...
+SOCIAL_GOOGLE_SECRET=...
+SOCIAL_MICROSOFT_CLIENT_ID=...
+SOCIAL_MICROSOFT_SECRET=...
+SOCIAL_FACEBOOK_CLIENT_ID=...
+SOCIAL_FACEBOOK_SECRET=...
+SOCIAL_GITHUB_CLIENT_ID=...
+SOCIAL_GITHUB_SECRET=...
+```
+
+**Leave a pair blank to keep that provider switched off.** A provider with no
+client id is not offered on the sign-in page at all, so the page stays tidy
+when only one of them is set up. The secrets live only in `.env` — they are
+never written to the database and never appear in a page.
+
+Whichever provider is used, the **callback address** to register with the
+provider is this one:
+
+```
+https://your-server/accounts/google/login/callback/     # google
+https://your-server/accounts/microsoft/login/callback/  # microsoft
+https://your-server/accounts/facebook/login/callback/   # facebook
+https://your-server/accounts/github/login/callback/     # github
+```
+
+Someone who arrives through one of these has already proved their email
+address with the provider, so no six-digit code is needed. The account still
+waits for an admin to give it a role, exactly like any other sign-up.
+
+> The `socialaccount` tables are part of the migrations, so run `manage.py
+> migrate` after upgrading.
+
+### Signing in with a passkey
+
+The sign-in page also offers a **Passkey** button. A passkey is the phone's or
+computer's own fingerprint, face or screen lock: the browser makes the key and
+signs a challenge, and the server checks the signature. It is tried in place of
+a password, and it never leaves the device, so there is no password to steal or
+reuse.
+
+A passkey is a **choice, not a forced second factor**. Someone who has one may
+sign in with it; someone who prefers the password still signs in with one step.
+(allauth would otherwise treat a passkey as two-factor authentication and make
+every later password sign-in prove a second factor; the app leaves that step
+out on purpose — see `get_login_stages` in `boards/allauth_adapter.py`.)
+
+To add one, open **My account → Passkeys**. For safety, the password is asked
+for first: a session left open on a shared machine must not be able to attach a
+key to the account. The passkey then shows up on the sign-in page, and each
+device can be named and removed from the same page.
+
+The page is easy to find again: a **fingerprint icon in the header**, on every
+page, goes straight to it, and the dashboard's *Getting started* list has a
+step for it that is ticked once a passkey exists.
+
+Passkeys need **HTTPS**, or `http://localhost` while developing. Two rules
+decide whether a browser will use one:
+
+- the page must be a **secure context** — `https://`, or plain `http` on
+  `localhost`;
+- the site's address must be a **name browsers accept**, not a bare IP
+  number. `http://127.0.0.1:8000` is refused by Chrome ("This is an invalid
+  domain"), so open the site at `http://localhost:8000` while developing.
+
+#### Using a passkey on another device
+
+A passkey lives on the device that made it, or in the account's password
+manager — it is not copied between machines. So a passkey made on a phone is
+used on a laptop in one of three ways:
+
+- **the password manager syncs it.** If the phone's passkey is in iCloud
+  Keychain or Google Password Manager and the laptop is signed in to the same
+  account, the laptop's browser can offer it directly. Nothing to set up.
+- **a QR code.** The browser's own sign-in sheet offers *"Use a different
+  device"*, which shows a QR code; the phone scans it, unlocks with Face ID or
+  the fingerprint, and signs the challenge for the laptop over Bluetooth. The
+  phone does not have to be on the same network.
+- **a security key.** A USB/NFC key with a passkey on it appears in the same
+  sheet, under *"Use a security key"*.
+
+The QR route is the browser's own, not the app's: this app asks for a
+*discoverable* credential (the server sends an empty `allowCredentials`), which
+is the flow that lets the browser offer a passkey held somewhere else. The
+script on the sign-in page calls plain `navigator.credentials.get()` and never
+overrides that choice.
+
+One thing to know: the QR code is generated by the **browser**, not by this
+app, and it only appears when the browser knows the site could be signed into
+another way. On a desktop with no passkey and no sync, the sheet may offer
+only *"Use a security key"* — plug in a USB key and it appears there instead.
+
+The machinery is django-allauth's `mfa` app and the `fido2` library — the app
+supplies only the pages (`boards/views_passkeys.py`, `boards/passkeys.py`) and
+does no cryptography of its own. There are no `.env` settings to fill in.
+
+> The `mfa` tables are part of the migrations, so run `manage.py migrate` after
+> upgrading, and `pip install -r requirements.txt` for `fido2`.
+
+> Behind nginx or another proxy, set `DJANGO_BEHIND_PROXY=1`. A passkey is
+> tied to the address the browser saw, so the real host has to reach Django
+> (`X-Forwarded-Host`); otherwise every passkey is refused.
 
 ## Organizations and roles
 
@@ -254,194 +501,6 @@ Tenancy lives in `boards/tenancy.py`: middleware sets `request.org` and
 `request.role`, and every view filters by `request.org`. Uploaded files are
 stored under `media/org_<id>/`.
 
-The dashboard sidebar collapses to an icon rail with the button next to the
-logo or **Ctrl+B** (**⌘B** on Mac). Each browser remembers the choice. With
-no saved choice, screens 901–1200 px wide start collapsed. Phones get a
-slide-in drawer.
-
-The theme switch at the bottom of the sidebar picks **Light**, **Dark** or
-**System**, which follows the device setting and is the default. Each browser
-remembers the choice, and other open tabs follow it. Colours are CSS
-variables in `app.css`: `:root` holds the light values and
-`:root[data-theme="dark"]` the dark ones. Screen displays always use the
-organization's own branding colours.
-
-### How the app looks
-
-The admin app wears one visual language across every page: soft layered
-shadows instead of hard borders, generous corner radii, a single indigo
-accent used only where you are meant to press something, and quiet text
-links that do not shout. The sign-in and sign-up pages carry a brand panel on
-the left so they read as a product rather than a form.
-
-The whole palette is CSS custom properties in `app.css`, so a brand change is
-one edit:
-
-| Token | What it controls |
-|---|---|
-| `--accent-gradient` | The primary button, the brand mark, the sign-in panel, the progress fill |
-| `--accent-glow` | The coloured shadow under the primary button |
-| `--shadow` / `--shadow-lg` | Card depth and the lift on hover |
-| `--radius` / `--radius-sm` | Card and control corner rounding |
-| `--link` | Links in running text — quieter than the accent, so buttons stand out |
-| `--primary` / `--primary-soft` | Tinted accents, focus rings, selected states |
-
-`--accent-gradient` is the one to change when the brand colour changes. The
-dark theme redefines the same tokens, so nothing falls back to a light value
-by accident.
-
-### The app shell
-
-The admin app is a two-part frame: a sidebar on the left and a content area
-on the right, with a sticky header running across the top of the content area.
-
-The header leads, on the left, with the things that are about you — the
-profile avatar (which links to your account page), the alert-history bell and
-the light/dark/system theme switcher. The search field sits on the right, next
-to the language switcher.
-
-The sidebar holds nothing but navigation, plus the organization switcher at the
-top and **Log out** at the bottom. On a desktop it can be collapsed to an icon
-rail with **Ctrl+B**; on a phone it becomes a drawer behind the menu button in
-the header.
-
-## Finding things quickly
-
-Press **Ctrl+K** (**⌘K** on Mac), or click the **Search** field in the header,
-to open the command palette. Start typing to search the current organization's
-boards, notice sets and contents by name, description, tag or text; arrow keys
-move through the results and **Enter** opens one. With an empty box it lists
-pages and common actions (*New board*, *Write a text notice*, *Upload
-content*, …), so the palette doubles as a launcher. Only pages the signed-in
-person may use are listed, and results never leak across organizations.
-
-The dashboard updates screen status in place every 30 seconds (and catches up
-as soon as a background tab comes back) instead of reloading the page, so a
-screen going online appears without losing your place. Each table becomes a
-labelled list on phones, and long tables scroll inside their card rather than
-pushing the page sideways.
-
-
-## Signing in
-
-People sign in with their **username or their email address** (email is not
-case-sensitive). An exact username match is tried first, so usernames that
-contain "@" keep working. Email sign-in needs the address to belong to exactly
-one account: the account and member forms refuse an address another account
-already uses, and if two older accounts share one, those people sign in with
-their username instead. The logic is in `boards/auth.py`. The sign-in page also
-offers a **passkey** (fingerprint, face or screen lock) and, when set up, social
-sign-in — see below.
-
-### Signing in with Google, Microsoft, Facebook or GitHub
-
-The sign-in page can also offer a button for Google, Microsoft, Facebook or
-GitHub. Put the **Client ID** and **Client Secret** from the provider's own
-page into `.env`:
-
-```bash
-SOCIAL_GOOGLE_CLIENT_ID=...
-SOCIAL_GOOGLE_SECRET=...
-SOCIAL_MICROSOFT_CLIENT_ID=...
-SOCIAL_MICROSOFT_SECRET=...
-SOCIAL_FACEBOOK_CLIENT_ID=...
-SOCIAL_FACEBOOK_SECRET=...
-SOCIAL_GITHUB_CLIENT_ID=...
-SOCIAL_GITHUB_SECRET=...
-```
-
-**Leave a pair blank to keep that provider switched off.** A provider with no
-client id is not offered on the sign-in page at all, so the page stays tidy
-when only one of them is set up. The secrets live only in `.env` — they are
-never written to the database and never appear in a page.
-
-Whichever provider is used, the **callback address** to register with the
-provider is this one:
-
-```
-https://your-server/accounts/google/login/callback/     # google
-https://your-server/accounts/microsoft/login/callback/  # microsoft
-https://your-server/accounts/facebook/login/callback/   # facebook
-https://your-server/accounts/github/login/callback/     # github
-```
-
-Someone who arrives through one of these has already proved their email
-address with the provider, so no six-digit code is needed. The account still
-waits for an admin to give it a role, exactly like any other sign-up.
-
-> The `socialaccount` tables are part of the migrations, so run `manage.py
-> migrate` after upgrading.
-
-### Signing in with a passkey
-
-The sign-in page also offers a **Passkey** button. A passkey is the phone's or
-computer's own fingerprint, face or screen lock: the browser makes the key and
-signs a challenge, and the server checks the signature. It is tried in place of
-a password, and it never leaves the device, so there is no password to steal or
-reuse.
-
-A passkey is a **choice, not a forced second factor**. Someone who has one may
-sign in with it; someone who prefers the password still signs in with one step.
-(allauth would otherwise treat a passkey as two-factor authentication and make
-every later password sign-in prove a second factor; the app leaves that step
-out on purpose — see `get_login_stages` in `boards/allauth_adapter.py`.)
-
-To add one, open **My account → Passkeys**. For safety, the password is asked
-for first: a session left open on a shared machine must not be able to attach a
-key to the account. The passkey then shows up on the sign-in page, and each
-device can be named and removed from the same page.
-
-The page is easy to find again: a **fingerprint icon in the header**, on every
-page, goes straight to it, and the dashboard's *Getting started* list has a
-step for it that is ticked once a passkey exists.
-
-Passkeys need **HTTPS**, or `http://localhost` while developing. Two rules
-decide whether a browser will use one:
-
-- the page must be a **secure context** — `https://`, or plain `http` on
-  `localhost`;
-- the site's address must be a **name browsers accept**, not a bare IP
-  number. `http://127.0.0.1:8000` is refused by Chrome ("This is an invalid
-  domain"), so open the site at `http://localhost:8000` while developing.
-
-#### Using a passkey on another device
-
-A passkey lives on the device that made it, or in the account's password
-manager — it is not copied between machines. So a passkey made on a phone is
-used on a laptop in one of three ways:
-
-- **the password manager syncs it.** If the phone's passkey is in iCloud
-  Keychain or Google Password Manager and the laptop is signed in to the same
-  account, the laptop's browser can offer it directly. Nothing to set up.
-- **a QR code.** The browser's own sign-in sheet offers *"Use a different
-  device"*, which shows a QR code; the phone scans it, unlocks with Face ID or
-  the fingerprint, and signs the challenge for the laptop over Bluetooth. The
-  phone does not have to be on the same network.
-- **a security key.** A USB/NFC key with a passkey on it appears in the same
-  sheet, under *"Use a security key"*.
-
-The QR route is the browser's own, not the app's: this app asks for a
-*discoverable* credential (the server sends an empty `allowCredentials`), which
-is the flow that lets the browser offer a passkey held somewhere else. The
-script on the sign-in page calls plain `navigator.credentials.get()` and never
-overrides that choice.
-
-One thing to know: the QR code is generated by the **browser**, not by this
-app, and it only appears when the browser knows the site could be signed into
-another way. On a desktop with no passkey and no sync, the sheet may offer
-only *"Use a security key"* — plug in a USB key and it appears there instead.
-
-The machinery is django-allauth's `mfa` app and the `fido2` library — the app
-supplies only the pages (`boards/views_passkeys.py`, `boards/passkeys.py`) and
-does no cryptography of its own. There are no `.env` settings to fill in.
-
-> The `mfa` tables are part of the migrations, so run `manage.py migrate` after
-> upgrading, and `pip install -r requirements.txt` for `fido2`.
-
-> Behind nginx or another proxy, set `DJANGO_BEHIND_PROXY=1`. A passkey is
-> tied to the address the browser saw, so the real host has to reach Django
-> (`X-Forwarded-Host`); otherwise every passkey is refused.
-
 ## Your profile photo
 
 A person can have their own picture. It is uploaded on the **My account** page,
@@ -563,38 +622,66 @@ limits use Django's cache, which is per process by default; with several
 gunicorn workers, point `CACHES` at Redis or the database so the limits are
 shared.
 
-## Configuration
+## How the app looks
 
-All settings and secrets live in `.env` next to `manage.py`. `.env.example`
-is the commented template listing every option; `.env` itself is git-ignored
-and readable only by its owner (`chmod 600 .env`). Blank values fall back to
-the defaults, and variables set in the real environment (systemd, Docker,
-CI) override the file.
+The admin app wears one visual language across every page: soft layered
+shadows instead of hard borders, generous corner radii, a single indigo
+accent used only where you are meant to press something, and quiet text
+links that do not shout. The sign-in and sign-up pages carry a brand panel on
+the left so they read as a product rather than a form.
 
-What you need to fill in for production: `DJANGO_SECRET_KEY`,
-`DJANGO_DEBUG=0`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS`, the
-`DJANGO_EMAIL_*` settings, the `SMS_*` settings if you send alert texts, the
-`PUSH_VAPID_*` settings for push notifications, `NOTICEBOARD_SITE_URL`, the
-`SOCIAL_*` settings if you offer social sign-in, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
-plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`). The
-app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
-secret key signs everyone out and voids open password-reset links.
+![The sign-in page, with its dark canvas and floating form](docs/screenshots/sign-in.png)
 
-### Serving over HTTPS
+The whole palette is CSS custom properties in `app.css`, so a brand change is
+one edit:
 
-Once the site is behind HTTPS, set `DJANGO_HTTPS=1`: the session and CSRF
-cookies become secure-only and plain HTTP is redirected to HTTPS. If nginx or
-another proxy ends TLS and passes the real scheme in `X-Forwarded-Proto`, also
-set `DJANGO_BEHIND_PROXY=1` so Django does not redirect in a loop. HSTS is a
-separate, deliberate choice: `DJANGO_HSTS_SECONDS` (e.g. `31536000` for a year)
-tells browsers to refuse plain HTTP for the site, so only set it once HTTPS is
-known to work. All three default to off, so `runserver` over plain HTTP keeps
-working in development.
+| Token | What it controls |
+|---|---|
+| `--accent-gradient` | The primary button, the brand mark, the sign-in panel, the progress fill |
+| `--accent-glow` | The coloured shadow under the primary button |
+| `--shadow` / `--shadow-lg` | Card depth and the lift on hover |
+| `--radius` / `--radius-sm` | Card and control corner rounding |
+| `--link` | Links in running text — quieter than the accent, so buttons stand out |
+| `--primary` / `--primary-soft` | Tinted accents, focus rings, selected states |
 
-The activation code and link stop working after `DJANGO_ACTIVATION_TIMEOUT`
-seconds (a day by default), and lock after `DJANGO_ACTIVATION_MAX_ATTEMPTS`
-wrong codes (5 by default). Both are set in `.env`; see "Activating your
-account" above.
+`--accent-gradient` is the one to change when the brand colour changes. The
+dark theme redefines the same tokens, so nothing falls back to a light value
+by accident.
+
+### The app shell
+
+The admin app is a two-part frame: a sidebar on the left and a content area
+on the right, with a sticky header running across the top of the content area.
+
+The header leads, on the left, with the things that are about you — the
+profile avatar (which links to your account page), the alert-history bell and
+the light/dark/system theme switcher. The search field sits on the right, next
+to the language switcher.
+
+The sidebar holds nothing but navigation, plus the organization switcher at the
+top and **Log out** at the bottom. On a desktop it can be collapsed to an icon
+rail with **Ctrl+B**; on a phone it becomes a drawer behind the menu button in
+the header.
+
+![Branding, with a live preview of the screen header](docs/screenshots/branding.png)
+
+## Finding things quickly
+
+Press **Ctrl+K** (**⌘K** on Mac), or click the **Search** field in the header,
+to open the command palette. Start typing to search the current organization's
+boards, notice sets and contents by name, description, tag or text; arrow keys
+move through the results and **Enter** opens one. With an empty box it lists
+pages and common actions (*New board*, *Write a text notice*, *Upload
+content*, …), so the palette doubles as a launcher. Only pages the signed-in
+person may use are listed, and results never leak across organizations.
+
+The dashboard updates screen status in place every 30 seconds (and catches up
+as soon as a background tab comes back) instead of reloading the page, so a
+screen going online appears without losing your place. Each table becomes a
+labelled list on phones, and long tables scroll inside their card rather than
+pushing the page sideways.
+
+![The dashboard on a phone](docs/screenshots/mobile-dashboard.png)
 
 ## Production notes
 
@@ -621,4 +708,3 @@ chromium --kiosk --autoplay-policy=no-user-gesture-required https://your-server/
 ## License
 
 Released under the [MIT License](LICENSE).
-
