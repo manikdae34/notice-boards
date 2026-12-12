@@ -5320,6 +5320,10 @@ msgid ""
 msgstr ""
 "একটি নোটিশ আপলোড করুন, লেআউট বেছে নিন, আর কয়েক সেকেন্ডের মধ্যেই প্রতিটি বোর্ড "
 "পরিবর্তনটি দেখাবে।"
+#: boards/templates/boards/auth_base.html:50
+msgid "Language"
+msgstr "ভাষা"
+
 
 #~ msgid ""
 #~ "Covers the whole screen in red until you switch it off. You can also "

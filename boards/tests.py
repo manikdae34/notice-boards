@@ -2518,8 +2518,13 @@ class ActivationFlowTests(MediaRootMixin, TestCase):
     def test_the_activation_page_is_open(self):
         self.assertEqual(self.client.get(reverse("activate")).status_code, 200)
 
-    def test_the_code_page_is_linked_from_the_sign_in_page(self):
-        self.assertContains(self.client.get(reverse("login")), reverse("activate"))
+    def test_the_code_page_is_reachable(self):
+        """The sign-in page no longer carries a link to the activation page —
+        the code arrives by email, so there is nothing to point at from the
+        sign-in form. The page itself is still there and still open."""
+        resp = self.client.get(reverse("login"))
+        self.assertNotContains(resp, reverse("activate"))
+        self.assertEqual(self.client.get(reverse("activate")).status_code, 200)
 
 
 class ActivationResendTests(MediaRootMixin, TestCase):
@@ -2768,10 +2773,27 @@ class AuthPageUITests(MediaRootMixin, TestCase):
 
     def test_the_language_switch_does_not_cover_the_links(self):
         """It used to be pinned to the corner, where it sat on top of the
-        "sign in" link under the card."""
+        "sign in" link under the card. It is in the top corner now, and it
+        is a globe that opens a list, so it covers nothing at all."""
         resp = self.client.get(reverse("login"))
         self.assertContains(resp, "auth-lang")
         self.assertNotContains(resp, "position:fixed;bottom:18px")
+
+    def test_the_language_switch_is_a_globe_in_the_corner(self):
+        """The button sits in the top corner of the page, out of the way of
+        the form, and opens a list of the languages."""
+        resp = self.client.get(reverse("login"))
+        self.assertContains(resp, "lang-menu")
+        self.assertContains(resp, "data-lang-toggle")
+        self.assertContains(resp, "#i-globe")
+        # The list is closed until the button is pressed.
+        self.assertContains(resp, 'id="lang-menu-list"')
+
+    def test_the_sign_in_page_has_no_activation_code_link(self):
+        """The code arrives by email, so the sign-in form does not point at
+        the activation page."""
+        resp = self.client.get(reverse("login"))
+        self.assertNotContains(resp, "I have an activation code")
 
     def test_the_pages_render_in_bangla(self):
         # Bangla is switched on through the language form, so check the
@@ -2897,6 +2919,22 @@ class SignInPageTests(MediaRootMixin, TestCase):
         css = self.css()
         self.assertIn(".auth:has(.signin-scene) .auth-art {", css)
         self.assertIn("background: #0b0d0f;", css)
+
+    def test_the_language_menu_is_in_the_corner(self):
+        """A globe in the top corner, the way a language button usually
+        looks. It is fixed to the corner, so it never moves with the form."""
+        css = self.css()
+        self.assertIn(".lang-menu {", css)
+        self.assertIn("position: fixed;", css)
+        self.assertIn("top: 20px; right: 22px;", css)
+
+    def test_the_language_menu_is_wired_up(self):
+        """The button opens the list, and the script that does it is on
+        every auth page."""
+        resp = self.page()
+        self.assertContains(resp, "data-lang-toggle")
+        self.assertContains(resp, 'aria-controls="lang-menu-list"')
+        self.assertContains(resp, "boards/js/auth.js")
 
 
 class DashboardLayoutTests(MediaRootMixin, TestCase):

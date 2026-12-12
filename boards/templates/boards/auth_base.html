@@ -39,11 +39,33 @@
       {% endif %}
       {% block auth_content %}{% endblock %}
     </div>
-    <form class="lang-switch lang-light auth-lang" action="{% url 'set_language' %}" method="post">{% csrf_token %}
+  </div>
+  {% comment %}
+  The language switcher sits in the top corner of the page, out of the way
+  of the form. It is a globe that opens a short list, the way a language
+  button usually looks.
+  {% endcomment %}
+  <div class="lang-menu">
+    <button class="lang-menu-button" type="button" data-lang-toggle aria-expanded="false"
+            aria-controls="lang-menu-list" aria-label="{% translate 'Language' %}" title="{% translate 'Language' %}">
+      {% icon "globe" %}
+    </button>
+    <form class="lang-switch lang-light auth-lang" id="lang-menu-list" action="{% url 'set_language' %}" method="post" hidden>{% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
-      <button name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
-      <button name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
+      <button type="submit" name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
+      <button type="submit" name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
     </form>
+    <noscript>
+      {% comment %}
+      Without the script the list cannot be opened, so the languages are
+      shown plainly instead.
+      {% endcomment %}
+      <form class="lang-switch lang-light auth-lang-noscript" action="{% url 'set_language' %}" method="post">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit" name="language" value="en" class="{% if LANG == 'en' %}on{% endif %}">English</button>
+        <button type="submit" name="language" value="bn" class="{% if LANG == 'bn' %}on{% endif %}">বাংলা</button>
+      </form>
+    </noscript>
   </div>
 </div>
 <script>

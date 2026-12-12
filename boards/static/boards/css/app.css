@@ -867,11 +867,31 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 @media (max-width: 800px) { .auth { grid-template-columns: 1fr; } .auth-art { display: none; } }
 .lang-light button { color: var(--text); border-color: var(--border-strong); background: var(--surface); }
 .lang-light button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
-/* On the sign-in pages the language switch sits under the card, centred, so
-   it cannot cover the links below it. The selector has to be this specific:
-   .auth-form form { width: 100% } would otherwise stretch it. */
-.auth-form .auth-lang { width: 200px; margin: 22px auto 0; justify-content: center; }
-.auth-form .auth-lang button { padding: 6px 10px; }
+/* The language switcher sits in the top corner of the auth pages, out of the
+   way of the form. It is a globe that opens a short list of languages. */
+.lang-menu { position: fixed; top: 20px; right: 22px; z-index: 40; }
+.lang-menu-button {
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+  transition: color .16s, border-color .16s, box-shadow .16s;
+}
+.lang-menu-button:hover { color: var(--text); border-color: var(--border-strong); }
+.lang-menu-button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.lang-menu-button .icon { width: 18px; height: 18px; }
+.lang-menu .lang-switch {
+  position: absolute; top: calc(100% + 8px); right: 0;
+  flex-direction: column; align-items: stretch; width: max-content; min-width: 128px; padding: 4px;
+  box-shadow: 0 16px 34px -16px rgba(16, 24, 40, .38);
+}
+.lang-menu .lang-switch[hidden] { display: none; }
+.lang-menu .lang-switch button { width: 100%; text-align: left; }
+/* The language that is already in use is marked with a tick, not with a
+   filled button, so the list stays quiet. */
+.lang-menu .lang-switch button.on { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); font-weight: 600; }
+/* Without the script the list cannot be opened, so the languages sit in the
+   corner plainly. */
+.lang-menu-noscript { position: absolute; top: calc(100% + 8px); right: 0; }
 .item-fields input { width: 100%; min-height: 34px; padding: 5px 9px; font: inherit; font-size: .85rem; border: 1px solid var(--input-border); border-radius: 2px; background: var(--input-bg); color: var(--text); }
 .item-fields input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-soft); }
 #layout-preview.portrait { max-width: 150px; margin: 0 auto; }
@@ -1211,8 +1231,6 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 .social-list.signin-options .social-btn:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .social-caption { font-size: .74rem; color: var(--muted); line-height: 1.3; text-align: center; }
 .social-btn-name { font-size: .74rem; font-weight: 600; }
-
-.signin-alt-line { margin-top: 0; }
 
 /* ---------- the page on a phone ---------- */
 @media (max-width: 900px) {

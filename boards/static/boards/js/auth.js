@@ -108,6 +108,41 @@
     }
   }
 
+  /* ---------- the language menu ---------- */
+  // A globe in the corner that opens a short list of languages. Without the
+  // script the list stays hidden, so the globe button is the only way in —
+  // but the form itself still works, which is what matters if the script
+  // never arrives.
+  const langToggle = $("[data-lang-toggle]");
+  if (langToggle) {
+    const list = document.getElementById(langToggle.getAttribute("aria-controls"));
+    const close = () => {
+      if (!list) return;
+      list.hidden = true;
+      langToggle.setAttribute("aria-expanded", "false");
+    };
+    const open = () => {
+      if (!list) return;
+      list.hidden = false;
+      langToggle.setAttribute("aria-expanded", "true");
+    };
+    langToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (list && list.hidden) open(); else close();
+    });
+    // Clicking anywhere else closes it.
+    document.addEventListener("click", (event) => {
+      if (list && !list.hidden && !list.contains(event.target) && event.target !== langToggle) close();
+    });
+    // So does the escape key.
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        close();
+        langToggle.focus();
+      }
+    });
+  }
+
   /* ---------- stop the double submit ---------- */
   $$("form[data-no-double-submit]").forEach((form) => {
     form.addEventListener("submit", () => {
