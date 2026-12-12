@@ -59,6 +59,76 @@ jobs:
           print("deploy.yml parses.")
           PY
 
+      # The environment template is a template. If it ever holds a real
+      # password, a real mail credential or a real OAuth secret, the whole
+      # repository would be handing those out to anyone who clones it — and
+      # a secret that has been pushed has to be changed, not just deleted.
+      #
+      # This runs on every push, so it catches the mistake before it reaches
+      # main rather than after.
+      - name: No secrets in the environment templates
+        run: |
+          python - <<'PY'
+          import re
+          import sys
+
+          # The names that must always be blank in a template.
+          SECRET_NAMES = [
+              "DJANGO_SECRET_KEY",
+              "DJANGO_DB_PASSWORD",
+              "DJANGO_EMAIL_HOST_PASSWORD",
+              "PUSH_VAPID_PRIVATE_KEY",
+              "SMS_TWILIO_AUTH_TOKEN",
+              "SOCIAL_GOOGLE_SECRET",
+              "SOCIAL_MICROSOFT_SECRET",
+              "SOCIAL_FACEBOOK_SECRET",
+              "SOCIAL_GITHUB_SECRET",
+          ]
+
+          TEMPLATES = [
+              ".env.example",
+              "deploy/.env.production.example",
+          ]
+
+          problems = []
+
+          for path in TEMPLATES:
+              try:
+                  with open(path, encoding="utf-8") as handle:
+                      lines = handle.readlines()
+              except FileNotFoundError:
+                  continue
+
+              for number, line in enumerate(lines, start=1):
+                  stripped = line.strip()
+                  if not stripped or stripped.startswith("#"):
+                      continue
+                  if "=" not in stripped:
+                      continue
+                  name, _, value = stripped.partition("=")
+                  name = name.strip()
+                  value = value.strip()
+                  if name not in SECRET_NAMES:
+                      continue
+                  if value:
+                      problems.append(
+                          f"{path}:{number}: {name} has a value. "
+                          "A template must leave it blank."
+                      )
+
+          if problems:
+              print("!!! Secrets found in an environment template:")
+              for problem in problems:
+                  print(f"    {problem}")
+              print("")
+              print("If one of these was a real credential, change it at the")
+              print("provider — a secret that has been committed has to be")
+              print("rotated, not just removed.")
+              sys.exit(1)
+
+          print("The environment templates are blank.")
+          PY
+
   django-checks:
     name: Django checks
     runs-on: ubuntu-latest

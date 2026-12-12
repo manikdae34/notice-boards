@@ -11,6 +11,12 @@ staticfiles/
 .puku-cli/
 screenshot/
 
+# A filled-in copy of the production template. The template itself stays in
+# the repository (deploy/.env.production.example), but a copy of it that has
+# real values in it must never be committed.
+deploy/.env.local
+deploy/.env.production
+
 # production runtime (the server's own copies)
 env/
 logs/
