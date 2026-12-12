@@ -122,7 +122,7 @@ they are filled in, instead of failing on a missing secret.
 
 | Name | Value |
 |---|---|
-| `DEPLOY_SSH_KEY` | the private key for the deploy user (see 2.1) |
+| `DEPLOY_SSH_KEY` | the private key for the deploy user, generated on the server in 2.1 — paste the whole `-----BEGIN…-----END` block |
 
 This one *is* a secret, because it is the key that opens the server.
 
@@ -145,7 +145,7 @@ of this guide (Part 6) is the same list in a shorter form.
 
 | Step | What it is | Where it runs |
 |---|---|---|
-| 2.1 | The deploy SSH key | your machine |
+| 2.1 | The deploy SSH key | the server |
 | 2.2 | Passwordless sudo, for the deploy script | the server |
 | 2.3 | The system packages | the server |
 | 2.4 | The PostgreSQL user and database | the server |
@@ -163,55 +163,129 @@ of this guide (Part 6) is the same list in a shorter form.
 
 ### 2.1 The deploy SSH key
 
-> **Generate the key on your own machine, not on the server.**
+> **This key is generated on the server.** You asked for that, and it works —
+> with one thing to be careful about at the end.
 >
 > The pair has two halves. The **public** half (`*.pub`) is a lock; the
 > **private** half is the key that opens it. GitHub Actions needs the private
-> half in order to log into the server, so it is the private half that goes
-> into GitHub — and the private half must never live on the server. If you
-> generate the pair on the server, you end up copying the private key off the
-> server by hand, and the server then holds a key that can log into itself.
+> half in order to log into the server, so the private half is what goes into
+> GitHub.
 
 This matches what the other projects on this server already do — the server's
 `authorized_keys` holds `jibon-deploy`, `shaili-deploy`, `cropmap-server-deploy-key`,
 `fcshare-deploy` and `bazaar-deploy`, one key per project.
 
-On your own machine:
+Log in to the server:
+
+```bash
+ssh cone
+```
+
+Generate the pair there:
 
 ```bash
 ssh-keygen -t ed25519 -C "notice-boards-deploy" -f ~/.ssh/noticeboard_deploy -N ""
 ```
 
+It prints something like:
+
+```
+Your identification has been saved in /home/sarker/.ssh/noticeboard_deploy
+Your public key has been saved in /home/sarker/.ssh/noticeboard_deploy.pub
+```
+
 `-N ""` sets an empty passphrase, because the pipeline runs unattended and
 cannot be asked for one.
 
-Put the **public** key (`~/.ssh/noticeboard_deploy.pub`) on the server. `cone` is
-the short name for this server in `~/.ssh/config`:
+> **If you run this twice,** `ssh-keygen` will say
+> `~/.ssh/noticeboard_deploy already exists` and stop. That is the safe
+> behaviour — it will not overwrite a key that is already in use. If you
+> really want a fresh pair, move the old one aside first:
+>
+> ```bash
+> mv ~/.ssh/noticeboard_deploy ~/.ssh/noticeboard_deploy.old
+> mv ~/.ssh/noticeboard_deploy.pub ~/.ssh/noticeboard_deploy.pub.old
+> ```
+>
+> Remember to remove the old public half from `authorized_keys` too, or the
+> old key stays able to log in.
+
+Make sure the private half is not readable by anyone else:
 
 ```bash
-cat ~/.ssh/noticeboard_deploy.pub | ssh cone "cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+chmod 600 ~/.ssh/noticeboard_deploy
+chmod 644 ~/.ssh/noticeboard_deploy.pub
+```
+
+Now put the **public** key into your login list:
+
+```bash
+cat ~/.ssh/noticeboard_deploy.pub >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
 ```
 
 Check that it landed:
 
 ```bash
-ssh cone "ssh-keygen -lf ~/.ssh/authorized_keys | grep notice-boards-deploy"
+ssh-keygen -lf ~/.ssh/authorized_keys | grep notice-boards-deploy
 ```
 
-Then paste the **private** key into the `DEPLOY_SSH_KEY` secret on GitHub:
+**Now get the private key off the server.** It has to reach GitHub, and
+GitHub is not on the server. Print it and copy it:
 
 ```bash
 cat ~/.ssh/noticeboard_deploy
 ```
 
-Keep the `~` part out of the secret: paste only the `-----BEGIN OPENSSH PRIVATE
-KEY-----` block.
+It prints a block like:
 
-Check that the pair works before wiring it into GitHub:
+```
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAAC...
+-----END OPENSSH PRIVATE KEY-----
+```
+
+Copy **the whole block**, from `-----BEGIN` to `-----END`. Then paste it into
+the `DEPLOY_SSH_KEY` secret on GitHub (**Settings → Secrets and variables →
+Actions → New repository secret**).
+
+Now keep a copy of the private key on your own machine, because the manual
+deploy steps in Part 3 use it:
+
+```bash
+# on your own machine — paste the block you copied into a file
+cat > ~/.ssh/noticeboard_deploy <<'EOF'
+-----BEGIN OPENSSH PRIVATE KEY-----
+...the lines you copied...
+-----END OPENSSH PRIVATE KEY-----
+EOF
+chmod 600 ~/.ssh/noticeboard_deploy
+```
+
+Check the pair works:
 
 ```bash
 ssh -i ~/.ssh/noticeboard_deploy sarker@117.55.237.32 "echo it works"
 ```
+
+It must print `it works`. If it says `Permission denied (publickey)`, the
+public half did not land in `authorized_keys` — go back two steps.
+
+> **Delete the private key from the server now.** This is the one real
+> drawback of generating the key on the VPS: while the private half sits in
+> `~/.ssh/noticeboard_deploy`, the server holds a key that can log into
+> itself. Anyone who gets a shell on the box as `sarker` can use it.
+>
+> ```bash
+> # on the server
+> rm ~/.ssh/noticeboard_deploy
+> ```
+>
+> The **public** half stays — that is what goes in `authorized_keys`, and it
+> is what GitHub's copy of the private key needs to match. The key still
+> works after the private half is gone from the server, because the server
+> only ever checks the public half.
 
 > **Why a separate key rather than the one you log in with.** Your personal
 > `~/.ssh/id_ed25519` is already on this server and already registered with
@@ -1013,8 +1087,11 @@ The order matters: each step depends on the one before it.
 
 - [ ] The three repository **variables** are set: `DEPLOY_HOST`,
       `DEPLOY_USER`, `DEPLOY_PATH` (Part 1)
-- [ ] The `DEPLOY_SSH_KEY` **secret** is set, and the key's public half is in
-      the server's `~/.ssh/authorized_keys` (2.1)
+- [ ] The `DEPLOY_SSH_KEY` **secret** is set (the whole private-key block from
+      2.1), and the key's public half is in the server's
+      `~/.ssh/authorized_keys` (2.1)
+- [ ] The private key has been copied to your own machine and **removed from
+      the server** (2.1)
 - [ ] The `production` environment exists with you as the required reviewer
       (Part 1)
 
