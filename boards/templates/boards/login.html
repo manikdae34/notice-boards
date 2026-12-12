@@ -1,10 +1,23 @@
 {% extends "boards/auth_base.html" %}
 {% load static i18n nb %}
 {% block title %}{% translate "Sign in" %}{% endblock %}
+{% block auth_art %}{% include "boards/_signin_art.html" %}{% endblock %}
 {% block auth_content %}
 <form method="post" data-no-double-submit>{% csrf_token %}
-  <div class="auth-card">
-    <h1>{% translate "Sign in" %}</h1>
+  <div class="auth-card signin-card">
+    {% comment %}
+    The brand mark and the welcome line sit above the card, the way the
+    page's own name and a greeting sit above a form.
+    {% endcomment %}
+    <div class="signin-brand">
+      <span class="brand-mark">{% icon "monitor" %}</span>
+      <strong>Notice Board</strong>
+    </div>
+    <h1 class="signin-title">{% translate "Welcome back" %}</h1>
+    <p class="signin-sub">
+      {% translate "Sign in to your account." %}
+      <a href="{% url 'register' %}">{% translate "Sign up" %}</a>
+    </p>
 
     {% if request.activation_required %}
       <div class="alert-banner">{% icon "mail" %} <span class="grow">{% translate "That account needs activating. Enter the six-digit code we emailed you." %}</span>
@@ -13,7 +26,7 @@
       <div class="alert-banner">{% icon "alert" %} {% translate "That username or email and password don't match. Try again." %}</div>
     {% endif %}
 
-    <div class="field">
+    <div class="field signin-field">
       <label for="id_login">{% translate "Username or email" %}</label>
       <span class="input-wrap">
         {% icon "user" %}
@@ -21,7 +34,7 @@
       </span>
     </div>
 
-    <div class="field">
+    <div class="field signin-field">
       <div class="row-between"><label for="id_password">{% translate "Password" %}</label><a class="small" href="{% url 'password_reset' %}">{% translate "Forgot password?" %}</a></div>
       <span class="input-wrap has-trailing">
         {% icon "lock" %}
@@ -34,16 +47,23 @@
     </div>
 
     <input type="hidden" name="next" value="{{ redirect_field_value|default:'' }}">
-    <button class="btn btn-primary btn-block" type="submit">{% translate "Sign in" %}</button>
+    <button class="btn btn-primary btn-block signin-submit" type="submit">
+      {% translate "Sign in" %} {% icon "external" "sm" %}
+    </button>
   </div>
 
   {% load socialaccount %}
   {% get_providers as socialaccount_providers %}
   {% if socialaccount_providers or passkey_login_enabled %}
-    <div class="auth-divider">{% translate "or" %}</div>
-    <ul class="social-list">
+    <div class="auth-divider signin-alt">
+      <span class="signin-alt-label">{% translate "Other sign-in options" %}</span>
+    </div>
+    <ul class="social-list signin-options">
       {% if passkey_login_enabled %}
-      {# The passkey post is built by the script: a form cannot nest inside the sign-in form. #}
+      {% comment %}
+      The passkey post is built by the script: a form cannot nest inside the
+      sign-in form.
+      {% endcomment %}
       <li class="social-provider">
         <button class="btn btn-ghost btn-block social-btn" type="button" id="passkey-login"
                 data-action="{% url 'mfa_login_webauthn' %}"
@@ -52,6 +72,7 @@
                 title="{% translate 'Passkey' %}" aria-label="{% translate 'Sign in with a passkey' %}">
           {% icon "fingerprint" %}
         </button>
+        <span class="social-caption">{% translate "Passkey" %}</span>
       </li>
       {% endif %}
       {% if socialaccount_providers %}
@@ -60,8 +81,7 @@
     </ul>
   {% endif %}
 
-  <p class="auth-alt">{% translate "No account yet?" %} <a href="{% url 'register' %}">{% translate "Create one" %}</a></p>
-  <p class="auth-alt" style="margin-top:8px"><a href="{% url 'activate' %}">{% translate "I have an activation code" %}</a></p>
+  <p class="auth-alt signin-alt-line"><a href="{% url 'activate' %}">{% translate "I have an activation code" %}</a></p>
 </form>
 {% endblock %}
 

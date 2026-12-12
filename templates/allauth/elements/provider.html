@@ -6,7 +6,9 @@ page it sits on.
 
 Only the provider's own mark is shown. The name is kept as the label, so the
 button is still read out properly by a screen reader and still says which
-account it signs in with when the mouse rests on it.
+account it signs in with when the mouse rests on it. The name is also written
+under the button as a caption, so a person can see what they are choosing
+without having to hover over each one.
 {% endcomment %}
 <li class="social-provider">
   <a class="btn btn-ghost btn-block social-btn" title="{{ attrs.name }}"
@@ -17,4 +19,5 @@ account it signs in with when the mouse rests on it.
       <span class="social-btn-name">{{ attrs.name }}</span>
     {% endif %}
   </a>
+  <span class="social-caption">{{ attrs.name }}</span>
 </li>

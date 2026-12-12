@@ -2779,6 +2779,126 @@ class AuthPageUITests(MediaRootMixin, TestCase):
         self.assertContains(self.client.get(reverse("register")), "বাংলা")
 
 
+class SignInPageTests(MediaRootMixin, TestCase):
+    """The sign-in page: the dark canvas on the left, the form on the right.
+
+    The left panel is drawn with CSS rather than with a picture, so it
+    stays sharp on any screen and costs nothing to load. These tests pin
+    the pieces it is made of, so a change that quietly takes one of them
+    away is caught.
+    """
+
+    def css(self):
+        """The stylesheet as the browser is given it."""
+        path = Path(__file__).resolve().parent / "static" / "boards" / "css" / "app.css"
+        return path.read_text(encoding="utf-8")
+
+    def page(self):
+        return self.client.get(reverse("login"))
+
+    def test_the_canvas_is_on_the_page(self):
+        resp = self.page()
+        self.assertContains(resp, 'class="signin-scene"')
+        # The grid and the two drifting glows.
+        self.assertContains(resp, 'class="signin-grid"')
+        self.assertContains(resp, 'class="signin-orb signin-orb-a"')
+        self.assertContains(resp, 'class="signin-orb signin-orb-b"')
+
+    def test_the_canvas_is_hidden_from_a_screen_reader(self):
+        """It is decoration. A screen reader should not read a grid out."""
+        resp = self.page()
+        self.assertContains(resp, 'class="signin-scene" aria-hidden="true"')
+
+    def test_the_panel_carries_the_numbers(self):
+        resp = self.page()
+        self.assertContains(resp, 'class="signin-panel"')
+        self.assertContains(resp, "24")
+        self.assertContains(resp, "128")
+        self.assertContains(resp, "&lt;2s")
+
+    def test_the_panel_says_it_is_live(self):
+        resp = self.page()
+        self.assertContains(resp, 'class="signin-live"')
+        self.assertContains(resp, 'class="signin-live-dot"')
+
+    def test_the_tiles_float_around_the_panel(self):
+        resp = self.page()
+        for mark in ("a", "b", "c", "d"):
+            self.assertContains(resp, f"signin-tile signin-tile-{mark}")
+
+    def test_the_three_points_are_kept(self):
+        resp = self.page()
+        self.assertContains(resp, "signin-points")
+        self.assertContains(resp, "Live preview on every screen")
+        self.assertContains(resp, "Emergency alerts that push at once")
+        self.assertContains(resp, "Set times, layouts and notice sets")
+
+    def test_the_form_says_welcome_back(self):
+        resp = self.page()
+        self.assertContains(resp, 'class="signin-title"')
+        self.assertContains(resp, "Welcome back")
+
+    def test_the_sign_up_link_is_next_to_the_greeting(self):
+        """The old page had "No account yet? Create one" under the card.
+        Now the link sits in the line under the greeting."""
+        resp = self.page()
+        self.assertContains(resp, "Sign in to your account.")
+        self.assertContains(resp, 'class="signin-sub"')
+
+    def test_the_divider_has_a_label(self):
+        resp = self.page()
+        self.assertContains(resp, "auth-divider")
+        self.assertContains(resp, "Other sign-in options")
+
+    def test_the_captions_are_shown_under_the_buttons(self):
+        """A circle with a mark in it says nothing to a person who does not
+        know the marks, so the name is written underneath as well."""
+        resp = self.page()
+        self.assertContains(resp, 'class="social-caption"')
+
+    def test_only_the_sign_in_page_gets_the_new_design(self):
+        """The other ten pages share the same base template. They must keep
+        the plain panel, or the sign-in change would spread everywhere."""
+        resp = self.client.get(reverse("register"))
+        self.assertNotContains(resp, "signin-scene")
+        self.assertNotContains(resp, "signin-panel")
+
+    def test_the_new_design_is_scoped_to_the_sign_in_page(self):
+        """The rules that touch the shared containers are scoped.
+
+        The other ten auth pages use the same .auth-art, .auth-form and
+        .auth-card. A new rule that changed those without the scope would
+        change all ten pages as well, so each of them has to carry the
+        :has(.signin-scene) guard.
+        """
+        css = self.css()
+        for selector in (".auth:has(.signin-scene) .auth-art {",
+                         ".auth:has(.signin-scene) .auth-form {",
+                         ".auth:has(.signin-scene) .auth-card {",
+                         ".auth:has(.signin-scene) .auth-box {"):
+            self.assertIn(selector, css)
+
+    def test_the_canvas_pieces_are_styled(self):
+        """Each piece of the canvas has its own rule."""
+        css = self.css()
+        for rule in (".signin-scene {", ".signin-grid {", ".signin-orb {",
+                     ".signin-orb-a {", ".signin-orb-b {", ".signin-panel {",
+                     ".signin-spark {", ".signin-tile {"):
+            self.assertIn(rule, css)
+
+    def test_the_motion_is_turned_off_for_people_who_ask_for_it(self):
+        css = self.css()
+        self.assertIn("prefers-reduced-motion: reduce", css)
+        self.assertIn("animation: none !important;", css)
+
+    def test_the_dark_canvas_does_not_depend_on_the_theme(self):
+        """The canvas is dark in both themes: it is a picture of a dark
+        room, and the light theme must not bleach it."""
+        css = self.css()
+        self.assertIn(".auth:has(.signin-scene) .auth-art {", css)
+        self.assertIn("background: #0b0d0f;", css)
+
+
 class DashboardLayoutTests(MediaRootMixin, TestCase):
     """The dashboard fills the whole content area instead of stopping at a
     fixed width and leaving a gutter on the right."""
@@ -4164,7 +4284,7 @@ class SocialSignInTests(MediaRootMixin, TestCase):
         """The word between the two ways of signing in is translated."""
         with self.pretend_set_up("google"):
             page = self.client.get(reverse("login"), headers={"accept-language": "bn"})
-        self.assertContains(page, "অথবা")
+        self.assertContains(page, "সাইন ইনের অন্য উপায়")
 
     def test_the_provider_addresses_are_the_documented_ones(self):
         """The addresses to register with each provider must not drift."""

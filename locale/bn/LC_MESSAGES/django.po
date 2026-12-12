@@ -1657,7 +1657,7 @@ msgstr "জরুরি সতর্কবার্তার পুশ নোট
 
 #: boards/templates/boards/auth_base.html:26
 msgid "Set times, layouts and notice sets"
-msgstr ""
+msgstr "সময়, লেআউট এবং নোটিশ সেট ঠিক করুন"
 
 #: boards/templates/boards/auth_base.html:42
 #: boards/templates/boards/login.html:29
@@ -5272,6 +5272,54 @@ msgstr "আপনি এখন %(provider)s থেকে একটি নতু�
 #, python-format
 msgid "You are about to sign in using a third-party account from %(provider)s."
 msgstr "আপনি এখন %(provider)s থেকে একটি তৃতীয় পক্ষের অ্যাকাউন্ট ব্যবহার করে সাইন ইন করতে চলেছেন।"
+
+#: boards/templates/boards/login.html:16
+msgid "Welcome back"
+msgstr "আবার স্বাগতম"
+
+#: boards/templates/boards/login.html:18
+msgid "Sign in to your account."
+msgstr "আপনার অ্যাকাউন্টে সাইন ইন করুন।"
+
+#: boards/templates/boards/login.html:19
+msgid "Sign up"
+msgstr "সাইন আপ করুন"
+
+#: boards/templates/boards/login.html:59
+msgid "Other sign-in options"
+msgstr "সাইন ইনের অন্য উপায়"
+
+#: boards/templates/boards/login.html:74
+msgid "Passkey"
+msgstr "পাসকি"
+
+#: boards/templates/boards/_signin_art.html:21
+msgid "Live on every screen"
+msgstr "প্রতিটি স্ক্রিনে সরাসরি"
+
+#: boards/templates/boards/_signin_art.html:33
+msgid "Right now"
+msgstr "এই মুহূর্তে"
+
+#: boards/templates/boards/_signin_art.html:36
+msgid "Live"
+msgstr "সরাসরি"
+
+#: boards/templates/boards/_signin_art.html:46
+msgid "Notices published"
+msgstr "প্রকাশিত নোটিশ"
+
+#: boards/templates/boards/_signin_art.html:50
+msgid "To go live"
+msgstr "চালু হতে সময়"
+
+#: boards/templates/boards/_signin_art.html:23
+msgid ""
+"Upload a notice, choose a layout, and every board picks up the change in "
+"seconds."
+msgstr ""
+"একটি নোটিশ আপলোড করুন, লেআউট বেছে নিন, আর কয়েক সেকেন্ডের মধ্যেই প্রতিটি বোর্ড "
+"পরিবর্তনটি দেখাবে।"
 
 #~ msgid ""
 #~ "Covers the whole screen in red until you switch it off. You can also "

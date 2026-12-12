@@ -117,9 +117,11 @@
       {% block content %}{% endblock %}
     </main>
 
-    {# The status band: a narrow strip along the bottom of the shell. It says
-       who is signed in, what role they have, and what time it is — the small
-       things you want without hunting for them. #}
+    {% comment %}
+    The status band: a narrow strip along the bottom of the shell. It says
+    who is signed in, what role they have, and what time it is — the small
+    things you want without hunting for them.
+    {% endcomment %}
     <footer class="status-band" role="contentinfo">
       <ul class="status-band-meta">
         <li>{% icon "user" "sm" %} <span>{{ user.get_full_name|default:user.get_username }}</span></li>

@@ -16,6 +16,7 @@
 {% include "boards/_icons.html" %}
 <div class="auth">
   <div class="auth-art">
+    {% block auth_art %}
     <div class="row"><span class="brand-mark">{% icon "monitor" %}</span><strong>Notice Board</strong></div>
     <div>
       <h2>{% translate "Every screen in your office, updated from one place." %}</h2>
@@ -27,6 +28,7 @@
       </ul>
     </div>
     <span class="small auth-copy">© {% now "Y" %}</span>
+    {% endblock %}
   </div>
   <div class="auth-form">
     <div class="auth-box">
