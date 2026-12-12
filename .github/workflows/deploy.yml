@@ -142,7 +142,10 @@ jobs:
     name: Deploy to the Ubuntu server
     needs: [lint, django-checks, test]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
+    # Only on main, and only once the server details are filled in. Before
+    # that the job skips itself rather than failing on a missing secret, so
+    # the checks still run and the branch stays green.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != '' && vars.DEPLOY_PATH != ''
     environment:
       name: production
       url: https://noticeboard.cc.cd
@@ -156,7 +159,7 @@ jobs:
           chmod 700 ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Sync the code to the server
         run: |
@@ -176,16 +179,16 @@ jobs:
             --exclude '*.log' \
             --exclude '__pycache__/' \
             --exclude '.DS_Store' \
-            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}"
+            ./ "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:${{ vars.DEPLOY_PATH }}"
 
       - name: Run the deploy script on the server
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "bash '${{ secrets.DEPLOY_PATH }}/deploy/deploy.sh' '${{ secrets.DEPLOY_PATH }}'"
+          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
+            "bash '${{ vars.DEPLOY_PATH }}/deploy/deploy.sh' '${{ vars.DEPLOY_PATH }}'"
 
       - name: Smoke test
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
             "curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --unix-socket /run/noticeboard.sock http://noticeboard.cc.cd/ || true"
 
       - name: Smoke test over the public address
@@ -205,5 +208,5 @@ jobs:
       - name: The service is running
         if: always()
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
             "systemctl is-active noticeboard.socket; systemctl is-active noticeboard; sudo journalctl -u noticeboard --no-pager -n 20 || true"

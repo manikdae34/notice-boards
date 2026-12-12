@@ -88,20 +88,38 @@ server.
 
 ---
 
-## Part 1 — GitHub secrets
+## Part 1 — GitHub settings
+
+Two places to go: **Actions** for the key, **Environments** for the reviewer.
+Neither one is a secret except the key itself.
+
+### The variables
 
 Open the repository on GitHub:
-**Settings → Secrets and variables → Actions → New repository secret**.
+**Settings → Secrets and variables → Actions → New repository variable**.
 
-Add these five:
+Add these three:
 
 | Name | Value |
 |---|---|
 | `DEPLOY_HOST` | `117.55.237.32` |
 | `DEPLOY_USER` | `sarker` |
-| `DEPLOY_SSH_KEY` | the private key for the deploy user (see 2.1) |
 | `DEPLOY_PATH` | `/home/sarker/notice-boards` |
-| `DJANGO_SECRET_KEY` | *not used by the pipeline — the server's own `.env` holds it* |
+
+These three are **variables**, not secrets: the host, the user name and the
+directory are not secret, and a variable can be read by the workflow's own
+`if:` condition. That is what lets the deploy job skip itself cleanly until
+they are filled in, instead of failing on a missing secret.
+
+### The secret
+
+**Settings → Secrets and variables → Actions → New repository secret**.
+
+| Name | Value |
+|---|---|
+| `DEPLOY_SSH_KEY` | the private key for the deploy user (see 2.1) |
+
+This one *is* a secret, because it is the key that opens the server.
 
 > The secrets in the server's `.env` file (database password, mail password,
 > OAuth secrets) are **never** sent by the pipeline. They stay on the server.
@@ -496,6 +514,7 @@ Open the workflow run on GitHub and read the failing step.
 
 | What you see | What it means | What to do |
 |---|---|---|
+| The deploy job is **skipped** | `DEPLOY_HOST` or `DEPLOY_PATH` is not set as a repository variable | Check Part 1 |
 | `Permission denied (publickey)` | The `DEPLOY_SSH_KEY` secret is wrong or the public key is not on the server | Check 2.1 |
 | `Host key verification failed` | The server's host key changed | Delete the old line from `~/.ssh/known_hosts` on the runner and re-run |
 | `sudo: a password is required` | The sudoers rule is missing or wrong | Check 2.2 |
@@ -653,5 +672,5 @@ Keep them in step, then `sudo nginx -t && sudo systemctl reload nginx`.
 - [ ] The Bangla version works (switch the language with the button in the
       header; the choice is kept in a cookie, so there is no `/bn/` address)
 - [ ] A passkey can be created and used
-- [ ] The five GitHub secrets are set
+- [ ] The three GitHub variables and the one secret are set
 - [ ] The backup timer is enabled
