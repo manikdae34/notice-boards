@@ -667,6 +667,21 @@
       if (!document.hidden && Date.now() - last > 30000) refresh();
     });
   }
+
+  /* ---------- status band: the clock in the strip along the bottom ---------- */
+  const clock = $("[data-status-clock]");
+  if (clock) {
+    const pad = (n) => (n < 10 ? "0" : "") + n;
+    const tick = () => {
+      const now = new Date();
+      clock.textContent = pad(now.getHours()) + ":" + pad(now.getMinutes());
+      clock.setAttribute("datetime", now.toISOString());
+    };
+    tick();
+    // Once a minute is enough: the clock shows the hour and the minute, so a
+    // faster tick would only repaint the same text.
+    setInterval(tick, 30000);
+  }
 })();
 
 /* Re-open a dialog after a failed submit so the errors are visible. */

@@ -427,6 +427,10 @@ msgstr "অ্যাডমিন"
 msgid "Editor"
 msgstr "এডিটর"
 
+#: boards/templates/boards/base.html:126
+msgid "Member"
+msgstr "সদস্য"
+
 #: boards/models.py:189
 msgid "role"
 msgstr "ভূমিকা"

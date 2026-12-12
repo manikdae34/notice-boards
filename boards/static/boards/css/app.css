@@ -164,7 +164,7 @@ p { margin: 0 0 .75rem; }
 .skip-link:focus { top: 12px; text-decoration: none; }
 
 /* ---------- shell & sidebar ---------- */
-:root { --sidebar-w: 256px; --rail-w: 76px; }
+:root { --sidebar-w: 256px; --rail-w: 76px; --status-band-h: 34px; }
 .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns .22s ease; }
 /* The sidebar is a deep charcoal panel, the same warm grey foodOnline uses
    for its headings, rather than a flat block of colour. */
@@ -339,7 +339,9 @@ p { margin: 0 0 .75rem; }
 /* The content fills the space beside the sidebar. Capping it used to leave a
    dead gutter on wide screens, which made the app look like a web page in a
    window rather than a dashboard. */
-.main { min-width: 0; padding: 28px 36px 96px; width: 100%; }
+/* The page reserves room at the bottom for the floating save bar and for the
+   status band that sits under it. */
+.main { min-width: 0; padding: 28px 36px calc(48px + var(--status-band-h)); width: 100%; }
 /* Grid and flex children default to min-width:auto, which lets wide tables and
    long words push the whole page sideways. Every layout child may shrink. */
 .main > *, .grid > *, .stack > *, .editor-layout > *, .editor-side > *, .card { min-width: 0; }
@@ -350,6 +352,70 @@ p { margin: 0 0 .75rem; }
 .page-head p { margin: 6px 0 0; color: var(--muted); font-size: .92rem; }
 .page-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .crumb { font-size: .85rem; color: var(--muted); margin-bottom: 6px; display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---------- status band: the narrow strip along the bottom ---------- */
+/* It sits at the foot of the content column and never scrolls away, so the
+   clock, the name and the role are always one glance away. It is deliberately
+   thin: a status line, not a second footer with columns of links in it. */
+.status-band {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  /* The height is a token, not a guess: the floating save bar and the page's
+     bottom padding both read it, so the three can never drift apart. */
+  height: var(--status-band-h);
+  margin-top: auto;
+  padding: 0 36px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  font-size: .75rem;
+  color: var(--muted);
+}
+/* The facts sit in one quiet panel, divided into cells like a status readout. */
+.status-band-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+.status-band-meta li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.status-band-meta li + li { border-left: 1px solid var(--border); }
+.status-band-meta .icon { flex: none; width: 13px; height: 13px; color: var(--faint); }
+.status-band-note {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-band-note a { color: var(--muted); }
+.status-band-note a:hover { color: var(--primary); }
+.status-band-note a:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+/* On a phone there is no room for both halves, so the note goes and the
+   readout keeps the date and the clock. */
+@media (max-width: 900px) {
+  .status-band { padding: 4px 16px; }
+  .status-band-note { display: none; }
+  .status-band-meta li:first-child span { display: none; }
+}
+@media print { .status-band { display: none; } }
 
 .sidebar-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 45; opacity: 0; transition: opacity .2s; }
 .shell.nav-open .sidebar-backdrop { opacity: 1; }
@@ -364,7 +430,7 @@ p { margin: 0 0 .75rem; }
   .topbar-search kbd { display: none; }
   .topbar-user-text { display: none; }
   .lang-switch-top { display: none; }
-  .main { padding: 20px 16px 40px; }
+  .main { padding: 20px 16px calc(28px + var(--status-band-h)); }
 }
 @media (min-width: 901px) { .sidebar-backdrop { display: none; } }
 /* On a narrow desktop the header runs out of room: the name goes first, then
@@ -539,8 +605,9 @@ a:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visi
 .form-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 16px 20px; border-top: 1px solid var(--border); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
 /* The save bar sticks to the bottom of the window while the form is long. It
    floats over the page, so the page reserves room for it underneath — that way
-   the bar never sits on top of the last card of the form. */
-.sticky-actions { position: sticky; bottom: 0; z-index: 5; box-shadow: 0 -10px 24px -14px rgba(16, 24, 40, .3); }
+   the bar never sits on top of the last card of the form. It stops just
+   above the status band, so the two never overlap. */
+.sticky-actions { position: sticky; bottom: var(--status-band-h); z-index: 5; box-shadow: 0 -10px 24px -14px rgba(16, 24, 40, .3); }
 .sticky-actions .form-actions { border-radius: var(--radius); border: 1px solid var(--border); }
 @media (max-width: 700px) {
   /* The save bar keeps both buttons reachable with a thumb; destructive

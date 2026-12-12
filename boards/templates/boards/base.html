@@ -116,6 +116,23 @@
     <main class="main" id="main" tabindex="-1">
       {% block content %}{% endblock %}
     </main>
+
+    {# The status band: a narrow strip along the bottom of the shell. It says
+       who is signed in, what role they have, and what time it is — the small
+       things you want without hunting for them. #}
+    <footer class="status-band" role="contentinfo">
+      <ul class="status-band-meta">
+        <li>{% icon "user" "sm" %} <span>{{ user.get_full_name|default:user.get_username }}</span></li>
+        <li>{% if user.is_superuser %}{% translate "Platform admin" %}{% elif role == "admin" %}{% translate "Admin" %}{% elif role == "editor" %}{% translate "Editor" %}{% else %}{% translate "Member" %}{% endif %}</li>
+        <li><time datetime="{% now 'Y-m-d' %}">{% now "d/m/Y" %}</time></li>
+        <li><time data-status-clock datetime="{% now 'c' %}">{% now "H:i" %}</time></li>
+      </ul>
+      <p class="status-band-note">
+        &copy; {% now "Y" %} {{ organization.name|default:"Notice Board" }}
+        {% if organization %}<span aria-hidden="true">&middot;</span> <a href="{% url 'account' %}">{% translate "My account" %}</a>{% endif %}
+        <span aria-hidden="true">&middot;</span> <a href="{% url 'dashboard' %}">{% translate "Dashboard" %}</a>
+      </p>
+    </footer>
   </div>
 </div>
 
