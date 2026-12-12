@@ -86,10 +86,11 @@ server.
 
 **The database is never reset.** `migrate` only ever adds what is missing.
 
-**The server has no git history.** The `rsync` step excludes `.git`, so what
-lives in `/home/sarker/notice-boards` is a plain copy of the repository, not a
-clone. That is why Part 3 says to roll back by copying an older commit across
-rather than by running `git checkout` on the server.
+**The server is a git clone, but the pipeline does not use it.** The workflow
+copies the code with `rsync` and excludes `.git`, so the pipeline overwrites
+the working files without touching the server's git history. The server's
+`git pull` (Part 3) is the *manual* path; the pipeline's `rsync` is the
+automatic one. Both end up with the same files — only the history differs.
 
 ---
 
@@ -150,7 +151,7 @@ of this guide (Part 6) is the same list in a shorter form.
 | 2.3 | The system packages | the server |
 | 2.4 | The PostgreSQL user and database | the server |
 | 2.5 | The DNS record | your DNS provider |
-| 2.6 | The app directory and the code | both |
+| 2.6 | The app directory and the code | the server |
 | 2.7 | The environment file | the server |
 | 2.8 | The first deploy | the server |
 | 2.9 | An admin account | the server |
@@ -389,50 +390,64 @@ a name that does not resolve to this server.**
 
 ### 2.6 The app directory and the code
 
-The directory has to exist and belong to `sarker` before anything is copied
-into it:
+The server gets the code with `git clone`, so the directory is a real
+working copy with its history. That is what makes `git pull` the normal
+way to update it (Part 3).
 
 ```bash
 ssh cone
-mkdir -p /home/sarker/notice-boards
-mkdir -p /home/sarker/notice-boards/{media,staticfiles,backups,logs}
-cd /home/sarker/notice-boards
+cd /home/sarker
+git clone git@github.com:manikdae34/notice-boards.git
+cd notice-boards
 ```
 
-Now copy the code there. **Run this from your own machine**, not on the
-server — `rsync` copies *from* your machine *to* the server:
+> **The clone needs a key that GitHub accepts.** `git@github.com:...` means
+> SSH to GitHub, and GitHub checks your key against your account. Your
+> personal `~/.ssh/id_ed25519` is already registered with GitHub, so it
+> works. If the clone hangs or says `Permission denied (publickey)`, the
+> key GitHub is using is not the one you think — check with
+> `ssh -T git@github.com` (it should say `Hi <your-name>!`).
+
+> **If the directory already exists,** `git clone` will refuse with
+> `destination path 'notice-boards' already exists`. That means the code is
+> already there — skip the clone and just pull (Part 3). If you are starting
+> from scratch and want a clean copy:
+>
+> ```bash
+> cd /home/sarker
+> mv notice-boards notice-boards.old
+> git clone git@github.com:manikdae34/notice-boards.git
+> ```
+>
+> Do **not** delete the old directory until the new one works — the old one
+> holds the `.env` file and the uploaded media, neither of which is in the
+> repository.
+
+Make the runtime folders. They hold the uploads and the collected static
+files, and they are **not** in the repository:
 
 ```bash
-rsync -avz --delete \
-  -e "ssh -i ~/.ssh/noticeboard_deploy" \
-  --exclude '.git/' \
-  --exclude '.github/' \
-  --exclude 'env/' \
-  --exclude '.venv/' \
-  --exclude '.env' \
-  --exclude 'db.sqlite3' \
-  --exclude 'media/' \
-  --exclude 'staticfiles/' \
-  --exclude 'backups/' \
-  --exclude 'logs/' \
-  --exclude '__pycache__/' \
-  --exclude '.DS_Store' \
-  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
+mkdir -p /home/sarker/notice-boards/{media,staticfiles,backups,logs}
 ```
 
-> **The `--exclude` list is the important part.** It keeps the server's
-> `.env` (the secrets), the database file, the uploaded media and the
-> virtualenv untouched. `--delete` removes files on the server that are no
-> longer in the repository — that is what keeps a renamed file from
-> lingering — but only for the paths that are *not* excluded. **Do not remove
-> the `.env` or `media/` excludes.** Without them, one deploy would delete
-> the site's secrets and every uploaded image.
+Check that the clone landed:
 
-`git clone` would also work for the very first copy, but the pipeline uses
-`rsync` and does not send `.git`, so the two paths drift apart. Use `rsync`
-for the first copy too, and then keep using it (Part 3).
+```bash
+ssh cone "ls /home/sarker/notice-boards"
+```
 
-Check that it landed:
+You should see `manage.py`, `requirements.txt`, `boards/`, `config/`,
+`deploy/`, `locale/` and `scripts/`.
+
+> **The pipeline copies the code a different way.** The GitHub workflow uses
+> `rsync` and excludes `.git`, so a pipeline deploy leaves the server's git
+> history alone — it just overwrites the working files. That means the
+> server's copy and the pipeline's copy can drift: after a pipeline deploy
+> the working tree on the server is clean (the files match the commit that
+> was deployed) but its `git log` shows the commit that was pushed. If that
+> ever confuses you, `git reset --hard origin/main` on the server puts the
+> history and the files back in step. Nothing on the server depends on the
+> history — only the files matter.
 
 ```bash
 ssh cone "ls /home/sarker/notice-boards"
@@ -703,50 +718,45 @@ set up a reviewer in Part 1.
 
 ### By hand
 
-The same two steps the pipeline does, run by hand. **From your own machine**,
-copy the code across:
+Two steps on the server: pull the code, then run the deploy script.
 
 ```bash
-rsync -avz --delete \
-  -e "ssh -i ~/.ssh/noticeboard_deploy" \
-  --exclude '.git/' \
-  --exclude '.github/' \
-  --exclude 'env/' \
-  --exclude '.venv/' \
-  --exclude '.env' \
-  --exclude 'db.sqlite3' \
-  --exclude 'media/' \
-  --exclude 'staticfiles/' \
-  --exclude 'backups/' \
-  --exclude 'logs/' \
-  --exclude '__pycache__/' \
-  --exclude '.DS_Store' \
-  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
-```
-
-Then run the deploy script on the server:
-
-```bash
-ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
-```
-
-Or, if you want to watch each step, do it in two:
-
-```bash
-rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
-  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
-  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
-  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
-  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
-
 ssh cone
 cd /home/sarker/notice-boards
+git pull origin main
 bash deploy/deploy.sh /home/sarker/notice-boards
 ```
 
-> **Do not run `git pull` on the server.** The pipeline's `rsync` step
-> excludes `.git`, so the server's copy has no history. There is nothing to
-> pull. Use `rsync` from your machine, the same way the pipeline does.
+Or in one line from your own machine:
+
+```bash
+ssh cone "cd /home/sarker/notice-boards && git pull origin main && bash deploy/deploy.sh /home/sarker/notice-boards"
+```
+
+To watch each step of the script, run it on its own:
+
+```bash
+ssh cone
+cd /home/sarker/notice-boards
+git pull origin main
+bash deploy/deploy.sh /home/sarker/notice-boards
+```
+
+> **`git pull` is safe here.** The `.env` file, the database, the uploaded
+> media and the virtualenv are all in `.gitignore`, so git leaves them alone.
+> Check what is ignored before you pull:
+>
+> ```bash
+> cd /home/sarker/notice-boards
+> git status --short          # should be empty
+> ```
+>
+> If it lists changes to files you did not edit, something on the server has
+> been changed by hand. Look at them before pulling over the top:
+>
+> ```bash
+> git diff
+> ```
 
 > **One deploy at a time.** The pipeline sets
 > `concurrency: {group: noticeboard-deploy}` so two deploys never run against
@@ -756,18 +766,15 @@ bash deploy/deploy.sh /home/sarker/notice-boards
 
 ### Rolling back
 
-Roll back by checking out the older commit **on your own machine**, copying
-that code across, and running the deploy script again:
+Roll back on the server, by checking out the older commit and running the
+deploy script again:
 
 ```bash
+ssh cone
+cd /home/sarker/notice-boards
 git log --oneline -5                       # find the commit before the bad one
 git checkout <that commit>
-rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
-  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
-  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
-  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
-  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
-ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
+bash deploy/deploy.sh /home/sarker/notice-boards
 ```
 
 **Read this before rolling back a release that had migrations.** `migrate` only
@@ -778,14 +785,24 @@ working, but the honest fix is to restore a database backup (see Part 4).
 To go back to the tip later:
 
 ```bash
+ssh cone
+cd /home/sarker/notice-boards
 git checkout main
-rsync -avz --delete -e "ssh -i ~/.ssh/noticeboard_deploy" \
-  --exclude '.git/' --exclude 'env/' --exclude '.venv/' --exclude '.env' \
-  --exclude 'db.sqlite3' --exclude 'media/' --exclude 'staticfiles/' \
-  --exclude 'backups/' --exclude 'logs/' --exclude '__pycache__/' \
-  ./ sarker@117.55.237.32:/home/sarker/notice-boards/
-ssh cone "cd /home/sarker/notice-boards && bash deploy/deploy.sh /home/sarker/notice-boards"
+bash deploy/deploy.sh /home/sarker/notice-boards
 ```
+
+> `git checkout <commit>` puts the server in a **detached HEAD** state — it is
+> no longer on a branch. That is fine while the older commit is running, but
+> `git pull` will not work there. `git checkout main` (above) puts it back.
+>
+> If you want the old commit without leaving the branch, use a tag instead:
+>
+> ```bash
+> git tag rollback-2026-01-01 <that commit>
+> git checkout rollback-2026-01-01
+> ```
+>
+> and later `git checkout main && git tag -d rollback-2026-01-01`.
 
 ---
 
@@ -1057,7 +1074,8 @@ The order matters: each step depends on the one before it.
 - [ ] PostgreSQL has the `noticeboard` user and database (2.4)
 - [ ] The sudoers rule is in place (2.2) — `ls -la /etc/sudoers.d/noticeboard-deploy`
       shows `-r--r-----`
-- [ ] The code is in `/home/sarker/notice-boards` (2.6)
+- [ ] The code is in `/home/sarker/notice-boards`, cloned from GitHub (2.6)
+- [ ] `git status --short` on the server shows nothing to commit
 - [ ] `.env` is filled in and is mode `600`
 - [ ] `DJANGO_BEHIND_PROXY=1` is in `.env`
 - [ ] `env/bin/python manage.py check` prints no errors
