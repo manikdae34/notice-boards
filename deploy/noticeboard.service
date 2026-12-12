@@ -16,13 +16,19 @@ EnvironmentFile=-/home/sarker/notice-boards/.env
 ExecStart=/home/sarker/notice-boards/env/bin/gunicorn \
           --access-logfile - \
           --error-logfile - \
-          --workers 3 \
+          --workers 1 \
           --timeout 120 \
           --graceful-timeout 30 \
           --forwarded-allow-ips="*" \
           --bind unix:/run/noticeboard.sock \
           config.wsgi:application
 
+# --workers 1: the server has 1 GB of RAM. Each worker is a separate process
+#   with its own copy of the app, and gunicorn's usual advice of 2*CPU+1
+#   workers would not fit. One worker is enough for a notice board: the pages
+#   are light. The one thing worth knowing is that uploading a profile photo
+#   makes Pillow decode the image inside the request, which briefly needs
+#   another 50-80 MB. Raise this when the server gets more memory.
 # --timeout 120: notice board videos and images can be large, and uploading
 #   one can outlast gunicorn's 30s default.
 # --forwarded-allow-ips="*": requests arrive over a unix socket, which has no

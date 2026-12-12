@@ -22,7 +22,7 @@ updated afterwards.
         |
         |  unix socket  /run/noticeboard.sock
         v
-    gunicorn  (3 workers, systemd: noticeboard.service)
+    gunicorn  (1 worker, systemd: noticeboard.service)
         |
         +---> PostgreSQL          (database)
         +---> /home/sarker/notice-boards/media/    (uploaded images and videos)
@@ -137,6 +137,15 @@ Add yourself. Every deploy then waits for your approval.
 
 ### 2.1 The deploy SSH key
 
+> **Generate the key on your own machine, not on the server.**
+>
+> The pair has two halves. The **public** half (`*.pub`) is a lock; the
+> **private** half is the key that opens it. GitHub Actions needs the private
+> half in order to log into the server, so it is the private half that goes
+> into GitHub — and the private half must never live on the server. If you
+> generate the pair on the server, you end up copying the private key off the
+> server by hand, and the server then holds a key that can log into itself.
+
 On your own machine:
 
 ```bash
@@ -159,6 +168,12 @@ cat ~/.ssh/noticeboard_deploy
 
 Keep the `~` part out of the secret: paste only the `-----BEGIN OPENSSH PRIVATE
 KEY-----` block.
+
+Check that the pair worked before wiring it into GitHub:
+
+```bash
+ssh -i ~/.ssh/noticeboard_deploy sarker@117.55.237.32 "echo it works"
+```
 
 ### 2.2 Passwordless sudo
 
@@ -486,6 +501,28 @@ sudo tail -f /var/log/nginx/error.log
 ```bash
 sudo systemctl restart noticeboard
 ```
+
+### The server running out of memory
+
+The server has **1 GB of RAM**, and it already hosts several other sites. So
+gunicorn runs with **one worker** (`deploy/noticeboard.service`). Each worker is
+a separate process with its own copy of the app, and gunicorn's usual advice of
+`2 * CPU + 1` workers would not fit in that memory.
+
+If the site feels slow with more than one person on it at once, check the memory
+before adding workers:
+
+```bash
+free -h
+ps -o pid,rss,cmd -C gunicorn      # how much each worker is holding
+```
+
+A worker that sits at 150–250 MB is normal for Django. If there is 400 MB or
+more free, raising `--workers` to `2` in `deploy/noticeboard.service` is
+reasonable — and the next deploy picks the change up, because the deploy script
+copies the unit file onto the server and restarts the service.
+
+If the machine is already swapping, the answer is more memory, not more workers.
 
 ### The disk filling up
 
