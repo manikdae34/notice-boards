@@ -20,8 +20,6 @@ from .layouts import LAYOUTS, zone_count
 from .models import (AccountActivation, AlertEvent, Asset, Board, Membership, Organization, Playlist,
                      PlaylistItem, RegistrationRequest)
 
-TMP_MEDIA = tempfile.mkdtemp()
-
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
        b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
 
@@ -32,14 +30,50 @@ REAL_PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x04\x00\x00\x00\x0
             b"\x88K\x00\x00\x00\x00IEND\xaeB`\x82")
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA)
-class NoticeBoardTests(TestCase):
+class MediaRootMixin:
+    """Give every test its own empty folder for uploaded files.
+
+    Uploads go to a temporary folder rather than to the project's own media
+    folder, so a test never touches real files.
+
+    The folder is emptied before each test. Without that, one test's upload
+    is still lying on disk when the next test runs, and Django renames the
+    next upload to avoid overwriting it ("me.png" becomes "me_a1B2c3.png").
+    A test that then saves a photo, deletes the person and checks that the
+    file is gone would be looking at the wrong name, and would fail for no
+    real reason.
+
+    The work is done in ``_pre_setup`` and ``_post_teardown`` rather than in
+    ``setUp`` and ``tearDown``: Django calls those around every test, while
+    ``setUp`` belongs to the test class itself and is not always chained.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.media_root = tempfile.mkdtemp(prefix="noticeboard-media-")
+
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
-        shutil.rmtree(TMP_MEDIA, ignore_errors=True)
+        shutil.rmtree(cls.media_root, ignore_errors=True)
 
+    def _pre_setup(self):
+        super()._pre_setup()
+        # An empty folder for this test, and MEDIA_ROOT pointing at it.
+        shutil.rmtree(self.media_root, ignore_errors=True)
+        Path(self.media_root).mkdir(parents=True, exist_ok=True)
+        self._media_root_override = override_settings(MEDIA_ROOT=self.media_root)
+        self._media_root_override.enable()
+
+    def _post_teardown(self):
+        self._media_root_override.disable()
+        super()._post_teardown()
+
+
+class NoticeBoardTests(MediaRootMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.org = Organization.objects.create(name="Org A")
         self.user = get_user_model().objects.create_user("boss", "", "pw-12345-long")
         Membership.objects.create(user=self.user, organization=self.org, role="admin")
@@ -531,8 +565,7 @@ class NoticeBoardTests(TestCase):
         self.assertEqual(data["org"]["colors"]["screen_bg"], "#333333")
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA)
-class MultiOrganizationTests(TestCase):
+class MultiOrganizationTests(MediaRootMixin, TestCase):
     """Tenancy isolation, roles and member management."""
 
     def setUp(self):
@@ -880,8 +913,8 @@ class MultiOrganizationTests(TestCase):
         self.assertTrue(Membership.objects.filter(user__username="editor", role="editor").exists())
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA, PASSWORD_RESET_MAX_PER_EMAIL=3, PASSWORD_RESET_MAX_PER_IP=10)
-class PasswordResetTests(TestCase):
+@override_settings(PASSWORD_RESET_MAX_PER_EMAIL=3, PASSWORD_RESET_MAX_PER_IP=10)
+class PasswordResetTests(MediaRootMixin, TestCase):
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
@@ -1002,7 +1035,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(self.user.email, "x@example.com")
 
 
-class EmailLoginTests(TestCase):
+class EmailLoginTests(MediaRootMixin, TestCase):
     def setUp(self):
         self.org = Organization.objects.create(name="Org A")
         User = get_user_model()
@@ -1091,8 +1124,8 @@ class FailingEmailBackend:
         raise ConnectionRefusedError("mail server unreachable")
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA, NOTICEBOARD_ALERT_EMAIL_ASYNC=False, NOTICEBOARD_SITE_URL="https://notice.example")
-class AlertEmailTests(TestCase):
+@override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False, NOTICEBOARD_SITE_URL="https://notice.example")
+class AlertEmailTests(MediaRootMixin, TestCase):
     def setUp(self):
         User = get_user_model()
         self.org = Organization.objects.create(name="Org A", alert_email_enabled=True)
@@ -1266,9 +1299,9 @@ class AlertEmailTests(TestCase):
         self.assertEqual(self.client.session["nb_org_id"], other.pk)
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA, NOTICEBOARD_ALERT_EMAIL_ASYNC=False, NOTICEBOARD_SITE_URL="https://notice.example",
+@override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False, NOTICEBOARD_SITE_URL="https://notice.example",
                    SMS_BACKEND="locmem", SMS_DEFAULT_COUNTRY_CODE="880", SMS_MAX_PER_ALERT=50)
-class AlertSmsTests(TestCase):
+class AlertSmsTests(MediaRootMixin, TestCase):
     def setUp(self):
         from . import sms
         from .models import Profile
@@ -1521,7 +1554,7 @@ class AlertSmsTests(TestCase):
         self.assertEqual(Profile.phone_of(m.user), "")
 
 
-class UsernameFromEmailTests(TestCase):
+class UsernameFromEmailTests(MediaRootMixin, TestCase):
     """The username is built from the first part of the email address."""
 
     def test_takes_the_first_part_of_the_address(self):
@@ -1561,7 +1594,7 @@ class UsernameFromEmailTests(TestCase):
         self.assertEqual(username_from_email("日本@example.com"), "日本")
 
 
-class RegistrationTests(TestCase):
+class RegistrationTests(MediaRootMixin, TestCase):
     """Signing yourself up, and an admin deciding what you get to do."""
 
     def setUp(self):
@@ -1930,9 +1963,9 @@ def _browser_keys():
 VAPID_PUBLIC, VAPID_PRIVATE = _vapid_pair()
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA, NOTICEBOARD_ALERT_EMAIL_ASYNC=False, PUSH_VAPID_PUBLIC_KEY=VAPID_PUBLIC,
+@override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False, PUSH_VAPID_PUBLIC_KEY=VAPID_PUBLIC,
                    PUSH_VAPID_PRIVATE_KEY=VAPID_PRIVATE, PUSH_VAPID_SUBJECT="mailto:ops@example.com")
-class AlertPushTests(TestCase):
+class AlertPushTests(MediaRootMixin, TestCase):
     def setUp(self):
         from unittest import mock
         User = get_user_model()
@@ -2131,7 +2164,7 @@ class AlertPushTests(TestCase):
 
 # ---------------------------------------------------------------- account activation
 
-class ActivationModelTests(TestCase):
+class ActivationModelTests(MediaRootMixin, TestCase):
     """The activation row itself: codes, tries and expiry."""
 
     def setUp(self):
@@ -2224,7 +2257,7 @@ class ActivationModelTests(TestCase):
             self.assertIsNone(activation.read_activation_token(token))
 
 
-class ActivationEmailTests(TestCase):
+class ActivationEmailTests(MediaRootMixin, TestCase):
     """The email that carries the code and the link."""
 
     def setUp(self):
@@ -2281,7 +2314,7 @@ class ActivationEmailTests(TestCase):
         self.assertTrue(self.client.session.get("nb_activation_failed"))
 
 
-class EmailSslContextTests(TestCase):
+class EmailSslContextTests(MediaRootMixin, TestCase):
     """The SSL context the mail backend uses.
 
     Django builds its own context from the system's certificate store. On some
@@ -2329,7 +2362,7 @@ class EmailSslContextTests(TestCase):
         self.assertIn('"boards.mail.EmailBackend" if EMAIL_HOST else', path.read_text())
 
 
-class ActivationFlowTests(TestCase):
+class ActivationFlowTests(MediaRootMixin, TestCase):
     """The journey: sign up, prove the address, sign in."""
 
     def setUp(self):
@@ -2489,7 +2522,7 @@ class ActivationFlowTests(TestCase):
         self.assertContains(self.client.get(reverse("login")), reverse("activate"))
 
 
-class ActivationResendTests(TestCase):
+class ActivationResendTests(MediaRootMixin, TestCase):
     """Asking for a new code, and the limits on how often that is allowed."""
 
     def setUp(self):
@@ -2563,7 +2596,7 @@ class ActivationResendTests(TestCase):
         self.assertContains(page, "r**a@example.com")
 
 
-class ActivationOrgOrderTests(TestCase):
+class ActivationOrgOrderTests(MediaRootMixin, TestCase):
     """The organization is chosen after the address is proved, not before."""
 
     def setUp(self):
@@ -2625,7 +2658,7 @@ class ActivationOrgOrderTests(TestCase):
         self.assertTrue(self.client.login(username="karim", password="a-Strong-pass-123"))
 
 
-class ActivationMiddlewareTests(TestCase):
+class ActivationMiddlewareTests(MediaRootMixin, TestCase):
     """The pages that need an organization send an unactivated person to activate first."""
 
     def setUp(self):
@@ -2664,7 +2697,7 @@ class ActivationMiddlewareTests(TestCase):
         self.assertNotContains(resp, "needs activating")
 
 
-class AuthPageUITests(TestCase):
+class AuthPageUITests(MediaRootMixin, TestCase):
     """The sign-in and sign-up pages: the show/hide password button, the
     password strength meter and the layout."""
 
@@ -2746,7 +2779,7 @@ class AuthPageUITests(TestCase):
         self.assertContains(self.client.get(reverse("register")), "বাংলা")
 
 
-class DashboardLayoutTests(TestCase):
+class DashboardLayoutTests(MediaRootMixin, TestCase):
     """The dashboard fills the whole content area instead of stopping at a
     fixed width and leaving a gutter on the right."""
 
@@ -2801,7 +2834,91 @@ class DashboardLayoutTests(TestCase):
         self.assertEqual(self.page.status_code, 200)
 
 
-class ModernDesignTests(TestCase):
+class StatusBandTests(MediaRootMixin, TestCase):
+    """The narrow strip along the bottom of the shell: the signed-in person's
+    name, their role, the date and a clock that ticks."""
+
+    def setUp(self):
+        super().setUp()
+        self.org = Organization.objects.create(name="Org A")
+        self.user = get_user_model().objects.create_user(
+            "boss", "boss@example.com", "pw-12345-long", first_name="Rina")
+        Membership.objects.create(user=self.user, organization=self.org, role="admin")
+        self.client.force_login(self.user)
+
+    def css(self):
+        """The stylesheet as the browser is given it."""
+        path = Path(__file__).resolve().parent / "static" / "boards" / "css" / "app.css"
+        return path.read_text(encoding="utf-8")
+
+    def rule(self, selector):
+        """One CSS rule, with its braces and all its declarations."""
+        css = self.css()
+        start = css.index(selector + " {")
+        return css[start:css.index("}", start)]
+
+    def page(self):
+        return self.client.get(reverse("dashboard"))
+
+    def test_the_band_is_on_the_page(self):
+        resp = self.page()
+        self.assertContains(resp, 'class="status-band"')
+        self.assertContains(resp, 'role="contentinfo"')
+
+    def test_the_band_names_the_signed_in_person(self):
+        self.assertContains(self.page(), "Rina")
+
+    def test_the_band_shows_the_role(self):
+        self.assertContains(self.page(), "Admin")
+
+    def test_the_band_shows_the_date_and_the_clock(self):
+        resp = self.page()
+        self.assertContains(resp, "<time")
+        self.assertContains(resp, "data-status-clock")
+
+    def test_the_band_links_to_the_account_page(self):
+        resp = self.page()
+        self.assertContains(resp, 'href="%s"' % reverse("account"))
+
+    def test_the_band_carries_the_organization_name(self):
+        self.assertContains(self.page(), "Org A")
+
+    def test_the_band_is_narrow_and_sticks_to_the_bottom(self):
+        """It is a status line, not a second footer with columns of links in
+        it: thin, and pinned to the foot of the content column."""
+        rule = self.rule(".status-band")
+        self.assertIn("position: sticky;", rule)
+        self.assertIn("bottom: 0;", rule)
+        self.assertIn("height: var(--status-band-h);", rule)
+
+    def test_the_content_column_pushes_the_band_to_the_bottom(self):
+        """Without margin-top:auto the band would sit right under the last
+        card instead of at the foot of the page."""
+        self.assertIn("margin-top: auto;", self.rule(".status-band"))
+
+    def test_the_band_does_not_cover_the_floating_save_bar(self):
+        """Both are pinned to the bottom of the window, so the save bar has to
+        stop above the band rather than on top of it."""
+        sticky = self.rule(".sticky-actions")
+        self.assertIn("bottom: var(--status-band-h);", sticky)
+
+    def test_the_band_is_hidden_on_a_phone_and_when_printing(self):
+        css = self.css()
+        self.assertIn("@media (max-width: 900px)", css)
+        self.assertIn(".status-band-note { display: none; }", css)
+        self.assertIn("@media print { .status-band { display: none; } }", css)
+
+    def test_the_clock_is_kept_up_to_date_by_the_script(self):
+        script = (Path(__file__).resolve().parent / "static" / "boards" / "js" / "app.js")
+        self.assertIn("data-status-clock", script.read_text(encoding="utf-8"))
+
+    def test_the_band_is_not_shown_to_a_person_who_is_not_signed_in(self):
+        self.client.logout()
+        resp = self.client.get(reverse("login"))
+        self.assertNotContains(resp, "status-band")
+
+
+class ModernDesignTests(MediaRootMixin, TestCase):
     """The app wears a warm, editorial look borrowed from the owner's
     foodOnline project.
 
@@ -2868,11 +2985,20 @@ class ModernDesignTests(TestCase):
 
     def test_the_save_bar_has_room_underneath_it(self):
         """The bar floats over the page, so the page must reserve space for it,
-        otherwise it covers the last card of the form."""
+        otherwise it covers the last card of the form. The space reserved is
+        the bar's own plus the status band that sits under it."""
         main = re.search(r"\.main \{[^}]*\}", self.css_text).group(0)
-        padding = re.search(r"padding: \S+ \S+ (\d+)px", main)
+        padding = re.search(r"padding: \S+ \S+ (?:calc\()?(\d+)px", main)
         self.assertIsNotNone(padding)
-        self.assertGreaterEqual(int(padding.group(1)), 80)
+        self.assertGreaterEqual(int(padding.group(1)), 48)
+        # And the band is added on top of that.
+        self.assertIn("var(--status-band-h)", main)
+
+    def test_the_save_bar_stops_above_the_status_band(self):
+        """Both are pinned to the bottom of the window. If they were not
+        offset from each other, the bar would cover the band."""
+        sticky = re.search(r"\.sticky-actions \{[^}]*\}", self.css_text).group(0)
+        self.assertIn("bottom: var(--status-band-h);", sticky)
 
     def test_the_progress_fill_carries_the_brand_gradient(self):
         """A partly-filled bar should still look finished."""
@@ -2920,7 +3046,7 @@ class ModernDesignTests(TestCase):
         self.assertIn("Hind Siliguri", self.css_text)
 
 
-class TopBarTests(TestCase):
+class TopBarTests(MediaRootMixin, TestCase):
     """The app shell has a header bar across the top of the content area.
 
     The things that are about you — profile, alerts, theme — live in that
@@ -2971,8 +3097,7 @@ class TopBarTests(TestCase):
         self.assertIn("position: sticky", rule)
 
 
-@override_settings(MEDIA_ROOT=TMP_MEDIA)
-class AvatarTests(TestCase):
+class AvatarTests(MediaRootMixin, TestCase):
     """A person can have a real picture, and the app shows it everywhere.
 
     Without a picture they get coloured initials instead, so nobody is ever
@@ -3260,7 +3385,7 @@ class PhotoCropUITests(AvatarTests):
         self.assertIn("DataTransfer", js)  # sends the crop through the real input
 
 
-class PasskeyTests(TestCase):
+class PasskeyTests(MediaRootMixin, TestCase):
     """Signing in with a passkey (WebAuthn).
 
     The browser makes the key and allauth + ``fido2`` check the signature, so
@@ -3489,7 +3614,7 @@ class PasskeyTests(TestCase):
         self.assertIn('"residentKey": "required"', body)
 
 
-class PasskeyOriginTests(TestCase):
+class PasskeyOriginTests(MediaRootMixin, TestCase):
     """Which origins a passkey may be used from.
 
     ``fido2`` refuses every plain-http origin except ``http://localhost``,
@@ -3542,7 +3667,7 @@ class PasskeyOriginTests(TestCase):
         self.assertFalse(self.check("example.com", ""))
 
 
-class PasskeyHostTests(TestCase):
+class PasskeyHostTests(MediaRootMixin, TestCase):
     """The relying-party id is the site's host, taken off properly."""
 
     def test_the_host_is_taken_off_without_its_port(self):
@@ -3571,7 +3696,7 @@ class PasskeyHostTests(TestCase):
         self.assertEqual(entity["id"], "testserver")
 
 
-class PasskeySignInTests(TestCase):
+class PasskeySignInTests(MediaRootMixin, TestCase):
     """Signing in with a passkey, from start to finish.
 
     A real key is made with ``fido2``, registered the way the browser would
@@ -3738,7 +3863,7 @@ class PasskeySignInTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
 
-class AllauthWiringTests(TestCase):
+class AllauthWiringTests(MediaRootMixin, TestCase):
     """The app is wired up to django-allauth."""
     def test_allauth_is_installed(self):
         self.assertIn("allauth", settings.INSTALLED_APPS)
@@ -3773,7 +3898,7 @@ class AllauthWiringTests(TestCase):
         self.assertNotContains(page, 'name="username"')
 
 
-class AllauthSignupTests(TestCase):
+class AllauthSignupTests(MediaRootMixin, TestCase):
     """Signing up behaves the way it always did."""
 
     def signup(self, email="rina@example.com", password="a-Strong-pass-123"):
@@ -3814,7 +3939,7 @@ class AllauthSignupTests(TestCase):
         self.assertContains(resp, "password")
 
 
-class AllauthLoginTests(TestCase):
+class AllauthLoginTests(MediaRootMixin, TestCase):
     """The sign-in page is allauth's, with the app's wording."""
 
     def test_the_page_asks_for_one_box_and_a_password(self):
@@ -3828,7 +3953,7 @@ class AllauthLoginTests(TestCase):
         self.assertContains(page, 'value="/library/"')
 
 
-class AllauthAccountTableTests(TestCase):
+class AllauthAccountTableTests(MediaRootMixin, TestCase):
     """The two tables stay separate: allauth's flag is never the app's."""
 
     def test_allauth_records_the_address_but_the_app_still_decides(self):
@@ -3844,7 +3969,7 @@ class AllauthAccountTableTests(TestCase):
             user__email="rina@example.com").exists())
 
 
-class UserForeignKeyTests(TestCase):
+class UserForeignKeyTests(MediaRootMixin, TestCase):
     """Every foreign key that points at a person points at the app's user table.
 
     A database that was made before the app had its own user model can keep
@@ -3876,7 +4001,7 @@ class UserForeignKeyTests(TestCase):
         self.assertTrue(get_user_model().objects.filter(pk=row.user_id).exists())
 
 
-class SocialSignInTests(TestCase):
+class SocialSignInTests(MediaRootMixin, TestCase):
     """Social sign-in is offered only for the providers that are set up.
 
     The provider buttons come from ``django-allauth``. A provider is set up
@@ -4052,7 +4177,7 @@ class SocialSignInTests(TestCase):
                     f"/accounts/{provider}/login/callback/")
 
 
-class ErrorPageTests(TestCase):
+class ErrorPageTests(MediaRootMixin, TestCase):
     """A wrong address or a forbidden page still looks like the app.
 
     Django's own debug pages are off in production, so without these the
@@ -4088,7 +4213,7 @@ class ErrorPageTests(TestCase):
                 self.assertIn(code, html)
 
 
-class SecuritySettingsTests(TestCase):
+class SecuritySettingsTests(MediaRootMixin, TestCase):
     """The HTTPS settings stay off for local development and switch on cleanly.
 
     `runserver` over plain HTTP must keep working, so nothing is forced on.
@@ -4136,7 +4261,7 @@ class SecuritySettingsTests(TestCase):
             self.assertFalse(project_settings.env_bool("DJANGO_BEHIND_PROXY", False))
 
 
-class MigrationOrderTests(TestCase):
+class MigrationOrderTests(MediaRootMixin, TestCase):
     """The migrations run in an order that can upgrade an older database.
 
     A database made before the app had its own user model can be upgraded
