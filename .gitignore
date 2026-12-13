@@ -21,3 +21,8 @@ deploy/.env.production
 env/
 logs/
 backups/
+
+# The stand-in certificate the deploy script makes when there is no real one
+# yet. It holds a private key, so it must never be committed. The real
+# certificate is issued by certbot and lives in /etc/letsencrypt.
+deploy/certs/
