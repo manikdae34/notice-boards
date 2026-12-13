@@ -1809,6 +1809,25 @@ class RegistrationTests(MediaRootMixin, TestCase):
         self.assertRedirects(resp, reverse("registration_pending"), fetch_redirect_response=False)
         self.assertTrue(RegistrationRequest.objects.filter(status="pending").exists())
 
+    def test_a_platform_admin_is_enough_for_an_organization_to_be_offered(self):
+        """They can approve in every organization, so one without its own admin is offered too."""
+        Membership.objects.filter(role="admin").delete()
+        boss = get_user_model().objects.create_superuser("root", "root@example.com", "pw-root-12345")
+        closed = Organization.objects.create(name="Closed office", is_active=False)
+        self.signup()
+        page = self.client.get(reverse("registration_pending"))
+        self.assertContains(page, self.no_admin_org.name)
+        self.assertNotContains(page, closed.name)
+        self.choose_organization(org=self.no_admin_org)
+        reg = RegistrationRequest.objects.get()
+        self.assertEqual(reg.organization, self.no_admin_org)
+
+        self.client.force_login(boss)
+        self.client.get(reverse("registration_list") + f"?org={self.no_admin_org.pk}")
+        self.client.post(reverse("registration_approve", args=[reg.pk]), {"role": "editor"})
+        self.assertTrue(Membership.objects.filter(
+            user=reg.user, organization=self.no_admin_org, role="editor").exists())
+
     def test_sign_up_without_any_organization_offers_a_way_out(self):
         """With no organization accepting sign-ups, the page says so."""
         Membership.objects.filter(role="admin").delete()

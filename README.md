@@ -324,8 +324,9 @@ different role than the one that was asked for, and can turn the request down
 with a short note. Only then does the membership appear and the dashboard
 open up with the permissions of that role.
 
-An organization with no admin yet is not offered in the sign-up list, because
-nobody there could approve the request.
+An organization is offered in the sign-up list when somebody can approve the
+request: an admin of its own, or a platform admin, who can act in every
+organization. With neither, it is left out.
 
 Safety rules worth knowing: nobody can change their own role or remove
 themselves; an organization admin can reset passwords only for accounts that

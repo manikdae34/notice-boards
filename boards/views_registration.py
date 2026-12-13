@@ -10,6 +10,7 @@ so a signup can never give anybody a foothold in an organization on their own.
 """
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import redirect, render
@@ -24,10 +25,14 @@ from .models import Membership, Organization, RegistrationRequest
 def offering_organizations():
     """Organizations a new person can ask to join.
 
-    An organization with no admin yet cannot approve anybody, so it is not offered.
+    An organization is offered when somebody can answer the request: an admin
+    of its own, or a platform admin, who acts as an admin in every organization
+    and whose bell rings for every request (see ``inbox.admins_of``).
     """
-    return Organization.objects.filter(
-        is_active=True, memberships__role=Membership.Role.ADMIN).distinct()
+    organizations = Organization.objects.filter(is_active=True)
+    if get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
+        return organizations
+    return organizations.filter(memberships__role=Membership.Role.ADMIN).distinct()
 
 
 @login_required

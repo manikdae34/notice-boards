@@ -479,6 +479,11 @@ It asks for a username, an email and a password. The username is the one you
 type — the automatic "username from the email" rule applies only to people who
 sign up through the web form.
 
+**Then create the first organization.** Once the site is up, sign in with that
+account and add your office under **Organizations**. Until there is one, people
+who sign up are told that no organization is accepting sign-ups, and cannot
+send a request.
+
 ### 2.10 The first deploy
 
 Run the script by hand the first time, so you can read every step:

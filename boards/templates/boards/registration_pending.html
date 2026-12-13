@@ -15,7 +15,7 @@
     <p class="muted">{% translate "Your email address is confirmed. Now tell us which office you work for. An admin of your organization reviews the request and decides what you can do." %}</p>
 
     {% if no_org %}
-      <div class="alert-banner">{% icon "info" %} {% translate "No organization is accepting sign-ups yet. Ask your office to add you as a member instead." %}</div>
+      <div class="alert-banner">{% icon "info" %} {% translate "No organization is accepting sign-ups yet. Once your office is set up here, come back to this page to send your request." %}</div>
     {% else %}
       <form method="post" novalidate style="text-align:left">{% csrf_token %}
         {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}

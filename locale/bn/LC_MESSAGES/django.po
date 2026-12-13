@@ -3334,9 +3334,9 @@ msgstr ""
 
 #: boards/templates/boards/registration_pending.html:18
 msgid ""
-"No organization is accepting sign-ups yet. Ask your office to add you as a "
-"member instead."
-msgstr ""
+"No organization is accepting sign-ups yet. Once your office is set up here, "
+"come back to this page to send your request."
+msgstr "এখনো কোনো প্রতিষ্ঠান নতুন সদস্য নিচ্ছে না। আপনার অফিস এখানে যুক্ত হলে এই পাতায় ফিরে এসে আবেদন পাঠান।"
 "এখনো কোনো প্রতিষ্ঠান সাইন-আপ নিচ্ছে না। বদলে আপনার দপ্তরকে আপনাকে সদস্য হিসেবে "
 "যোগ করতে বলুন।"
 
