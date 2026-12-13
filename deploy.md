@@ -329,8 +329,9 @@ goes wrong. Grant exactly those.
 sets the mode and checks the syntax:
 
 ```bash
-printf '%s\n' 'dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *' \
-  | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
+sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null <<'EOF'
+dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
+EOF
 sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
 sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 ```
@@ -338,6 +339,19 @@ sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 The last line must say `parsed OK`. If it complains, the file is broken and
 sudo will fall back to asking for a password for everything — fix the typo
 before going on.
+
+> **Keep the rule on one line.** A sudoers rule that is wrapped across two
+> lines is a syntax error: `expected path to binary` and `garbage at end of
+> line`. The line above is 189 characters long, which some terminals and
+> chat windows will wrap when you copy it — but a *wrapped* line is only a
+> problem if the break is actually **saved into the file**. The `<<'EOF'`
+> form above avoids that risk entirely: everything between `EOF` and the
+> closing `EOF` is written exactly as you typed it, and the shell never adds
+> a line break of its own.
+>
+> If you would rather use `printf`, keep the whole rule inside the quotes on
+> one line — do not put a `\` at the end and continue on the next line,
+> because that is what breaks it.
 
 To check it took:
 
