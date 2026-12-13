@@ -55,10 +55,14 @@ LETSENCRYPT_DIR="/etc/letsencrypt"
 #
 # If a stand-in was put in certbot's directory by an earlier version of this
 # script, it is cleared out here so that certbot can issue a real one.
-# Nothing in there belongs to this site yet — certbot has no record of it —
-# so removing it loses nothing.
+#
+# The renewal file is what says certbot has a record of a real certificate.
+# A missing one means certbot never issued anything, and an empty one means
+# a run was started and gave up. Either way there is no real certificate to
+# lose, so the stand-in can go.
 if [ -f "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd/fullchain.pem" ] \
-   && [ ! -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ]; then
+   && { [ ! -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ] \
+        || [ ! -s "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ]; }; then
   echo "==> Clearing a stand-in certificate left in certbot's directory"
   sudo rm -rf "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd"
   sudo rm -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf"
