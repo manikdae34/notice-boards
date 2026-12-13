@@ -4696,6 +4696,47 @@ class ErrorPageTests(MediaRootMixin, TestCase):
                 self.assertIn(code, html)
 
 
+class SharingAndPreloaderTests(MediaRootMixin, TestCase):
+    """The card a shared link shows, and the preloader."""
+
+    def og(self, url):
+        html = self.client.get(url).content.decode()
+        return dict(re.findall(r'<meta property="(og:[^"]+)" content="([^"]*)">', html)), html
+
+    @override_settings(NOTICEBOARD_SITE_URL="https://notice.example")
+    def test_the_public_pages_carry_a_card_with_full_addresses(self):
+        tags, html = self.og(reverse("login"))
+        self.assertEqual(tags["og:url"], "https://notice.example/login/")
+        self.assertRegex(tags["og:image"], r"^https://notice\.example/static/boards/img/og-image.*\.png$")
+        self.assertIn('name="twitter:card" content="summary_large_image"', html)
+        tags, _html = self.og(reverse("register"))
+        self.assertEqual(tags["og:url"], "https://notice.example/register/")
+        self.assertIn("Create an account", tags["og:title"])
+
+    def test_the_address_falls_back_to_the_one_in_the_request(self):
+        with self.settings(NOTICEBOARD_SITE_URL=""):
+            tags, _html = self.og(reverse("login"))
+        self.assertEqual(tags["og:url"], "http://testserver/login/")
+
+    def test_the_card_says_nothing_about_the_organization_or_the_reset_token(self):
+        user = get_user_model().objects.create_user("ana", "ana@example.com", "pw-12345-long")
+        org = Organization.objects.create(name="Secret Office")
+        Membership.objects.create(user=user, organization=org, role="admin")
+        tags, _html = self.og(reverse("password_reset_confirm", args=["MQ", "bad-token"]))
+        self.assertTrue(tags)
+        self.assertNotIn("bad-token", str(tags))
+        self.client.force_login(user)
+        tags, _html = self.og(reverse("dashboard"))
+        self.assertTrue(tags)
+        self.assertNotIn("Secret Office", str(tags))
+
+    def test_the_preloader_is_there_but_only_script_shows_it(self):
+        _tags, html = self.og(reverse("login"))
+        self.assertIn('class="preloader"', html)
+        self.assertIn("boards/js/preloader", html)
+        self.assertNotRegex(html, r"<html[^>]*nb-arriving")
+
+
 class SecuritySettingsTests(MediaRootMixin, TestCase):
     """The HTTPS settings stay off for local development and switch on cleanly.
 

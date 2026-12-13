@@ -1,3 +1,13 @@
+def site(request):
+    """The site's own address, for the tags that must carry a full one (see _og.html).
+
+    The configured address is preferred: the one in the request comes from the
+    Host header, which the visitor chooses.
+    """
+    from django.conf import settings
+    return {"site_origin": settings.NOTICEBOARD_SITE_URL or f"{request.scheme}://{request.get_host()}"}
+
+
 def organization(request):
     """Current organization, role and switcher options for every admin page."""
     if not getattr(request, "user", None) or not request.user.is_authenticated:

@@ -1,6 +1,7 @@
 {% extends "boards/auth_base.html" %}
 {% load i18n nb %}
 {% block title %}{% translate "Create an account" %}{% endblock %}
+{% block og %}{% translate "Create an account" as og_page %}{% url 'register' as og_path %}{% include "boards/_og.html" with og_title=og_page og_url_path=og_path %}{% endblock %}
 {% comment %}
 The words on the dark canvas beside this form. Each auth page has its own.
 {% endcomment %}

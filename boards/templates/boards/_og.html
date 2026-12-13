@@ -1,0 +1,26 @@
+{% load static i18n %}{% comment %}
+  The card a chat app or social site shows when somebody shares a link.
+
+  The words are about the product, never about the page: the robot that reads
+  this is not signed in, and a card is copied to places we do not control. So
+  no organization name, and og:url is a public page rather than the current
+  address, which on the password-reset pages carries a one-time token.
+
+  A page can change it by filling {% templatetag openblock %} block og {% templatetag closeblock %} and including this with
+  og_title, og_description or og_url_path.
+{% endcomment %}{% get_current_language as LANG %}{% url 'login' as og_login %}
+  {% translate "Every screen in your office, updated from one place." as og_default_title %}
+  {% translate "Upload a notice, choose a layout, and every board picks up the change in seconds." as og_default_description %}
+  <meta name="description" content="{{ og_description|default:og_default_description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Notice Board">
+  <meta property="og:title" content="{{ og_title|default:og_default_title }} · Notice Board">
+  <meta property="og:description" content="{{ og_description|default:og_default_description }}">
+  <meta property="og:url" content="{{ site_origin }}{{ og_url_path|default:og_login }}">
+  <meta property="og:locale" content="{% if LANG == 'bn' %}bn_BD{% else %}en_US{% endif %}">
+  <meta property="og:image" content="{{ site_origin }}{% static 'boards/img/og-image.png' %}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ og_default_title }}">
+  <meta name="twitter:card" content="summary_large_image">

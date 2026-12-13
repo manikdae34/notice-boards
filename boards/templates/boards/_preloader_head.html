@@ -1,0 +1,17 @@
+{% load static %}<script>
+  /* The first page opened in a tab waits behind the preloader until its pictures
+     are in, or three seconds have passed. The class is added by script, so
+     without JavaScript nothing is ever covered. */
+  (function () {
+    var root = document.documentElement;
+    try {
+      if (sessionStorage.getItem("nb-opened")) return;
+      sessionStorage.setItem("nb-opened", "1");
+    } catch (e) { return; }
+    var done = function () { root.classList.remove("nb-arriving"); };
+    root.classList.add("nb-arriving");
+    window.addEventListener("load", done);
+    setTimeout(done, 3000);
+  })();
+</script>
+<script src="{% static 'boards/js/preloader.js' %}" defer></script>

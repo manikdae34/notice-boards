@@ -9,7 +9,7 @@
     <p>{% translate "Every emergency alert that was switched on, scheduled, changed, switched off or cancelled, with who did it and when." %}</p>
   </div>
   <div class="page-actions">
-    <a class="btn" href="?{% if query %}{{ query }}&amp;{% endif %}format=csv">{% icon "down" "sm" %} {% translate "Download CSV" %}</a>
+    <a class="btn" href="?{% if query %}{{ query }}&amp;{% endif %}format=csv" data-no-preloader>{% icon "down" "sm" %} {% translate "Download CSV" %}</a>
   </div>
 </div>
 

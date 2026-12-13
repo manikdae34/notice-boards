@@ -7,13 +7,16 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#14100e">
   <title>{% block title %}{% translate "Sign in" %}{% endblock %} · Notice Board</title>
+  {% block og %}{% include "boards/_og.html" %}{% endblock %}
   <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
   {% include "boards/_theme_head.html" %}
+  {% include "boards/_preloader_head.html" %}
 </head>
 <body>
 {% include "boards/_icons.html" %}
+{% include "boards/_preloader.html" %}
 <div class="auth">
   <div class="auth-art">
     {% comment %}

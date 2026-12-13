@@ -1467,3 +1467,35 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 /* A polite live region for errors only; empty text takes no space. */
 .notif-live { margin: 0; padding: 0 16px; font-size: .76rem; color: var(--danger); }
 .notif-live:empty { display: none; }
+
+/* ---------- preloader ----------
+   Covers the page while the first one opens (nb-arriving), and dims it while
+   the next one is on its way (nb-leaving). */
+.preloader {
+  position: fixed; inset: 0; z-index: 400;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: var(--bg); opacity: 0; visibility: hidden;
+  transition: opacity .25s ease, visibility 0s linear .25s;
+}
+.nb-arriving .preloader, .nb-leaving .preloader { opacity: 1; visibility: visible; transition-delay: 0s; }
+.nb-arriving .preloader { transition: none; }
+.nb-leaving .preloader { background: color-mix(in srgb, var(--bg) 92%, transparent); }
+.preloader-mark {
+  position: relative; display: grid; place-items: center;
+  width: 52px; height: 52px; border-radius: 10px;
+  background: var(--accent-gradient); color: #fff;
+}
+.preloader-mark .icon { width: 26px; height: 26px; }
+.preloader-mark::after {
+  content: ""; position: absolute; inset: -16px; border-radius: 50%;
+  border: 3px solid var(--border-strong); border-top-color: var(--primary);
+}
+.preloader-text { margin-top: 10px; font-size: .86rem; font-weight: 600; color: var(--muted); }
+/* Only turns while it can be seen. */
+.nb-arriving .preloader-mark::after, .nb-leaving .preloader-mark::after { animation: preloader-turn .9s linear infinite; }
+@keyframes preloader-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .preloader { transition: none; }
+  .nb-arriving .preloader-mark::after, .nb-leaving .preloader-mark::after { animation: none; }
+}
+@media print { .preloader { display: none; } }

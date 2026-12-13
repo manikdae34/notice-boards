@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#14100e" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f7f7f9" media="(prefers-color-scheme: light)">
   <title>{% block title %}{% translate "Dashboard" %}{% endblock %} · {{ organization.name|default:"Notice Board" }}</title>
+  {% block og %}{% include "boards/_og.html" %}{% endblock %}
   <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
   <link rel="manifest" href="{% static 'boards/manifest.webmanifest' %}">
   <meta name="csrf-token" content="{{ csrf_token }}">
@@ -15,6 +16,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="{% static 'boards/css/app.css' %}">
   {% include "boards/_theme_head.html" %}
+  {% include "boards/_preloader_head.html" %}
   <script>
     /* Apply the saved sidebar state before the first paint, so it doesn't flash open. */
     (function () {
@@ -27,6 +29,7 @@
 </head>
 <body>
 {% include "boards/_icons.html" %}
+{% include "boards/_preloader.html" %}
 <a class="skip-link" href="#main">{% translate "Skip to content" %}</a>
 {% url 'dashboard' as url_dashboard %}{% url 'board_list' as url_boards %}{% url 'playlist_list' as url_playlists %}{% url 'library' as url_library %}{% url 'settings' as url_settings %}{% url 'member_list' as url_members %}{% url 'organization_list' as url_orgs %}{% url 'registration_list' as url_registrations %}
 <div class="shell">
