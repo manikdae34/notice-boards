@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from .activation import is_activated
 from .forms import JoinOrganizationForm
+from .inbox import notify_signup_request
 from .models import Membership, Organization, RegistrationRequest
 
 
@@ -51,11 +52,14 @@ def registration_pending(request):
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             if request_row is None:
-                form.save(request.user)
+                request_row = form.save(request.user)
             else:
                 request_row.organization = form.cleaned_data["organization"]
                 request_row.requested_role = form.cleaned_data["requested_role"]
                 request_row.save(update_fields=["organization", "requested_role"])
+            # Ring the admins' bell. Idempotent, so resubmitting — or switching
+            # office — never produces a second notification for the same admin.
+            notify_signup_request(request_row)
         messages.success(request, _("Your request is sent. An admin will review it and set your role."))
         return redirect("registration_pending")
 

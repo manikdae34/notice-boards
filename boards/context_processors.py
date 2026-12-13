@@ -8,12 +8,18 @@ def organization(request):
     if org is not None and role == "admin":
         from .models import RegistrationRequest
         pending = org.registration_requests.filter(status=RegistrationRequest.Status.PENDING).count()
+    # The bell's badge is right on first paint, then kept live by js/notif.js.
+    # Computed for everyone signed in, not just people in an organization: a
+    # person waiting for approval gets their answered-request bell here too.
+    from . import inbox
+    unread = inbox.unread_count(request.user)
     return {
         "organization": org,
         "role": role,
         "is_org_admin": role == "admin",
         "switch_options": getattr(request, "memberships", []),
         "pending_registrations": pending,
+        "unread_notifications": unread,
         "push_public_key": _push_key(),
     }
 

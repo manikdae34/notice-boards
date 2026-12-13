@@ -18,6 +18,7 @@ Built for government offices and workplaces where a notice has to reach every sc
 - **Alert history** — every alert that was switched on, scheduled, changed or switched off is recorded with who did it and when. Filter it, and download it as a CSV that opens in Excel with Bengali intact.
 - **Organizations and roles** — each office has its own boards, content, branding and quota, and nobody sees another office's data. A person can belong to several offices with a different role in each.
 - **Self sign-up with an admin's approval** — anyone can create an account and prove their email address with a six-digit code. An admin then gives them a role. Nobody can change their own role or remove themselves.
+- **Notifications in the bell** — when somebody asks to join, the admins' bell lights up with the person's name, the role they asked for and when. When an admin approves or turns the request down, the person's own bell is told — with the admin's note if there was one. The badge, the dropdown, and mark-one / mark-all all work without reloading the page, and the count survives signing out and back in.
 - **Passkeys and social sign-in** — sign in with a fingerprint, face or screen lock, or with Google, Microsoft, Facebook or GitHub. The password still works; a passkey is a choice, not a forced second factor.
 - **English and বাংলা** — the whole admin interface, the notices, the clock and the emails. The screen decides its own theme: dark, light, or light by day and dark at night.
 - **Works on a phone** — the sidebar becomes a drawer, tables become labelled lists, and the command palette (**Ctrl+K**) finds anything by name, tag or text.
@@ -335,6 +336,44 @@ organization blocks sign-in and blanks its screens.
 Upgrading from the single-organization version: `migrate` moves all existing
 boards, sets and contents into the first organization and makes every
 existing user its admin.
+
+### Notifications
+
+The bell in the top bar is the notification centre. Two events ring it:
+
+- **A sign-up request** — every admin of the organization the person asked to
+  join sees a notification naming the person, the role they asked for and the
+  organization, and when they asked. Clicking it opens **Sign-up requests**.
+- **A review** — the person who asked is told whether their request was
+  approved or turned down. An approval says which role they were given; a
+  rejection carries the admin's note, if the admin left one. Clicking it opens
+  the dashboard (approved) or the "no organization" page (turned down).
+
+The bell shows an unread count, and opens a dropdown of the newest
+notifications with unread rows marked. Each row can be marked read on its own,
+or every row at once with **Mark all as read**. Everything happens without a
+page reload, and the read state is stored in the database — signing out and
+back in keeps it.
+
+Notifications are a `Notification` row, one per recipient (`boards/inbox.py`
+creates them). Because a row belongs to exactly one person, isolation is
+structural: the feed and the mark-read endpoint only ever query the signed-in
+person's own rows, so nobody can read or clear anyone else's. Each row also
+carries a `dedupe_key` that is unique per recipient, so submitting the same
+request twice — or approving twice — never adds a second notification. The
+message text is built from the stored payload when it is read, so it appears in
+whatever language the reader is using.
+
+**How it stays live without WebSockets.** Delivery is a short poll of a small
+JSON endpoint (`/notifications/`), which the browser asks while the tab is
+visible and stops asking while it is hidden. It answers with an `ETag`, so a
+poll that finds nothing new costs a `304` and no body. This is the same pattern
+the dashboard already uses for live screen status. It is deliberate: the app is
+served by **one synchronous gunicorn worker** (see `deploy/noticeboard.service`),
+and a WebSocket or Server-Sent Event stream held open per dashboard would tie
+that single worker up. A WebSocket layer would need an ASGI server, a Redis
+channel layer and a second process — more than the 1 GB server has room for —
+so the poll is the right fit for how this project is deployed.
 
 ## How it fits together
 

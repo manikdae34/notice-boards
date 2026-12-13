@@ -1336,3 +1336,134 @@ dialog.command { width: min(640px, calc(100vw - 28px)); margin: 12vh auto auto; 
 .push-devices li.is-this-device .push-this { display: inline-flex; }
 .push-nudge { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .push-nudge[hidden], [data-push-when][hidden] { display: none; }
+
+/* ============================================================================
+   Notification centre (the topbar bell)
+   The bell sits in the topbar cluster; the panel is an absolutely-positioned
+   dropdown anchored to it. Colours come from the same tokens as everything
+   else, so light and dark both work without a separate block.
+   ============================================================================ */
+.notif { position: relative; }
+.notif-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+
+/* Unread count: a small solid badge in the corner of the bell. */
+.notif-badge {
+  position: absolute; top: 1px; right: 1px;
+  min-width: 17px; height: 17px; padding: 0 4px;
+  display: grid; place-items: center;
+  border-radius: 999px;
+  background: var(--primary); color: var(--on-primary);
+  font-size: .64rem; font-weight: 700; line-height: 1;
+  border: 2px solid var(--bg);
+  pointer-events: none;
+}
+.notif-badge[hidden] { display: none; }
+/* A new arrival gives the badge one gentle pop, so it is noticed without a
+   toast — the bell is already on screen. */
+.notif-badge.is-new { animation: notif-pop .45s ease-out; }
+@keyframes notif-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.5); box-shadow: 0 0 0 4px var(--primary-soft); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .notif-badge.is-new { animation: none; } }
+
+.notif-panel {
+  position: absolute; top: calc(100% + 10px); left: 0; z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: notif-drop .16s ease-out;
+}
+@keyframes notif-drop { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .notif-panel { animation: none; } }
+/* On phones the bell is easy to reach but the panel would run off the edge, so
+   pin it under the topbar across the width instead of to the bell. */
+@media (max-width: 640px) {
+  .notif-panel {
+    position: fixed; top: 70px; left: 12px; right: 12px; width: auto;
+  }
+}
+
+.notif-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.notif-head strong { font-size: .9rem; }
+.notif-mark-all {
+  border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: .78rem; font-weight: 600;
+  color: var(--primary); padding: 2px 4px; border-radius: 2px;
+}
+.notif-mark-all:hover { text-decoration: underline; }
+.notif-mark-all[hidden] { display: none; }
+.notif-mark-all:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.notif-list { max-height: min(60vh, 460px); overflow-y: auto; }
+.notif-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 34px 20px; margin: 0; color: var(--muted); font-size: .88rem; text-align: center;
+}
+.notif-empty .icon { color: var(--faint); }
+.notif-empty[hidden] { display: none; }
+
+/* One row. The whole row is the click target via the .notif-link overlay, so a
+   click anywhere opens the request — a small target is the usual miss. */
+.notif-item {
+  position: relative;
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 34px 12px 30px;
+  border-bottom: 1px solid var(--border);
+  transition: background .12s;
+}
+.notif-item:last-child { border-bottom: 0; }
+.notif-item:hover { background: var(--surface-2); }
+.notif-item.unread { background: var(--primary-tint); }
+.notif-item.unread:hover { background: color-mix(in srgb, var(--primary-tint) 70%, var(--surface-2)); }
+
+/* The unread pip on the left; read rows show a faint one so the column keeps
+   its alignment. */
+.notif-dot {
+  position: absolute; left: 12px; top: 18px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: transparent;
+}
+.notif-item.unread .notif-dot { background: var(--primary); }
+
+.notif-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notif-title { font-size: .86rem; font-weight: 700; color: var(--text); }
+.notif-item.unread .notif-title { color: var(--primary-hover); }
+.notif-body { font-size: .82rem; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere; }
+.notif-time { font-size: .72rem; color: var(--faint); margin-top: 2px; }
+
+/* The overlay making the whole row clickable, to the notification's target. */
+.notif-link { position: absolute; inset: 0; }
+
+/* The per-row "mark as read" button, only on unread rows. */
+.notif-read {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center;
+  width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--muted); cursor: pointer;
+  z-index: 1;
+}
+.notif-read:hover { background: var(--hover-ghost); color: var(--success); }
+.notif-read .icon { width: 15px; height: 15px; }
+.notif-read:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
+.notif-foot {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px 16px; border-top: 1px solid var(--border);
+  background: var(--surface-2); color: var(--primary);
+  font-size: .82rem; font-weight: 600; text-decoration: none;
+}
+.notif-foot:hover { text-decoration: underline; }
+
+/* A polite live region for errors only; empty text takes no space. */
+.notif-live { margin: 0; padding: 0 16px; font-size: .76rem; color: var(--danger); }
+.notif-live:empty { display: none; }

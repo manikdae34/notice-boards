@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from .forms import AccountDetailsForm, MemberRoleForm, NewMemberForm, OrganizationAdminForm
+from .inbox import notify_request_reviewed
 from .models import Membership, Organization, RegistrationRequest
 from .tenancy import admin_required, available_organizations, set_current_org, superuser_required
 
@@ -184,6 +185,7 @@ def registration_approve(request, pk):
     reg.note = request.POST.get("note", "").strip()[:300]
     reg.save(update_fields=["note"])
     granted = reg.approve(request.user, role)
+    notify_request_reviewed(reg)
     messages.success(request, _("%(user)s can now sign in as %(role)s.") % {
         "user": reg.user.get_username(), "role": dict(Membership.Role.choices)[granted].lower()})
     return redirect("registration_list")
@@ -199,6 +201,7 @@ def registration_reject(request, pk):
     reg.reviewed_by = request.user
     reg.reviewed_at = timezone.now()
     reg.save(update_fields=["status", "note", "reviewed_by", "reviewed_at"])
+    notify_request_reviewed(reg)
     messages.success(request, _("Request from %(user)s was turned down.") % {"user": reg.user.get_username()})
     return redirect("registration_list")
 

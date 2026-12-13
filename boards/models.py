@@ -336,6 +336,125 @@ class RegistrationRequest(models.Model):
         return role
 
 
+class Notification(models.Model):
+    """One in-app notification for one person.
+
+    Delivered through the dashboard bell. A row belongs to exactly one recipient,
+    so isolation is structural: a person can only ever query their own rows. The
+    text is composed from ``kind`` and ``payload`` at read time (see
+    :meth:`title_for` / :meth:`body_for`), so it is shown in whatever language the
+    reader is using rather than frozen in the language of whoever triggered it.
+
+    ``dedupe_key`` is unique per recipient: creating the same notification twice
+    (a resubmitted request, a double click, a status "changed" back to the same
+    value) updates nothing and never adds a second row.
+    """
+
+    class Kind(models.TextChoices):
+        SIGNUP_REQUEST = "signup_request", _("New sign-up request")
+        REQUEST_APPROVED = "request_approved", _("Request approved")
+        REQUEST_REJECTED = "request_rejected", _("Request rejected")
+
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                  related_name="notifications")
+    organization = models.ForeignKey("Organization", null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="notifications")
+    kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, db_index=True)
+    # A stable per-recipient identity for the event, so it can only be created once.
+    dedupe_key = models.CharField(max_length=120, blank=True)
+    # The details behind the message, e.g. {"person": "Rina", "org": "Map Office",
+    # "role": "editor", "note": "Wrong office"}. Composed into text at read time.
+    payload = models.JSONField(default=dict, blank=True)
+    # Where clicking the notification takes this recipient.
+    url = models.CharField(max_length=500, blank=True)
+    # The request this is about, when there is one (kept if the request is deleted).
+    registration = models.ForeignKey("RegistrationRequest", null=True, blank=True,
+                                     on_delete=models.SET_NULL, related_name="notifications")
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(_("read at"), null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = _("notification")
+        verbose_name_plural = _("notifications")
+        indexes = [models.Index(fields=["recipient", "read_at"])]
+        constraints = [
+            models.UniqueConstraint(fields=["recipient", "dedupe_key"],
+                                    condition=~Q(dedupe_key=""),
+                                    name="uniq_notification_dedupe"),
+        ]
+
+    def __str__(self):
+        return f"{self.recipient} · {self.get_kind_display()}"
+
+    @property
+    def is_read(self):
+        return self.read_at is not None
+
+    def mark_read(self):
+        """Mark as read, once. Returns True if this call changed anything."""
+        if self.read_at is not None:
+            return False
+        self.read_at = timezone.now()
+        self.save(update_fields=["read_at"])
+        return True
+
+    def target_url(self):
+        """Where clicking this notification should go.
+
+        Computed from the notification's own organization rather than trusting a
+        stored string, so a link is always correct even for rows created before
+        the organization was pinned into the URL. An admin may belong to more
+        than one organization; the request list shows one at a time, so the
+        organization is carried as ``?org=`` — otherwise the link can open a
+        different (empty) organization and read "Nobody is waiting".
+        """
+        from django.urls import reverse
+
+        if self.kind == self.Kind.SIGNUP_REQUEST and self.organization_id:
+            return reverse("registration_list") + f"?org={self.organization_id}"
+        if self.kind == self.Kind.REQUEST_APPROVED:
+            return reverse("dashboard") + (f"?org={self.organization_id}" if self.organization_id else "")
+        if self.kind == self.Kind.REQUEST_REJECTED:
+            return reverse("no_organization")
+        return self.url or ""
+
+    # -- display text, composed in the reader's language ---------------------
+    def title_for(self):
+        from django.utils.translation import gettext
+        if self.kind == self.Kind.SIGNUP_REQUEST:
+            return gettext("New sign-up request")
+        if self.kind == self.Kind.REQUEST_APPROVED:
+            return gettext("Request approved")
+        return gettext("Request rejected")
+
+    def body_for(self):
+        from django.utils.translation import gettext
+        data = self.payload or {}
+        person = data.get("person") or gettext("Someone")
+        org = data.get("org") or gettext("your organization")
+        if self.kind == self.Kind.SIGNUP_REQUEST:
+            role = data.get("role")
+            asked = _role_phrase(role) if role else gettext("a role")
+            return gettext("%(person)s asked to join %(org)s as %(role)s.") % {
+                "person": person, "org": org, "role": asked}
+        if self.kind == self.Kind.REQUEST_APPROVED:
+            role = data.get("role")
+            granted = _role_phrase(role) if role else gettext("a member")
+            return gettext("You can now work in %(org)s as %(role)s.") % {"org": org, "role": granted}
+        note = (data.get("note") or "").strip()
+        if note:
+            return gettext("Your request to join %(org)s was turned down: %(note)s") % {
+                "org": org, "note": note}
+        return gettext("Your request to join %(org)s was turned down.") % {"org": org}
+
+
+def _role_phrase(role):
+    """'admin'/'editor' as it reads inside a sentence, in the current language."""
+    from django.utils.translation import gettext
+    return {"admin": gettext("an admin"), "editor": gettext("an editor")}.get(role, gettext("a member"))
+
+
 class Asset(models.Model):
     """One piece of content in the library: a text notice, an image or a video."""
 

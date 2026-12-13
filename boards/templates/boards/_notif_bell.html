@@ -1,0 +1,41 @@
+{% load i18n nb %}
+{% comment %}
+  The notification centre in the topbar: a bell with an unread count, and a
+  dropdown panel of recent notifications.
+
+  Server-rendered for a correct first paint (the count here is
+  `unread_notifications` from the context processor). From then on js/notif.js
+  polls the feed, updates the badge, and re-renders the panel; the buttons it
+  wires are the mark-read controls. Everything is driven by data-notif-* hooks so
+  the script and this markup agree on one contract.
+{% endcomment %}
+<div class="notif" data-notif
+     data-feed-url="{% url 'notifications_feed' %}"
+     data-read-url="{% url 'notifications_read' %}">
+  <button class="topbar-icon notif-btn" type="button" data-notif-toggle
+          aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel"
+          data-tip="{% translate 'Notifications' %}" aria-label="{% translate 'Notifications' %}">
+    {% icon "bell" %}
+    <span class="notif-badge" data-notif-badge{% if not unread_notifications %} hidden{% endif %}>{{ unread_notifications }}</span>
+  </button>
+
+  <div class="notif-panel" id="notif-panel" data-notif-panel hidden role="dialog"
+       aria-label="{% translate 'Notifications' %}">
+    <div class="notif-head">
+      <strong>{% translate "Notifications" %}</strong>
+      <button class="notif-mark-all" type="button" data-notif-mark-all{% if not unread_notifications %} hidden{% endif %}>
+        {% translate "Mark all as read" %}
+      </button>
+    </div>
+    <div class="notif-list" data-notif-list>
+      <p class="notif-empty" data-notif-empty{% if unread_notifications %} hidden{% endif %}>
+        {% icon "bell" "lg" %}
+        <span>{% translate "You’re all caught up." %}</span>
+      </p>
+    </div>
+    {% if is_org_admin %}
+    <a class="notif-foot" href="{% url 'registration_list' %}">{% translate "View sign-up requests" %} {% icon "right" "sm" %}</a>
+    {% endif %}
+    <p class="notif-live" data-notif-status role="status" aria-live="polite"></p>
+  </div>
+</div>

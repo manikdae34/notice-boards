@@ -1,10 +1,12 @@
 from django.urls import path
 
-from . import views, views_accounts as accounts, views_passkeys, views_push
+from . import views, views_accounts as accounts, views_notifications, views_passkeys, views_push
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("dashboard/status/", views.dashboard_status, name="dashboard_status"),
+    path("notifications/", views_notifications.notifications_feed, name="notifications_feed"),
+    path("notifications/read/", views_notifications.notifications_mark_read, name="notifications_read"),
     path("search/", views.search, name="search"),
 
     path("boards/", views.board_list, name="board_list"),

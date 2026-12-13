@@ -90,7 +90,7 @@
             <span class="topbar-user-role">{% if user.is_superuser %}{% translate "Platform admin" %}{% elif role == "admin" %}{% translate "Admin" %}{% elif role == "editor" %}{% translate "Editor" %}{% endif %}</span>
           </span>
         </a>
-        <a class="topbar-icon" href="{% url 'alert_history' %}" data-tip="{% translate 'Alert history' %}" aria-label="{% translate 'Alert history' %}">{% icon "bell" %}</a>
+        {% include "boards/_notif_bell.html" %}
         {% if passkey_login_enabled %}<a class="topbar-icon" href="{% url 'passkey_add' %}" data-tip="{% translate 'Passkeys' %}" aria-label="{% translate 'Passkeys' %}">{% icon "fingerprint" %}</a>{% endif %}
         <div class="theme-switch" data-label="{% translate 'Theme' %}" hidden>
           <div class="theme-seg" role="group" aria-label="{% translate 'Theme' %}">
@@ -173,11 +173,15 @@
     undo: "{% translate 'Undo' %}", remove: "{% translate 'Remove' %}", uploading: "{% translate 'Uploading' %}",
     uploadFailed: "{% translate 'Upload failed' %}", saveFirst: "{% translate 'Save your changes first, then add more contents.' %}",
     close: "{% translate 'Close' %}", searchEmpty: "{% translate 'No results' %}",
-    searchFailed: "{% translate 'Search took too long. Try again.' %}"
+    searchFailed: "{% translate 'Search took too long. Try again.' %}",
+    notifEmpty: "{% translate 'You’re all caught up.' %}",
+    notifMarkRead: "{% translate 'Mark as read' %}",
+    notifFailed: "{% translate 'Could not load notifications.' %}"
   };
 </script>
 <script src="{% static 'boards/js/app.js' %}"></script>
 <script src="{% static 'boards/js/photo-crop.js' %}"></script>
+<script src="{% static 'boards/js/notif.js' %}" defer></script>
 <script src="{% static 'boards/js/push.js' %}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
