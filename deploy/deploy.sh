@@ -88,6 +88,26 @@ fi
 if [ ! -f "${NGINX_SITE}" ]; then
   echo "==> Installing the nginx site"
   sudo cp "deploy/nginx.conf" "${NGINX_SITE}"
+elif ! sudo cmp -s "deploy/nginx.conf" "${NGINX_SITE}"; then
+  # The installed site differs from the app's own copy. It is only replaced
+  # while certbot has not taken it over.
+  #
+  # certbot rewrites the site file in place when it issues a certificate: it
+  # points the two certificate lines at its own directory and adds a
+  # redirect. Once that has happened the installed file is certbot's, and
+  # copying the app's copy over it would throw the certificate away and
+  # break the site.
+  #
+  # A file that still names a certificate in /etc/nginx/ssl has not been
+  # touched by certbot — that is where the stand-in lives — so it is safe to
+  # replace. A file that names one in /etc/letsencrypt is certbot's, and is
+  # left alone.
+  if sudo grep -q "/etc/letsencrypt/" "${NGINX_SITE}"; then
+    echo "==> The nginx site is certbot's now, leaving it alone"
+  else
+    echo "==> Updating the nginx site"
+    sudo cp "deploy/nginx.conf" "${NGINX_SITE}"
+  fi
 else
   echo "==> The nginx site is already installed, leaving it alone"
 fi

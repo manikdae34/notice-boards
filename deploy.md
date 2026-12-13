@@ -369,6 +369,8 @@ printf '%s\n' \
   ', /usr/bin/mkdir -p *' \
   ', /usr/bin/chmod *' \
   ', /usr/bin/ln -s *' \
+  ', /usr/bin/cmp -s *' \
+  ', /usr/bin/grep *' \
   ', /usr/bin/rm -rf /etc/letsencrypt/live/noticeboard.cc.cd' \
   ', /usr/bin/rm -f /etc/letsencrypt/renewal/noticeboard.cc.cd.conf' \
   ', /usr/sbin/nginx -t' \
