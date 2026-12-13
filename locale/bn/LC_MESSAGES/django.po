@@ -2438,18 +2438,18 @@ msgstr "প্রিয় %(name)s,"
 msgid ""
 "Welcome to Notice Board. To finish setting up your account, enter this six-"
 "digit code on the activation page:"
-msgstr ""
+msgstr "নোটিশ বোর্ডে স্বাগতম। অ্যাকাউন্ট খোলার কাজ শেষ করতে অ্যাক্টিভেশন পাতায় এই ছয় অঙ্কের কোডটি লিখুন:"
 
 #: boards/templates/boards/emails/account_activation.html:10
 #: boards/templates/boards/emails/account_activation.txt:7
 msgid "Or open this link to activate your account straight away:"
-msgstr ""
+msgstr "অথবা এখনই অ্যাকাউন্ট সক্রিয় করতে এই লিংকটি খুলুন:"
 
 #: boards/templates/boards/emails/account_activation.html:11
 #, fuzzy
 #| msgid "Create an account"
 msgid "Activate my account"
-msgstr "অ্যাকাউন্ট তৈরি করুন"
+msgstr "আমার অ্যাকাউন্ট সক্রিয় করুন"
 
 #: boards/templates/boards/emails/account_activation.html:12
 #: boards/templates/boards/emails/account_activation.txt:11
@@ -2457,19 +2457,19 @@ msgstr "অ্যাকাউন্ট তৈরি করুন"
 msgid ""
 "The code and the link stop working after %(expires_in_hours)s hours. If they "
 "have expired, ask for a new one on the activation page."
-msgstr ""
+msgstr "কোড ও লিংকটি %(expires_in_hours)s ঘণ্টা পর আর কাজ করবে না। মেয়াদ শেষ হয়ে গেলে অ্যাক্টিভেশন পাতা থেকে নতুন কোড চেয়ে নিন।"
 
 #: boards/templates/boards/emails/account_activation.html:13
 #: boards/templates/boards/emails/account_activation.txt:13
 msgid ""
 "If you did not ask for this account, ignore this email: nothing will happen."
-msgstr ""
+msgstr "আপনি এই অ্যাকাউন্ট না চেয়ে থাকলে ইমেইলটি উপেক্ষা করুন: কিছুই হবে না।"
 
 #: boards/templates/boards/emails/account_activation_subject.txt:1
 #, fuzzy
 #| msgid "Reset your Notice Board password"
 msgid "Activate your Notice Board account"
-msgstr "আপনার নোটিশ বোর্ড পাসওয়ার্ড রিসেট করুন"
+msgstr "আপনার নোটিশ বোর্ড অ্যাকাউন্ট সক্রিয় করুন"
 
 #: boards/templates/boards/emails/alert_started.html:5
 #: boards/templates/boards/emails/alert_started.txt:1
@@ -4782,13 +4782,13 @@ msgstr ""
 #, fuzzy
 #| msgid "Status"
 msgid "Sat"
-msgstr "অবস্থা"
+msgstr "শনি"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:22
 #, fuzzy
 #| msgid "Sound"
 msgid "Sun"
-msgstr "শব্দ"
+msgstr "রবি"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:25
 msgid "January"
@@ -4802,7 +4802,7 @@ msgstr ""
 #, fuzzy
 #| msgid "Search"
 msgid "March"
-msgstr "খুঁজুন"
+msgstr "মার্চ"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:28
 msgid "April"
@@ -4828,7 +4828,7 @@ msgstr ""
 #, fuzzy
 #| msgid "Members"
 msgid "September"
-msgstr "সদস্য"
+msgstr "সেপ্টেম্বর"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:34
 msgid "October"
@@ -4838,13 +4838,13 @@ msgstr ""
 #, fuzzy
 #| msgid "Members"
 msgid "November"
-msgstr "সদস্য"
+msgstr "নভেম্বর"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:36
 #, fuzzy
 #| msgid "Members"
 msgid "December"
-msgstr "সদস্য"
+msgstr "ডিসেম্বর"
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:39
 msgid "jan"
@@ -4894,7 +4894,7 @@ msgstr ""
 #, fuzzy
 #| msgid "device"
 msgid "dec"
-msgstr "ডিভাইস"
+msgstr "ডিসে."
 
 #: env/lib/python3.14/site-packages/django/utils/dates.py:53
 msgctxt "abbrev. month"
@@ -5505,3 +5505,24 @@ msgstr "আপনার অ্যাকাউন্টে সাইন আপ �
 
 msgid "Ready"
 msgstr "প্রস্তুত"
+
+msgid "Activation"
+msgstr "সক্রিয়করণ"
+
+msgid "Confirm your email address"
+msgstr "আপনার ইমেইল ঠিকানা নিশ্চিত করুন"
+
+msgid "Your activation code"
+msgstr "আপনার অ্যাক্টিভেশন কোড"
+
+msgid "Password reset"
+msgstr "পাসওয়ার্ড রিসেট"
+
+msgid "Emergency"
+msgstr "জরুরি"
+
+msgid "Alert message"
+msgstr "সতর্কবার্তা"
+
+msgid "Or copy and paste this link in your browser:"
+msgstr "অথবা এই লিংকটি কপি করে আপনার ব্রাউজারে পেস্ট করুন:"

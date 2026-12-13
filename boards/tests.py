@@ -946,6 +946,7 @@ class PasswordResetTests(MediaRootMixin, TestCase):
         self.assertEqual(msg.to, ["rina@example.com"])
         self.assertIn("rina", msg.body)  # username is in the email
         self.assertEqual(msg.alternatives[0][1], "text/html")
+        self.assertEqual(msg.alternatives[0][0].count(f'{self.reset_link(msg)}"'), 2)  # button and written link
 
         link = self.reset_link(msg)
         resp = self.client.get(link, follow=True)  # Django swaps the token into the session
@@ -2334,6 +2335,18 @@ class ActivationEmailTests(MediaRootMixin, TestCase):
         with self.settings(LANGUAGE_CODE="bn"):
             self.signup()
         self.assertIn("প্রিয়", mail.outbox[0].body)  # "Hello" in Bangla
+        self.assertIn("সক্রিয়", mail.outbox[0].subject)  # "activate", not "reset your password"
+
+    def test_the_html_email_carries_the_code_and_the_link(self):
+        """The button and the address written out below it are the link in the plain text."""
+        from django.core import mail
+        self.signup()
+        link = re.search(r"https?://\S*?/activate/link/\S+", mail.outbox[0].body).group(0)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertEqual(html.count(f'href="{link}"'), 2)
+        self.assertIn(f">{link}</a>", html)
+        code = re.search(r"^\d{6}$", mail.outbox[0].body, re.M).group(0)
+        self.assertIn(f">{code}</p>", html)
 
     @override_settings(EMAIL_BACKEND="boards.tests.FailingEmailBackend")
     def test_a_mail_server_outage_still_creates_the_account(self):
