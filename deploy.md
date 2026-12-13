@@ -396,6 +396,9 @@ sudo apt install -y python3 python3-venv python3-pip nginx rsync curl postgresql
 
 ### 2.4 PostgreSQL
 
+Make up a password and use it in both places — the `CREATE USER` line here and
+`DJANGO_DB_PASSWORD` in the server's `.env` (2.7):
+
 ```bash
 sudo -u postgres psql <<'SQL'
 CREATE USER noticeboard WITH PASSWORD 'a-long-random-password';
@@ -404,8 +407,25 @@ CREATE DATABASE noticeboard OWNER noticeboard;
 SQL
 ```
 
-Put the same password in the server's `.env` (see 2.7). The connection is over
-the loopback interface only, so the password never crosses a network.
+> **Change that password before you run it.** `a-long-random-password` is
+> example text, not a secret. If it is what the server actually uses, it is a
+> password anybody can read in this guide. Generate a real one:
+>
+> ```bash
+> openssl rand -base64 24
+> ```
+>
+> Use the result in the `CREATE USER` line and in the `.env`. To change it later
+> on a server that already has the role:
+>
+> ```bash
+> sudo -u postgres psql -c "ALTER USER noticeboard WITH PASSWORD 'the-new-one';"
+> ```
+>
+> and put the same new value in the `.env`, then restart the service.
+
+The connection is over the loopback interface only, so the password never
+crosses a network.
 
 ### 2.5 DNS
 
