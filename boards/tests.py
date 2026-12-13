@@ -4188,6 +4188,78 @@ class AllauthWiringTests(MediaRootMixin, TestCase):
         self.assertNotContains(page, 'name="username"')
 
 
+class AllauthClientIpTests(TestCase):
+    """The address of the visitor is found, so the rate limiting works.
+
+    The app is reached over a unix socket, which has no address of its own.
+    allauth counts sign-in attempts against the address of the machine that
+    made them, so without this the rate limiter refuses every sign-in and
+    sign-up with "Unable to determine client IP address" — a 403.
+    """
+
+    def adapter(self):
+        from allauth.account.adapter import get_adapter
+
+        from boards.allauth_adapter import NoticeBoardAccountAdapter
+
+        adapter = get_adapter()
+        self.assertIsInstance(adapter, NoticeBoardAccountAdapter)
+        return adapter
+
+    def request(self, **meta):
+        """A request the way nginx hands one over."""
+        from django.test import RequestFactory
+
+        base = {
+            "REMOTE_ADDR": "",
+            "HTTP_HOST": "noticeboard.cc.cd",
+            "HTTP_X_FORWARDED_PROTO": "https",
+        }
+        base.update(meta)
+        return RequestFactory().get("/login/", **base)
+
+    def test_the_address_comes_from_the_header_cloudflare_sets(self):
+        request = self.request(HTTP_CF_CONNECTING_IP="203.0.113.7")
+        self.assertEqual(self.adapter().get_client_ip(request), "203.0.113.7")
+
+    def test_the_address_comes_from_the_forwarded_chain(self):
+        """Cloudflare's address is last; the visitor's is first."""
+        request = self.request(
+            HTTP_X_FORWARDED_FOR="203.0.113.7, 172.68.132.152")
+        self.assertEqual(self.adapter().get_client_ip(request), "203.0.113.7")
+
+    def test_the_cloudflare_header_is_preferred(self):
+        request = self.request(
+            HTTP_CF_CONNECTING_IP="203.0.113.7",
+            HTTP_X_FORWARDED_FOR="198.51.100.9, 172.68.132.152")
+        self.assertEqual(self.adapter().get_client_ip(request), "203.0.113.7")
+
+    def test_a_junk_header_is_not_used_as_an_address(self):
+        request = self.request(HTTP_CF_CONNECTING_IP="not-an-address")
+        self.assertNotEqual(self.adapter().get_client_ip(request), "not-an-address")
+
+    def test_the_machine_that_spoke_to_nginx_is_the_last_resort(self):
+        request = self.request(HTTP_X_REAL_IP="172.68.132.152")
+        self.assertEqual(self.adapter().get_client_ip(request), "172.68.132.152")
+
+    def test_an_address_is_always_found_on_the_server(self):
+        """No header at all still leaves an address, so nothing is refused."""
+        request = self.request()
+        self.assertTrue(self.adapter().get_client_ip(request))
+
+    def test_signing_in_is_not_refused_for_want_of_an_address(self):
+        """The whole point: a sign-in attempt must not be turned away."""
+        get_user_model().objects.create_user(
+            "sami", "sami@example.com", "a-Strong-pass-123")
+        response = self.client.post(reverse("login"), {
+            "login": "sami@example.com",
+            "password": "the-wrong-password",
+        }, HTTP_CF_CONNECTING_IP="203.0.113.7")
+        # The password is wrong, so the sign-in fails — but it fails on the
+        # password, not with a "Permission denied" from the rate limiter.
+        self.assertNotEqual(response.status_code, 403)
+
+
 class AllauthSignupTests(MediaRootMixin, TestCase):
     """Signing up behaves the way it always did."""
 
