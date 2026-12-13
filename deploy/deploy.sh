@@ -39,9 +39,18 @@ echo "==> Checking the nginx site"
 SITE_NAME="noticeboard"
 NGINX_SITE="/etc/nginx/sites-available/${SITE_NAME}"
 NGINX_LINK="/etc/nginx/sites-enabled/${SITE_NAME}"
-CERT_DIR="/etc/letsencrypt/live/${SITE_NAME}.cc.cd"
+CERT_DIR="/etc/nginx/ssl/${SITE_NAME}.cc.cd"
 STANDALONE_CERT="${APP_DIR}/deploy/certs/${SITE_NAME}-selfsigned"
 
+# The site file names a certificate in /etc/nginx/ssl. Until certbot has
+# run, a self-signed one stands in there. It is deliberately NOT put in
+# /etc/letsencrypt/live: that is certbot's own directory, and a certificate
+# sitting there makes certbot refuse to issue one ("live directory exists
+# for ...").
+#
+# certbot rewrites the site file in place and points the certificate lines
+# at its own directory. From then on the real certificate is used and the
+# stand-in is left alone.
 if [ ! -f "${CERT_DIR}/fullchain.pem" ]; then
   echo "==> No certificate yet, making a self-signed one to stand in"
   mkdir -p "${APP_DIR}/deploy/certs"
@@ -53,9 +62,6 @@ if [ ! -f "${CERT_DIR}/fullchain.pem" ]; then
       -subj "/CN=${SITE_NAME}.cc.cd" \
       -addext "subjectAltName=DNS:${SITE_NAME}.cc.cd" 2>/dev/null
   fi
-  # The block in the site file names the real certificate, which is not there
-  # yet. Point it at the stand-in for now; certbot puts the real one back
-  # when it runs.
   sudo mkdir -p "${CERT_DIR}"
   sudo cp "${STANDALONE_CERT}.crt" "${CERT_DIR}/fullchain.pem"
   sudo cp "${STANDALONE_CERT}.key" "${CERT_DIR}/privkey.pem"
