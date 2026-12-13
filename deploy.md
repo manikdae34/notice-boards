@@ -16,9 +16,13 @@ updated afterwards.
 ```
     Browser (person / display screen)
         |
-        |  HTTPS  (TLS certificate from Let's Encrypt)
+        |  HTTPS  (TLS certificate held by Cloudflare)
         v
-    nginx  (36.50.11.181:80 -> :443)
+    Cloudflare  (noticeboard.cc.cd, proxied)
+        |
+        |  HTTP  (port 80, from Cloudflare to the server)
+        v
+    nginx  (36.50.11.181:80)
         |
         |  unix socket  /run/noticeboard.sock
         v
@@ -161,7 +165,7 @@ of this guide (Part 6) is the same list in a shorter form.
 | 2.8 | The first deploy | the server |
 | 2.9 | An admin account | the server |
 | 2.10 | nginx | the server |
-| 2.11 | The TLS certificate | the server |
+| 2.11 | The TLS certificate | the server (optional — Cloudflare already holds one) |
 | 2.12 | The alert emails | the server |
 
 `ssh cone` in the steps below is your own alias for this server in
@@ -733,6 +737,31 @@ curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H 'Host: noticeboard.cc.cd' http
 
 ### 2.11 The TLS certificate
 
+> **This server sits behind Cloudflare, and the certificate is already
+> issued.** `noticeboard.cc.cd` is proxied through Cloudflare, and Cloudflare
+> holds its own Let's Encrypt certificate for the domain. The certificate
+> people see is Cloudflare's, not one on this server.
+>
+> That means:
+>
+> - **The public address already works over HTTPS** — no certbot run needed
+>   for the certificate itself.
+> - **The nginx site only needs to listen on port 80** (2.10). Cloudflare
+>   talks to the origin over HTTP.
+> - **Cloudflare's SSL/TLS mode matters.** "Flexible" encrypts the public
+>   leg and leaves the leg from Cloudflare to this server in plain HTTP.
+>   "Full" encrypts both. Either works with the nginx file above; "Full
+>   (strict)" does not, because this server has no certificate for
+>   `noticeboard.cc.cd` of its own.
+> - `DJANGO_BEHIND_PROXY=1` and `DJANGO_HTTPS=1` in the `.env` are what make
+>   the app behave as if it were always on HTTPS. They are already set.
+>
+> To check which mode is on: Cloudflare → **SSL/TLS → Overview**.
+
+If you would rather have this server hold the certificate as well — so that
+the origin is encrypted too, and Cloudflare can be set to "Full (strict)" —
+run certbot and let it rewrite the nginx file:
+
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
 sudo certbot --nginx -d noticeboard.cc.cd
@@ -1217,8 +1246,7 @@ The order matters: each step depends on the one before it.
 - [ ] `sudo systemctl is-active noticeboard.socket` says `active`
 - [ ] `sudo systemctl is-active noticeboard` says `active`
 - [ ] `sudo nginx -t` passes
-- [ ] `certbot --nginx -d noticeboard.cc.cd` has issued a certificate
-- [ ] `curl -I https://noticeboard.cc.cd/` answers `200`
+- [ ] `curl -I https://noticeboard.cc.cd/` answers `200` (Cloudflare holds the certificate — 2.11)
 - [ ] `DJANGO_HSTS_SECONDS=31536000` is set now that HTTPS works
 - [ ] A superuser exists (`env/bin/python manage.py createsuperuser`, 2.9)
 - [ ] The backup timer is enabled (`systemctl list-timers noticeboard-backup.timer`)
