@@ -126,6 +126,25 @@ directory are not secret, and a variable can be read by the workflow's own
 `if:` condition. That is what lets the deploy job skip itself cleanly until
 they are filled in, instead of failing on a missing secret.
 
+> **The Variables tab and the Secrets tab are different places.** On the
+> "Secrets and variables" page, GitHub shows two tabs: **Secrets** and
+> **Variables**. A variable added under Secrets does not count — the deploy
+> job's condition reads `vars.DEPLOY_HOST`, which only sees what is on the
+> **Variables** tab.
+>
+> **"This job was skipped" means exactly one thing:** `DEPLOY_HOST` or
+> `DEPLOY_PATH` is empty on the Variables tab. `DEPLOY_USER` is not part of
+> the condition, so the job runs without it and then fails at the SSH step
+> with a user of `null`. Fill in all three anyway.
+>
+> To check what is there: **Settings → Secrets and variables → Actions →
+> Variables** shows the list. `DEPLOY_HOST` and `DEPLOY_PATH` must both be
+> there and non-empty.
+>
+> The values are read at the moment the job starts, so a variable added after
+> a push needs a new run to pick it up — re-running the skipped job from the
+> Actions tab works too, because it re-evaluates the condition.
+
 ### The secret
 
 **Settings → Secrets and variables → Actions → New repository secret**.
