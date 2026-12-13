@@ -60,12 +60,27 @@ LETSENCRYPT_DIR="/etc/letsencrypt"
 # A missing one means certbot never issued anything, and an empty one means
 # a run was started and gave up. Either way there is no real certificate to
 # lose, so the stand-in can go.
-if [ -f "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd/fullchain.pem" ] \
-   && { [ ! -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ] \
-        || [ ! -s "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ]; }; then
+#
+# certbot's own directory is closed to everyone but root, so these checks
+# have to be made as root. Done as the deploy user they would always say
+# "not there", and the stand-in would never be cleared.
+#
+# The checks are made with grep rather than test, because grep is the one
+# that is already in the sudoers rule. "grep -q ." finds a file that has
+# something in it, so a file with nothing in it — or no file at all — is
+# found by grep failing.
+#
+# Only the plain name is cleared, never one with a number after it: certbot
+# adds the number when the plain name is taken, and the numbered directory
+# holds the real certificate that renews in place.
+STANDALONE_IN_LETSENCRYPT="${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd/fullchain.pem"
+STALE_RENEWAL="${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf"
+
+if sudo grep -q "BEGIN CERTIFICATE" "${STANDALONE_IN_LETSENCRYPT}" 2>/dev/null \
+   && ! sudo grep -q "." "${STALE_RENEWAL}" 2>/dev/null; then
   echo "==> Clearing a stand-in certificate left in certbot's directory"
   sudo rm -rf "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd"
-  sudo rm -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf"
+  sudo rm -f "${STALE_RENEWAL}"
 fi
 if [ ! -f "${CERT_DIR}/fullchain.pem" ]; then
   echo "==> No certificate yet, making a self-signed one to stand in"
