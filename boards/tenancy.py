@@ -85,9 +85,21 @@ class CurrentOrganizationMiddleware:
         Only they need to say which organization they work for. Somebody an
         admin added already has a membership, so they never get here, and
         somebody whose request was turned down has already said it.
+
+        Two kinds of self-created account exist, and both count:
+          * one made on the sign-up form, which leaves an ``AccountActivation``
+            row behind (whether or not the address was later proved);
+          * one made through Google / Microsoft / Facebook / GitHub, which
+            leaves a ``SocialAccount`` row instead. A social account has no
+            activation row — the provider has already proved the address — so
+            it has to be recognised here too, or the person is sent to "no
+            organization" with no way to ask for a role.
         """
-        return (AccountActivation.objects.filter(user=user).exists()
-                and not RegistrationRequest.objects.filter(user=user).exists())
+        if RegistrationRequest.objects.filter(user=user).exists():
+            return False
+        if AccountActivation.objects.filter(user=user).exists():
+            return True
+        return user.socialaccount_set.exists()
 
 
 def org_required(view):

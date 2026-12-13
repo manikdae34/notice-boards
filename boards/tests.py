@@ -982,6 +982,34 @@ class PasswordResetTests(MediaRootMixin, TestCase):
         self.request_reset()
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_a_social_account_gets_a_reset_link(self):
+        """An account created through Google has no usable password.
+
+        Django's own form silently skips such accounts, so those people never
+        received a reset email. They must get one: setting a password is how a
+        provider-only account gains a password sign-in.
+        """
+        from django.core import mail
+        from allauth.socialaccount.models import SocialAccount
+
+        self.user.set_unusable_password()
+        self.user.save()
+        SocialAccount.objects.create(user=self.user, provider="google", uid="g-1")
+
+        resp = self.request_reset()
+        self.assertRedirects(resp, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["rina@example.com"])
+
+        # The link opens the set-password form, and the password can be set.
+        link = self.reset_link(mail.outbox[0])
+        resp = self.client.get(link, follow=True)
+        self.assertContains(resp, "Choose a new password")
+        self.client.post(resp.redirect_chain[-1][0], {
+            "new_password1": "fresh-Pass-789", "new_password2": "fresh-Pass-789"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("fresh-Pass-789"))
+
     def test_tampered_link_is_rejected(self):
         resp = self.client.get(reverse("password_reset_confirm", args=["MQ", "bad-token"]))
         self.assertContains(resp, "This link no longer works")
@@ -4537,6 +4565,86 @@ class SocialSignInTests(MediaRootMixin, TestCase):
                 self.assertEqual(
                     reverse(f"{provider}_callback"),
                     f"/accounts/{provider}/login/callback/")
+
+
+class SocialSignupJoinsTheRequestFlowTests(MediaRootMixin, TestCase):
+    """A person who arrives through a provider still asks for a role.
+
+    A social account is created by allauth without the app's six-digit
+    activation step — the provider has already proved the address — so it has
+    no ``AccountActivation`` row. The "did this person sign themselves up?"
+    question used to look only for that row, so a Google account was mistaken
+    for an admin-created one and sent to "no organization" with no way to ask
+    for a role. These tests pin the fix: a social sign-up is treated as a
+    self sign-up and reaches the request form.
+    """
+
+    def setUp(self):
+        from allauth.socialaccount.models import SocialAccount
+
+        self.SocialAccount = SocialAccount
+        User = get_user_model()
+        self.org = Organization.objects.create(name="Map Office")
+        self.admin = User.objects.create_user("boss", "boss@example.com", "pw-boss-12345",
+                                              first_name="Boss")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+        # A provider-created account: no password, no activation row.
+        self.gina = User.objects.create(first_name="Gina", email="gina@gmail.com", username="gina")
+        SocialAccount.objects.create(user=self.gina, provider="google", uid="g-123")
+
+    def test_a_social_account_is_sent_to_the_request_form(self):
+        """Not to "no organization", which offers no way to ask for a role."""
+        self.client.force_login(self.gina)
+        resp = self.client.get(reverse("dashboard"))
+        self.assertRedirects(resp, reverse("registration_pending"),
+                             fetch_redirect_response=False)
+        page = self.client.get(reverse("registration_pending"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'name="organization"')
+
+    def test_a_social_account_can_submit_the_request(self):
+        self.client.force_login(self.gina)
+        self.client.post(reverse("registration_pending"),
+                         {"organization": self.org.pk, "requested_role": "editor"})
+        reg = RegistrationRequest.objects.get(user=self.gina)
+        self.assertEqual(reg.status, RegistrationRequest.Status.PENDING)
+        self.assertEqual(reg.organization, self.org)
+
+    def test_the_admin_is_notified_and_sees_the_social_request(self):
+        from .models import Notification
+
+        self.client.force_login(self.gina)
+        self.client.post(reverse("registration_pending"),
+                         {"organization": self.org.pk, "requested_role": "editor"})
+        self.assertTrue(Notification.objects.filter(
+            recipient=self.admin, kind=Notification.Kind.SIGNUP_REQUEST).exists())
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("registration_list")), "Gina")
+
+    def test_approving_the_social_request_puts_them_in_the_member_list(self):
+        self.client.force_login(self.gina)
+        self.client.post(reverse("registration_pending"),
+                         {"organization": self.org.pk, "requested_role": "editor"})
+        reg = RegistrationRequest.objects.get(user=self.gina)
+        self.client.force_login(self.admin)
+        self.client.post(reverse("registration_approve", args=[reg.pk]), {"role": "editor"})
+        self.client.force_login(self.gina)
+        # The dashboard opens now, and the admin's member list shows them.
+        self.assertEqual(self.client.get(reverse("dashboard")).status_code, 200)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("member_list")), "Gina")
+
+    def test_an_admin_created_account_is_still_not_sent_to_the_form(self):
+        """Only *self*-created accounts ask. An account an admin added already
+        has a membership, but if one somehow has none it must not be paraded
+        through the sign-up form on the strength of this change."""
+        User = get_user_model()
+        loner = User.objects.create_user("loner", "loner@example.com", "pw-loner-12345")
+        # No activation row, no social account, no membership: an admin-made
+        # account that was later detached.
+        self.client.force_login(loner)
+        self.assertRedirects(self.client.get(reverse("dashboard")),
+                             reverse("no_organization"), fetch_redirect_response=False)
 
 
 class ErrorPageTests(MediaRootMixin, TestCase):

@@ -14,6 +14,8 @@ from django.core.cache import cache
 from django.http import HttpResponseRedirect
 from django.urls import reverse_lazy
 
+from .forms import PasswordResetRequestForm
+
 logger = logging.getLogger(__name__)
 
 PASSWORD_RESET_URLS = dict(
@@ -43,6 +45,10 @@ class ThrottledPasswordResetView(auth_views.PasswordResetView):
     subject_template_name = PASSWORD_RESET_URLS["subject_template_name"]
     success_url = PASSWORD_RESET_URLS["success_url"]
     extra_email_context = {"site_name": "Notice Board"}
+    # Include accounts created through a social provider. Django's own form
+    # silently skips anyone without a usable password, which is every Google
+    # account, so those people never got a reset link. See the form's docstring.
+    form_class = PasswordResetRequestForm
 
     def form_valid(self, form):
         window = settings.PASSWORD_RESET_THROTTLE_WINDOW

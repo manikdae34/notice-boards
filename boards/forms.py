@@ -6,6 +6,7 @@ from allauth.account.forms import BaseSignupForm, LoginForm as AllauthBaseLoginF
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth.forms import PasswordResetForm as AuthPasswordResetForm
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -706,3 +707,31 @@ class ResendActivationForm(forms.Form):
     """Just the address, for asking for a new code."""
 
     email = forms.EmailField(label=_("Email"), max_length=254)
+
+
+class PasswordResetRequestForm(AuthPasswordResetForm):
+    """The "forgot password" form, which also helps people who signed in with Google.
+
+    Django's own ``PasswordResetForm`` only emails an account that already has
+    a usable password: ``get_users()`` skips anyone without one. An account
+    created through Google / Microsoft / Facebook / GitHub has *no* password at
+    all — allauth sets an unusable one — so those people never receive a reset
+    email, and the page quietly says "check your email" while sending nothing.
+
+    This form includes them. Setting a password through the emailed link is
+    exactly what such a person needs: afterwards they can sign in with either
+    their provider or an email-and-password, and nothing about the provider
+    sign-in changes.
+    """
+
+    def get_users(self, email):
+        """Every active account for this address, whether or not it has a password.
+
+        The address comparison is case-insensitive, matching the rest of the app
+        (an account can be typed in any case).
+        """
+        from django.contrib.auth import get_user_model
+
+        email_field = get_user_model().get_email_field_name()
+        return get_user_model()._default_manager.filter(
+            **{f"{email_field}__iexact": email, "is_active": True})
