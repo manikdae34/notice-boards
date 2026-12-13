@@ -122,19 +122,22 @@
     if (empty) empty.hidden = items.length > 0;
   }
 
-  /* A compact "3m ago" without pulling in a date library. */
+  /* A compact "3m ago", worded by the browser in the page's language. Bengali
+     keeps 0-9 digits, as the dates on every other page do. */
+  const locale = document.documentElement.lang === "bn" ? "bn-u-nu-latn" : "en-GB";
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "narrow" });
   function relativeTime(iso) {
     const then = new Date(iso).getTime();
     if (!then) return "";
     const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-    if (secs < 60) return "just now";
+    if (secs < 60) return relative.format(0, "second");
     const mins = Math.round(secs / 60);
-    if (mins < 60) return mins + "m ago";
+    if (mins < 60) return relative.format(-mins, "minute");
     const hours = Math.round(mins / 60);
-    if (hours < 24) return hours + "h ago";
+    if (hours < 24) return relative.format(-hours, "hour");
     const days = Math.round(hours / 24);
-    if (days < 7) return days + "d ago";
-    return new Date(iso).toLocaleDateString();
+    if (days < 7) return relative.format(-days, "day");
+    return new Date(iso).toLocaleDateString(locale);
   }
 
   /* ---------- data ---------- */

@@ -268,3 +268,30 @@ class NotificationFlowTests(MediaRootMixin, TestCase):
         # title/body are methods, not stored text
         self.assertTrue(callable(note.title_for))
         self.assertIn("Rina", note.body_for())
+
+    def test_every_notification_reads_in_bengali(self):
+        """Nothing the bell shows may fall back to English."""
+        from django.utils import translation
+
+        reg = self.make_request()
+        kinds = Notification.Kind
+        cases = [(kinds.SIGNUP_REQUEST, {}), (kinds.REQUEST_APPROVED, {}), (kinds.REQUEST_REJECTED, {}),
+                 (kinds.REQUEST_REJECTED, {"note": "১২৩"})]
+        with translation.override("bn"):
+            for kind, extra in cases:
+                for role in ("admin", "editor", ""):
+                    note = Notification(recipient=self.admin, kind=kind, registration=reg,
+                                        payload={"person": "রিনা", "org": "মানচিত্র অফিস", "role": role, **extra})
+                    with self.subTest(kind=kind, role=role, extra=extra):
+                        self.assertNotRegex(note.title_for() + note.body_for(), r"[A-Za-z%]")
+                note.payload = {}
+                self.assertNotRegex(note.body_for(), r"[A-Za-z%]")
+
+    def test_the_bell_itself_is_in_bengali(self):
+        self.client.force_login(self.admin)
+        with self.settings(LANGUAGE_CODE="bn"):
+            page = self.client.get(reverse("dashboard"))
+        self.assertContains(page, "নোটিফিকেশন")
+        for text in ("Mark all as read", "Mark as read", "all caught up", "View sign-up requests",
+                     "Could not load notifications"):
+            self.assertNotContains(page, text)

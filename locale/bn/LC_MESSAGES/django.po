@@ -5526,3 +5526,72 @@ msgstr "সতর্কবার্তা"
 
 msgid "Or copy and paste this link in your browser:"
 msgstr "অথবা এই লিংকটি কপি করে আপনার ব্রাউজারে পেস্ট করুন:"
+
+msgid "New sign-up request"
+msgstr "নতুন সাইন-আপ অনুরোধ"
+
+msgid "Request approved"
+msgstr "অনুরোধ অনুমোদিত হয়েছে"
+
+msgid "Request rejected"
+msgstr "অনুরোধ প্রত্যাখ্যাত হয়েছে"
+
+msgid "kind"
+msgstr "ধরন"
+
+msgid "read at"
+msgstr "পড়ার সময়"
+
+msgid "notification"
+msgstr "নোটিফিকেশন"
+
+msgid "notifications"
+msgstr "নোটিফিকেশন"
+
+msgid "Someone"
+msgstr "কেউ একজন"
+
+msgid "your organization"
+msgstr "আপনার প্রতিষ্ঠান"
+
+msgid "a role"
+msgstr "সদস্য"
+
+msgid "a member"
+msgstr "সদস্য"
+
+msgid "an admin"
+msgstr "অ্যাডমিন"
+
+msgid "an editor"
+msgstr "এডিটর"
+
+msgid "%(person)s asked to join %(org)s as %(role)s."
+msgstr "%(person)s %(role)s হিসেবে %(org)s-এ যোগ দিতে চেয়েছেন।"
+
+msgid "You can now work in %(org)s as %(role)s."
+msgstr "আপনি এখন %(role)s হিসেবে %(org)s-এ কাজ করতে পারবেন।"
+
+msgid "Your request to join %(org)s was turned down: %(note)s"
+msgstr "%(org)s-এ যোগ দেওয়ার অনুরোধ গ্রহণ করা হয়নি: %(note)s"
+
+msgid "Your request to join %(org)s was turned down."
+msgstr "%(org)s-এ যোগ দেওয়ার অনুরোধ গ্রহণ করা হয়নি।"
+
+msgid "Notifications"
+msgstr "নোটিফিকেশন"
+
+msgid "Mark all as read"
+msgstr "সব পড়া হিসেবে চিহ্নিত করুন"
+
+msgid "Mark as read"
+msgstr "পড়া হিসেবে চিহ্নিত করুন"
+
+msgid "You’re all caught up."
+msgstr "নতুন কোনো নোটিফিকেশন নেই।"
+
+msgid "View sign-up requests"
+msgstr "সাইন-আপ অনুরোধ দেখুন"
+
+msgid "Could not load notifications."
+msgstr "নোটিফিকেশন আনা যায়নি।"
