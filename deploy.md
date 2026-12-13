@@ -22,7 +22,7 @@ updated afterwards.
         |
         |  unix socket  /run/noticeboard.sock
         v
-    gunicorn  (1 worker, systemd: noticeboard.service)
+    gunicorn  (3 workers, systemd: noticeboard.service)
         |
         +---> PostgreSQL          (database)
         +---> /home/faisal/notice-boards/media/    (uploaded images and videos)
@@ -900,19 +900,22 @@ sudo systemctl restart noticeboard
 
 ### The server running out of memory
 
-gunicorn runs with **one worker** (`deploy/noticeboard.service`). Each worker is
-a separate process with its own copy of the app, and gunicorn's usual advice of
+gunicorn runs with **three workers** (`deploy/noticeboard.service`). Each worker
+is a separate process with its own copy of the app, and gunicorn's usual advice of
 `2 * CPU + 1` workers is a rule of thumb for a machine running nothing else.
-On a small box that also hosts other sites, one worker is the safe choice.
 
-> **Check what the new server actually has.** The previous VPS had 1 GB of RAM
-> and was already running five other sites, which is why the worker count was
-> set to 1. Run this on the new machine before deciding anything:
+> **The worker count was changed with the server.** The previous VPS had 1 GB of
+> RAM and ran one worker. The current server has more memory, so the unit file
+> asks for three. Check what it actually has:
 >
 > ```bash
 > free -h
 > nproc
 > ```
+
+Three workers matter for more than raw speed: gunicorn passes each request to
+one worker, so a slow request (a large upload, an image Pillow is decoding) does
+not hold up everybody else.
 
 If the site feels slow with more than one person on it at once, check the memory
 before adding workers:
@@ -922,12 +925,19 @@ free -h
 ps -o pid,rss,cmd -C gunicorn      # how much each worker is holding
 ```
 
-A worker that sits at 150–250 MB is normal for Django. If there is 400 MB or
-more free, raising `--workers` to `2` in `deploy/noticeboard.service` is
-reasonable — and the next deploy picks the change up, because the deploy script
-copies the unit file onto the server and restarts the service.
+A worker that sits at 150–250 MB is normal for Django, so three of them want
+roughly 600–750 MB. If there is plenty more free, raising `--workers` to `4` in
+`deploy/noticeboard.service` is reasonable — and the next deploy picks the change
+up, because the deploy script copies the unit file onto the server and restarts
+the service.
 
-If the machine is already swapping, the answer is more memory, not more workers.
+If the machine is already swapping, the answer is more memory, not more workers —
+drop back to `2` and check what else is running:
+
+```bash
+sudo systemctl status noticeboard
+sudo journalctl -u noticeboard --since "1 hour ago" | tail -40
+```
 
 ### The disk filling up
 
