@@ -332,14 +332,22 @@ sudo visudo /etc/sudoers.d/noticeboard-deploy
 with this line:
 
 ```
-dae ALL=(ALL) NOPASSWD: /usr/bin/cp /etc/systemd/system/noticeboard.service, /usr/bin/cp /etc/systemd/system/noticeboard.socket, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
+dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
 ```
 
-Two things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
+Three things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
 Ubuntu 24.04 `/bin` is a symlink to `/usr/bin`, but sudo matches the rule
 against the path you actually type, so write the one that `which` reports.
 And `sed -i` needs the `*` because the script rewrites the `User=` and
 `WorkingDirectory=` lines in the unit file.
+
+> **Why `cp *` and not the full paths.** Sudo matches a rule against the
+> **whole argument list**, not against the command name on its own. The deploy
+> script copies the unit file with two arguments —
+> `cp deploy/noticeboard.service /etc/systemd/system/noticeboard.service` — so
+> a rule that allows only `cp /etc/systemd/system/noticeboard.service` does
+> not match it, and sudo asks for a password instead. The `*` after `cp`
+> allows the copy whatever the source and destination are.
 
 `journalctl` is in the list on purpose. Without it the pipeline cannot read
 the app's log, and the log is the first thing you want when a deploy misbehaves.
@@ -357,6 +365,14 @@ the app's log, and the log is the first thing you want when a deploy misbehaves.
 >
 > The first command should show `-r--r-----` and the second should print
 > `-- No entries --` rather than asking for a password.
+>
+> To check that the copies work too — this is the one that catches a rule
+> like the old one, because it fails quietly until the deploy reaches it:
+>
+> ```bash
+> sudo -n cp deploy/noticeboard.service /tmp/nb-test.service && echo "cp works"
+> rm -f /tmp/nb-test.service
+> ```
 
 > **Writing the file needs root.** `visudo` is the safe way, but it opens an
 > editor. To write it from a script instead:
