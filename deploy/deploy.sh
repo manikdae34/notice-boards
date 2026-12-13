@@ -25,6 +25,20 @@ if [ ! -d "$VENV_DIR" ]; then
   echo "==> Creating virtualenv"
   python3 -m venv "$VENV_DIR"
 fi
+# A venv made without the python3-venv package has the directory structure
+# but no pip in it, and the failure that follows ("bin/pip: No such file or
+# directory") says nothing about the real cause. Check for it here and say
+# what is actually wrong.
+if [ ! -x "$VENV_DIR/bin/pip" ]; then
+  echo "!!! ${VENV_DIR}/bin/pip is missing."
+  echo "!!! The virtualenv is broken - it was probably created without the"
+  echo "!!! python3-venv package, so no pip was installed into it."
+  echo "!!! Fix it with:"
+  echo "!!!     sudo apt install -y python3-venv python3-pip"
+  echo "!!!     rm -rf ${VENV_DIR}"
+  echo "!!! then run this script again."
+  exit 1
+fi
 "$VENV_DIR/bin/pip" install --upgrade pip setuptools wheel
 "$VENV_DIR/bin/pip" install -r requirements.txt
 

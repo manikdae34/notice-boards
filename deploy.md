@@ -378,10 +378,21 @@ sudo apt update
 sudo apt install -y python3 python3-venv python3-pip nginx rsync curl postgresql postgresql-contrib
 ```
 
-> **Python version.** Django 6.0 needs **Python 3.12 or newer**. Ubuntu 24.04
-> ships 3.12 and works out of the box. Ubuntu 22.04 ships 3.10, which is too
-> old — check with `python3 --version`, and if it says 3.10, either move to
-> 24.04 or install 3.12 from the deadsnakes PPA.
+> **Do not skip `python3-venv`.** Without it, `python3 -m venv` still creates the
+> directory and the python symlinks, but puts no `pip` inside it, and the deploy
+> fails with `env/bin/pip: No such file or directory`. The deploy script now
+> says so in plain words, but the fix is to install the package and remove the
+> broken `env/` directory:
+>
+> ```bash
+> sudo apt install -y python3-venv python3-pip
+> rm -rf /home/dae/notice-boards/env
+> ```
+
+> **Python version.** Django 6.0 needs **Python 3.12 or newer**. Ubuntu 26.04
+> ships 3.14, Ubuntu 24.04 ships 3.12 — both work. Ubuntu 22.04 ships 3.10,
+> which is too old — check with `python3 --version`, and if it says 3.10, either
+> move to a newer Ubuntu or install 3.12 from the deadsnakes PPA.
 
 ### 2.4 PostgreSQL
 
@@ -970,6 +981,7 @@ Open the workflow run on GitHub and read the failing step.
 | `Permission denied (publickey)` | The `DEPLOY_SSH_KEY` secret is wrong or the public key is not on the server | Check 2.1 |
 | `Host key verification failed` | The server's host key changed | Delete the old line from `~/.ssh/known_hosts` on the runner and re-run |
 | `sudo: a password is required` | The sudoers rule is missing or wrong | Check 2.2 |
+| `env/bin/pip: No such file or directory` | The virtualenv was created without `python3-venv`, so no pip went into it | Check 2.3 |
 | `!! The site did not answer` | The service started but the app failed | `sudo journalctl -u noticeboard -n 40` |
 | `nginx: [emerg] ...` | The nginx site file is wrong | `sudo nginx -t` |
 | The tests failed | The commit is broken | Fix it; nothing was deployed |
