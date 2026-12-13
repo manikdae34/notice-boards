@@ -3,6 +3,7 @@ import os
 import re
 
 from allauth.account.forms import BaseSignupForm, LoginForm as AllauthBaseLoginForm
+from allauth.socialaccount.forms import SignupForm as AllauthSocialSignupForm
 from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model, password_validation
@@ -587,6 +588,27 @@ class AllauthLoginForm(AllauthBaseLoginForm):
             "autocomplete": "username",
             "maxlength": "254",
         })
+
+
+class SocialSignupForm(AllauthSocialSignupForm):
+    """The last step of a social sign-up, when the provider's answer falls short.
+
+    allauth shows it when the address is already taken, or when the provider
+    did not share one. The page says something different for each.
+    """
+
+    @property
+    def email_taken(self):
+        """Does the address the provider gave already belong to an account?"""
+        email = self.initial.get("email")
+        return bool(email) and users_with_email(email).exists()
+
+    def validate_unique_email(self, value):
+        """allauth's own message says to connect the provider afterwards,
+        which this app has no button for."""
+        if users_with_email(value).exists():
+            raise forms.ValidationError(_("Another account already uses this email address."))
+        return super().validate_unique_email(value)
 
 
 class AllauthSignupForm(BaseSignupForm):

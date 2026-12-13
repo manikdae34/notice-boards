@@ -4609,7 +4609,7 @@ class GoogleCallbackTests(MediaRootMixin, TestCase):
     the sign-in alone crashed.
     """
 
-    def test_a_new_person_gets_an_account_and_can_ask_for_a_role(self):
+    def come_back_from_google(self, **claims):
         import base64
         from unittest import mock
         from urllib.parse import parse_qs, urlparse
@@ -4620,15 +4620,48 @@ class GoogleCallbackTests(MediaRootMixin, TestCase):
         now = int(timezone.now().timestamp())
         token = ".".join([part({"alg": "RS256", "typ": "JWT", "kid": "k"}), part({
             "iss": "https://accounts.google.com", "aud": "cid", "sub": "g-1", "iat": now, "exp": now + 600,
-            "email": "gina@gmail.com", "email_verified": True, "given_name": "Gina", "name": "Gina"}), "c2ln"])
+            "given_name": "Gina", "name": "Gina", **claims}), "c2ln"])
         start = self.client.post("/accounts/google/login/")
         state = parse_qs(urlparse(start["Location"]).query)["state"][0]
         with mock.patch("allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
                         return_value={"access_token": "t", "id_token": token, "expires_in": 3600}):
-            resp = self.client.get("/accounts/google/login/callback/", {"code": "c", "state": state})
+            return self.client.get("/accounts/google/login/callback/", {"code": "c", "state": state})
+
+    def test_a_new_person_gets_an_account_and_can_ask_for_a_role(self):
+        resp = self.come_back_from_google(email="gina@gmail.com", email_verified=True)
         self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
         self.assertEqual(get_user_model().objects.get().email, "gina@gmail.com")
         self.assertRedirects(self.client.get(reverse("dashboard")), reverse("registration_pending"))
+
+    def test_a_taken_address_points_to_the_sign_in_page(self):
+        """Nothing to fill in: the page says why, in the app's own design."""
+        get_user_model().objects.create_user("gina", "Gina@gmail.com", "pw-gina-12345")
+        resp = self.come_back_from_google(email="gina@gmail.com", email_verified=True)
+        self.assertRedirects(resp, reverse("socialaccount_signup"), fetch_redirect_response=False)
+        page = self.client.get(reverse("socialaccount_signup"))
+        self.assertTemplateUsed(page, "boards/auth_base.html")
+        self.assertContains(page, "You already have an account")
+        self.assertContains(page, "gina@gmail.com")
+        self.assertContains(page, f'href="{reverse("login")}"')
+        self.assertNotContains(page, 'name="email"')
+        self.assertEqual(get_user_model().objects.count(), 1)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        page = self.client.get(reverse("socialaccount_signup"), headers={"accept-language": "bn"})
+        self.assertContains(page, "আপনার আগে থেকেই একটি অ্যাকাউন্ট আছে")
+        self.assertContains(page, "Google সেটির সঙ্গে যুক্ত নয়")
+
+    def test_a_missing_address_is_asked_for(self):
+        get_user_model().objects.create_user("boss", "boss@example.com", "pw-boss-12345")
+        self.come_back_from_google()
+        url = reverse("socialaccount_signup")
+        page = self.client.get(url)
+        self.assertTemplateUsed(page, "boards/auth_base.html")
+        self.assertContains(page, 'name="email"')
+        page = self.client.post(url, {"email": "BOSS@example.com"})
+        self.assertContains(page, "Another account already uses this email address.")
+        resp = self.client.post(url, {"email": "gina@example.com"})
+        self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertTrue(get_user_model().objects.filter(email="gina@example.com").exists())
 
 
 class SocialSignupJoinsTheRequestFlowTests(MediaRootMixin, TestCase):

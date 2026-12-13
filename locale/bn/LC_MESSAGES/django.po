@@ -5595,3 +5595,17 @@ msgstr "সাইন-আপ অনুরোধ দেখুন"
 
 msgid "Could not load notifications."
 msgstr "নোটিফিকেশন আনা যায়নি।"
+
+msgid "You already have an account"
+msgstr "আপনার আগে থেকেই একটি অ্যাকাউন্ট আছে"
+
+#, python-format
+msgid "%(email)s already belongs to a Notice Board account, and %(provider)s is not connected to it. Sign in the way you did before."
+msgstr "%(email)s ঠিকানায় আগে থেকেই একটি নোটিশ বোর্ড অ্যাকাউন্ট আছে, আর %(provider)s সেটির সঙ্গে যুক্ত নয়। আগে যেভাবে সাইন ইন করতেন, সেভাবেই করুন।"
+
+msgid "Sign up with a different email"
+msgstr "অন্য ইমেইল দিয়ে সাইন আপ করুন"
+
+#, python-format
+msgid "%(provider)s did not share your email address. Enter it to finish signing up."
+msgstr "%(provider)s আপনার ইমেইল ঠিকানা জানায়নি। সাইন আপ শেষ করতে ঠিকানাটি লিখুন।"

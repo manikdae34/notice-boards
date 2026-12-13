@@ -303,6 +303,9 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # server error; this says "not found" instead.
 SOCIALACCOUNT_ADAPTER = "boards.social.NoticeBoardSocialAdapter"
 
+# The page shown when a provider's answer is not enough to open an account.
+SOCIALACCOUNT_FORMS = {"signup": "boards.forms.SocialSignupForm"}
+
 # --- signing in with a passkey ---------------------------------------------
 # A passkey is the phone's or computer's own fingerprint, face or PIN. The
 # browser handles the key; allauth and `fido2` check the signature on the

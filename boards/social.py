@@ -15,13 +15,28 @@ out should get a plain "not found" rather than an error, so
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.http import Http404
 
+from .auth import users_with_email
+
 
 class NoticeBoardSocialAdapter(DefaultSocialAccountAdapter):
     """allauth's social adapter, pointed at this app's rules.
 
-    The only difference is what happens when somebody asks for a provider
-    that is not set up: a plain "not found" rather than a server error.
+    Two things differ: a provider that is not set up gives a plain "not
+    found" rather than a server error, and an address counts as taken
+    whatever its capital letters.
     """
+
+    def is_auto_signup_allowed(self, request, sociallogin):
+        """Never open a second account for an address that already has one.
+
+        allauth checks this too, but only against addresses saved in small
+        letters. An account saved as "Gina@example.com" slipped past it, and
+        two accounts sharing an address can no longer sign in with it.
+        """
+        email = sociallogin.user.email
+        if email and users_with_email(email).exists():
+            return False
+        return super().is_auto_signup_allowed(request, sociallogin)
 
     def get_provider(self, request, provider, client_id=None):
         from allauth.socialaccount.models import SocialApp

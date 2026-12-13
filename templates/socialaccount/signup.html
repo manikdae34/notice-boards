@@ -1,0 +1,57 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% comment %}
+Where a person lands when a provider's answer is not enough to open an
+account. There are two reasons, and each gets its own page:
+
+- the address already belongs to an account: there is nothing to fill in, so
+  the page says so and points to the ways back into that account;
+- the provider kept the address to itself: the page asks for it.
+{% endcomment %}
+{% block title %}{% if form.email_taken %}{% translate "You already have an account" %}{% else %}{% translate "Create an account" %}{% endif %}{% endblock %}
+{% block auth_content %}
+{% with provider=form.sociallogin.provider.name %}
+{% if form.email_taken %}
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status">{% icon "user" "lg" %}</div>
+  <h1 class="signin-title">{% translate "You already have an account" %}</h1>
+  <p class="signin-sub">{% blocktranslate with email=form.initial.email %}{{ email }} already belongs to a Notice Board account, and {{ provider }} is not connected to it. Sign in the way you did before.{% endblocktranslate %}</p>
+  <a class="btn btn-primary btn-block signin-submit" href="{% url 'login' %}">{% translate "Sign in" %}</a>
+  <a class="btn btn-block" href="{% url 'password_reset' %}" style="margin-top:12px">{% translate "Forgot password?" %}</a>
+</div>
+<p class="auth-alt signin-alt-line"><a href="{% url 'register' %}">{% translate "Sign up with a different email" %}</a></p>
+{% else %}
+<form method="post" action="{% url 'socialaccount_signup' %}" novalidate data-no-double-submit>{% csrf_token %}
+  <div class="auth-card signin-card">
+    <div class="signin-brand">
+      <span class="brand-mark">{% icon "monitor" %}</span>
+      <strong>Notice Board</strong>
+    </div>
+    <h1 class="signin-title">{% translate "Create an account" %}</h1>
+    <p class="signin-sub">{% blocktranslate %}{{ provider }} did not share your email address. Enter it to finish signing up.{% endblocktranslate %}</p>
+
+    {% if form.non_field_errors %}<div class="alert-banner">{{ form.non_field_errors }}</div>{% endif %}
+
+    <div class="field signin-field{% if form.email.errors %} has-error{% endif %}">
+      <label for="id_email">{% translate "Email" %}</label>
+      <span class="input-wrap">
+        {% icon "mail" %}
+        <input type="email" name="email" id="id_email" placeholder="{% translate 'Email' %}" autocomplete="email" maxlength="254" autofocus required value="{{ form.email.value|default:'' }}">
+      </span>
+      {{ form.email.errors }}
+    </div>
+
+    {{ redirect_field }}
+    <button class="btn btn-primary btn-block signin-submit" type="submit">
+      {% translate "Create account" %} {% icon "external" "sm" %}
+    </button>
+  </div>
+  <p class="auth-alt signin-alt-line"><a href="{% url 'login' %}">{% translate "Back to sign in" %}</a></p>
+</form>
+{% endif %}
+{% endwith %}
+{% endblock %}
