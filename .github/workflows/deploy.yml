@@ -302,14 +302,20 @@ jobs:
           ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --unix-socket /run/noticeboard.sock http://noticeboard.cc.cd/ || true"
 
+      # The home page redirects to the sign-in page, so the answer is a 302
+      # and not a 200. Any answer at all means the site is up: what is being
+      # checked here is that nginx, Cloudflare and the app are all talking to
+      # each other, not what the home page says.
       - name: Smoke test over the public address
         run: |
           for attempt in 1 2 3 4 5; do
             code="$(curl -sS -o /dev/null -w '%{http_code}' https://noticeboard.cc.cd/ || true)"
-            if [ "$code" = "200" ]; then
-              echo "The site is answering: HTTP $code"
-              exit 0
-            fi
+            case "$code" in
+              200|301|302|303|307|308)
+                echo "The site is answering: HTTP $code"
+                exit 0
+                ;;
+            esac
             echo "Attempt $attempt: HTTP ${code:-none}, waiting..."
             sleep 3
           done

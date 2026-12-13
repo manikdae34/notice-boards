@@ -199,13 +199,19 @@ sudo systemctl restart "${SERVICE_NAME}.socket"
 sudo systemctl restart "${SERVICE_NAME}"
 
 # 8. Wait for it to answer, and say so plainly if it does not.
+#
+# The home page redirects to the sign-in page, so the answer is a 302 and
+# not a 200. Any answer at all means the app is up: what is being checked
+# here is that the app is serving, not what the home page says.
 echo "==> Waiting for the site to answer"
 for attempt in $(seq 1 30); do
   code="$(curl -sS -o /dev/null -w '%{http_code}' --unix-socket "$SOCKET_PATH" http://noticeboard.cc.cd/ || true)"
-  if [ "$code" = "200" ] || [ "$code" = "301" ] || [ "$code" = "302" ]; then
-    echo "==> Site answered with HTTP ${code}"
-    break
-  fi
+  case "$code" in
+    200|301|302|303|307|308)
+      echo "==> Site answered with HTTP ${code}"
+      break
+      ;;
+  esac
   if [ "$attempt" = "30" ]; then
     echo "!!! The site did not answer after 30 tries (last code: ${code:-none})."
     echo "!!! Recent log lines:"
