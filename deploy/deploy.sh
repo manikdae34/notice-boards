@@ -88,28 +88,31 @@ fi
 if [ ! -f "${NGINX_SITE}" ]; then
   echo "==> Installing the nginx site"
   sudo cp "deploy/nginx.conf" "${NGINX_SITE}"
-elif ! sudo cmp -s "deploy/nginx.conf" "${NGINX_SITE}"; then
-  # The installed site differs from the app's own copy. It is only replaced
-  # while certbot has not taken it over.
+elif sudo grep -q "managed by Certbot" "${NGINX_SITE}"; then
+  # certbot owns this file now.
   #
   # certbot rewrites the site file in place when it issues a certificate: it
-  # points the two certificate lines at its own directory and adds a
-  # redirect. Once that has happened the installed file is certbot's, and
-  # copying the app's copy over it would throw the certificate away and
-  # break the site.
+  # points the two certificate lines at its own directory, adds a redirect,
+  # and marks what it has touched with "# managed by Certbot". Copying the
+  # app's own copy over it would throw the certificate away and leave the
+  # site serving the stand-in instead.
   #
-  # A file that still names a certificate in /etc/nginx/ssl has not been
-  # touched by certbot — that is where the stand-in lives — so it is safe to
-  # replace. A file that names one in /etc/letsencrypt is certbot's, and is
-  # left alone.
-  if sudo grep -q "/etc/letsencrypt/" "${NGINX_SITE}"; then
-    echo "==> The nginx site is certbot's now, leaving it alone"
+  # So once that marker is there, the file is left alone for good. The
+  # marker is the only reliable signal: the certificate path itself is not,
+  # because certbot names the directory after the certificate it issued —
+  # "noticeboard.cc.cd-0001" when an earlier attempt had left something
+  # behind — and that name changes.
+  echo "==> The nginx site is certbot's now, leaving it alone"
+else
+  # certbot has not been near the file, so the app's own copy may safely
+  # replace it. That is how a change to deploy/nginx.conf reaches the
+  # server.
+  if sudo cmp -s "deploy/nginx.conf" "${NGINX_SITE}"; then
+    echo "==> The nginx site is already installed, leaving it alone"
   else
     echo "==> Updating the nginx site"
     sudo cp "deploy/nginx.conf" "${NGINX_SITE}"
   fi
-else
-  echo "==> The nginx site is already installed, leaving it alone"
 fi
 if [ ! -L "${NGINX_LINK}" ]; then
   sudo ln -s "${NGINX_SITE}" "${NGINX_LINK}"
