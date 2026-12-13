@@ -4599,6 +4599,38 @@ class SocialSignInTests(MediaRootMixin, TestCase):
                     f"/accounts/{provider}/login/callback/")
 
 
+@override_settings(SOCIALACCOUNT_PROVIDERS={"google": {"APP": {"client_id": "cid", "secret": "sec"}}})
+class GoogleCallbackTests(MediaRootMixin, TestCase):
+    """Coming back from Google, from the button to the new account.
+
+    Only the one call to Google's server is replaced. The rest is real, the
+    reading of Google's token included: that needs a package which allauth
+    loads only at that moment, so when it was missing every page worked and
+    the sign-in alone crashed.
+    """
+
+    def test_a_new_person_gets_an_account_and_can_ask_for_a_role(self):
+        import base64
+        from unittest import mock
+        from urllib.parse import parse_qs, urlparse
+
+        def part(data):
+            return base64.urlsafe_b64encode(json.dumps(data).encode()).rstrip(b"=").decode()
+
+        now = int(timezone.now().timestamp())
+        token = ".".join([part({"alg": "RS256", "typ": "JWT", "kid": "k"}), part({
+            "iss": "https://accounts.google.com", "aud": "cid", "sub": "g-1", "iat": now, "exp": now + 600,
+            "email": "gina@gmail.com", "email_verified": True, "given_name": "Gina", "name": "Gina"}), "c2ln"])
+        start = self.client.post("/accounts/google/login/")
+        state = parse_qs(urlparse(start["Location"]).query)["state"][0]
+        with mock.patch("allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
+                        return_value={"access_token": "t", "id_token": token, "expires_in": 3600}):
+            resp = self.client.get("/accounts/google/login/callback/", {"code": "c", "state": state})
+        self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertEqual(get_user_model().objects.get().email, "gina@gmail.com")
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("registration_pending"))
+
+
 class SocialSignupJoinsTheRequestFlowTests(MediaRootMixin, TestCase):
     """A person who arrives through a provider still asks for a role.
 
