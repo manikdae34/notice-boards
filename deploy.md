@@ -323,31 +323,55 @@ public half did not land in `authorized_keys` — go back two steps.
 
 The deploy script needs `sudo` for four things: installing the systemd units,
 `daemon-reload`, restarting the service, and reading the logs when something
-goes wrong. Grant exactly those:
+goes wrong. Grant exactly those.
+
+**Run this on the server.** It asks for your password once, writes the rule,
+sets the mode and checks the syntax:
 
 ```bash
-sudo visudo /etc/sudoers.d/noticeboard-deploy
+printf '%s\n' 'dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *' \
+  | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
+sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
+sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 ```
 
-with this line:
+The last line must say `parsed OK`. If it complains, the file is broken and
+sudo will fall back to asking for a password for everything — fix the typo
+before going on.
+
+To check it took:
+
+```bash
+ls -la /etc/sudoers.d/noticeboard-deploy
+sudo -n -u dae sudo -n journalctl -u noticeboard --no-pager -n 1
+sudo -n cp deploy/noticeboard.service /tmp/nb-test.service && echo "cp works" && rm -f /tmp/nb-test.service
+```
+
+The first command should show `-r--r-----`, the second should print
+`-- No entries --` rather than asking for a password, and the third should
+print `cp works`.
+
+> **If the rule is already there but the deploy still asks for a password,**
+> compare it with the one above. The usual cause is the `cp` entry. Sudo
+> matches a rule against the **whole argument list**, not against the command
+> name on its own. The deploy script copies the unit file with two arguments —
+> `cp deploy/noticeboard.service /etc/systemd/system/noticeboard.service` — so
+> a rule that allows only
+> `cp /etc/systemd/system/noticeboard.service` does not match it, and sudo
+> asks for a password partway through the deploy. The `*` after `cp` allows
+> the copy whatever the source and destination are.
+
+The rule in full:
 
 ```
 dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
 ```
 
-Three things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
+Two things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
 Ubuntu 24.04 `/bin` is a symlink to `/usr/bin`, but sudo matches the rule
 against the path you actually type, so write the one that `which` reports.
 And `sed -i` needs the `*` because the script rewrites the `User=` and
 `WorkingDirectory=` lines in the unit file.
-
-> **Why `cp *` and not the full paths.** Sudo matches a rule against the
-> **whole argument list**, not against the command name on its own. The deploy
-> script copies the unit file with two arguments —
-> `cp deploy/noticeboard.service /etc/systemd/system/noticeboard.service` — so
-> a rule that allows only `cp /etc/systemd/system/noticeboard.service` does
-> not match it, and sudo asks for a password instead. The `*` after `cp`
-> allows the copy whatever the source and destination are.
 
 `journalctl` is in the list on purpose. Without it the pipeline cannot read
 the app's log, and the log is the first thing you want when a deploy misbehaves.
@@ -374,15 +398,6 @@ the app's log, and the log is the first thing you want when a deploy misbehaves.
 > rm -f /tmp/nb-test.service
 > ```
 
-> **Writing the file needs root.** `visudo` is the safe way, but it opens an
-> editor. To write it from a script instead:
->
-> ```bash
-> printf '%s\n' 'dae ALL=(ALL) NOPASSWD: ...' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
-> sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
-> sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
-> ```
->
 > The `chmod 440` matters: sudo skips files in `sudoers.d` that are group- or
 > world-writable, and a file left at 644 with a stray typo is silently
 > ignored.
