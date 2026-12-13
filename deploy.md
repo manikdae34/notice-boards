@@ -329,9 +329,15 @@ goes wrong. Grant exactly those.
 sets the mode and checks the syntax:
 
 ```bash
-sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null <<'EOF'
-dae ALL=(ALL) NOPASSWD: /usr/bin/cp *, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
-EOF
+printf '%s\n' \
+  'dae ALL=(ALL) NOPASSWD:' \
+  ' /usr/bin/cp *' \
+  ', /usr/bin/sed -i *' \
+  ', /usr/bin/systemctl daemon-reload' \
+  ', /usr/bin/systemctl enable *' \
+  ', /usr/bin/systemctl restart *' \
+  ', /usr/bin/journalctl -u noticeboard *' \
+  | tr -d '\n' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
 sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
 sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 ```
@@ -340,18 +346,15 @@ The last line must say `parsed OK`. If it complains, the file is broken and
 sudo will fall back to asking for a password for everything — fix the typo
 before going on.
 
-> **Keep the rule on one line.** A sudoers rule that is wrapped across two
-> lines is a syntax error: `expected path to binary` and `garbage at end of
-> line`. The line above is 189 characters long, which some terminals and
-> chat windows will wrap when you copy it — but a *wrapped* line is only a
-> problem if the break is actually **saved into the file**. The `<<'EOF'`
-> form above avoids that risk entirely: everything between `EOF` and the
-> closing `EOF` is written exactly as you typed it, and the shell never adds
-> a line break of its own.
->
-> If you would rather use `printf`, keep the whole rule inside the quotes on
-> one line — do not put a `\` at the end and continue on the next line,
-> because that is what breaks it.
+> **Why the rule is written in pieces.** A sudoers rule has to be on **one
+> line**. Written out in full it is 187 characters, which is long enough that
+> a terminal or a chat window will wrap it when it is copied — and if that
+> wrap is saved into the file, the rule becomes a syntax error
+> (`expected path to binary`, `garbage at end of line`) and sudo quietly
+> ignores the whole file. The command above joins the pieces with `tr -d
+> '\n'`, so the file always gets one unbroken line no matter how the command
+> itself is displayed or wrapped. No individual line of it is long enough to
+> be wrapped in the first place.
 
 To check it took:
 
