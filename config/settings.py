@@ -7,6 +7,7 @@ environment win over the file.
 """
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -189,6 +190,16 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# nginx tells browsers and Cloudflare to keep static files for 30 days. So in
+# production each file's name carries a fingerprint of its contents
+# (app.3f2a9c1b04de.css): a changed file has a new address, and nobody is left
+# with yesterday's stylesheet under today's page. `collectstatic` writes the
+# names, so development and the tests, which do not run it, use the plain ones.
+if not DEBUG and "test" not in sys.argv:
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.ManifestStaticFilesStorage"},
+    }
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("DJANGO_MEDIA_ROOT", BASE_DIR / "media"))
 
