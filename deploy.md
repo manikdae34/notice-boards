@@ -117,52 +117,57 @@ automatic one. Both end up with the same files — only the history differs.
 Two places to go: **Actions** for the key, **Environments** for the reviewer.
 Neither one is a secret except the key itself.
 
-### The variables
+### The switch
 
 Open the repository on GitHub:
 **Settings → Secrets and variables → Actions → New repository variable**.
 
-Add these three:
+Add this one:
+
+| Name | Value |
+|---|---|
+| `DEPLOY_ENABLED` | `true` |
+
+This is the switch that turns the deploy on. It is a **variable**, not a
+secret, and that is not an oversight: GitHub does not let a job's `if:`
+condition read the `secrets` context. A condition written as
+`secrets.DEPLOY_HOST != ''` is rejected when the workflow is parsed, and the
+whole run fails with no jobs at all and nothing to read. A variable can be
+read there. This one is only ever `true` or `false`, so there is nothing in
+it worth hiding.
+
+Set it to `false` to stop the pipeline deploying without deleting anything.
+
+### The details
+
+**Settings → Secrets and variables → Actions → New repository secret**.
 
 | Name | Value |
 |---|---|
 | `DEPLOY_HOST` | `36.50.11.181` |
 | `DEPLOY_USER` | `dae` |
 | `DEPLOY_PATH` | `/home/dae/notice-boards` |
-
-These three are **variables**, not secrets: the host, the user name and the
-directory are not secret, and a variable can be read by the workflow's own
-`if:` condition. That is what lets the deploy job skip itself cleanly until
-they are filled in, instead of failing on a missing secret.
-
-> **The Variables tab and the Secrets tab are different places.** On the
-> "Secrets and variables" page, GitHub shows two tabs: **Secrets** and
-> **Variables**. A variable added under Secrets does not count — the deploy
-> job's condition reads `vars.DEPLOY_HOST`, which only sees what is on the
-> **Variables** tab.
->
-> **"This job was skipped" means exactly one thing:** `DEPLOY_HOST` or
-> `DEPLOY_PATH` is empty on the Variables tab. `DEPLOY_USER` is not part of
-> the condition, so the job runs without it and then fails at the SSH step
-> with a user of `null`. Fill in all three anyway.
->
-> To check what is there: **Settings → Secrets and variables → Actions →
-> Variables** shows the list. `DEPLOY_HOST` and `DEPLOY_PATH` must both be
-> there and non-empty.
->
-> The values are read at the moment the job starts, so a variable added after
-> a push needs a new run to pick it up — re-running the skipped job from the
-> Actions tab works too, because it re-evaluates the condition.
-
-### The secret
-
-**Settings → Secrets and variables → Actions → New repository secret**.
-
-| Name | Value |
-|---|---|
 | `DEPLOY_SSH_KEY` | the private key for the deploy user, generated on the server in 2.1 — paste the whole `-----BEGIN…-----END` block |
 
-This one *is* a secret, because it is the key that opens the server.
+These are **secrets**, because a secret is the only kind that can be read
+from inside a step without the value being written into the workflow file.
+
+> **The Secrets tab and the Variables tab are different places.** On the
+> "Secrets and variables" page, GitHub shows two tabs: **Secrets** and
+> **Variables**. A secret added under Variables does not count, and the
+> other way round. `DEPLOY_ENABLED` is a variable; the four above are
+> secrets.
+>
+> **"This job was skipped" means exactly one thing:** `DEPLOY_ENABLED` is not
+> `true` on the Variables tab.
+>
+> To check what is there: **Settings → Secrets and variables → Actions** shows
+> both tabs. The *Deploy settings* job on every run prints each name as
+> `set` or `empty` — never the value — so the log says which one is missing.
+>
+> The values are read at the moment the job starts, so anything added after a
+> push needs a new run to pick it up — re-running the skipped job from the
+> Actions tab works too, because it re-evaluates the condition.
 
 > The secrets in the server's `.env` file (database password, mail password,
 > OAuth secrets) are **never** sent by the pipeline. They stay on the server.
@@ -1178,7 +1183,8 @@ Open the workflow run on GitHub and read the failing step.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| The deploy job is **skipped** | `DEPLOY_HOST` or `DEPLOY_PATH` is not set as a repository variable | Check Part 1 |
+| The deploy job is **skipped** | `DEPLOY_ENABLED` is not `true` on the Variables tab | Check Part 1 |
+| The whole run fails with **no jobs at all** | The workflow file itself was rejected. The `Deploy settings` job says which setting is missing | Check Part 1 |
 | `Permission denied (publickey)` | The `DEPLOY_SSH_KEY` secret is wrong or the public key is not on the server | Check 2.1 |
 | `Host key verification failed` | The server's host key changed | Delete the old line from `~/.ssh/known_hosts` on the runner and re-run |
 | `sudo: a password is required` | The sudoers rule is missing or wrong | Check 2.2 |
@@ -1364,9 +1370,9 @@ The order matters: each step depends on the one before it.
 
 **On GitHub** (Settings → Secrets and variables → Actions):
 
-- [ ] The three repository **variables** are set: `DEPLOY_HOST`,
-      `DEPLOY_USER`, `DEPLOY_PATH` (Part 1)
-- [ ] The `DEPLOY_SSH_KEY` **secret** is set (the whole private-key block from
+- [ ] The `DEPLOY_ENABLED` **variable** is set to `true` (Part 1)
+- [ ] The four repository **secrets** are set: `DEPLOY_HOST`, `DEPLOY_USER`,
+      `DEPLOY_PATH`, `DEPLOY_SSH_KEY` (the whole private-key block from
       2.1), and the key's public half is in the server's
       `~/.ssh/authorized_keys` (2.1)
 - [ ] The private key has been copied to your own machine and **removed from

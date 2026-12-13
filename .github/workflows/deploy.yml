@@ -222,24 +222,29 @@ jobs:
     steps:
       - name: Report the deploy settings
         run: |
-          echo "ref:          ${GITHUB_REF}"
-          echo "DEPLOY_HOST:  $([ -n "${{ secrets.DEPLOY_HOST }}" ] && echo set || echo empty)"
-          echo "DEPLOY_USER:  $([ -n "${{ secrets.DEPLOY_USER }}" ] && echo set || echo empty)"
-          echo "DEPLOY_PATH:  $([ -n "${{ secrets.DEPLOY_PATH }}" ] && echo set || echo empty)"
-          echo "SSH key:      $([ -n "${{ secrets.DEPLOY_SSH_KEY }}" ] && echo set || echo empty)"
+          echo "ref:            ${GITHUB_REF}"
+          echo "DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}"
+          echo "DEPLOY_HOST:    $([ -n "${{ secrets.DEPLOY_HOST }}" ] && echo set || echo empty)"
+          echo "DEPLOY_USER:    $([ -n "${{ secrets.DEPLOY_USER }}" ] && echo set || echo empty)"
+          echo "DEPLOY_PATH:    $([ -n "${{ secrets.DEPLOY_PATH }}" ] && echo set || echo empty)"
+          echo "SSH key:        $([ -n "${{ secrets.DEPLOY_SSH_KEY }}" ] && echo set || echo empty)"
 
   deploy:
     name: Deploy to the Ubuntu server
     needs: [lint, django-checks, test]
     runs-on: ubuntu-latest
-    # Only on main, and only once the server details are filled in. Before
-    # that the job skips itself rather than failing on a missing secret, so
-    # the checks still run and the branch stays green.
+    # Only on main, and only when the deploy is switched on.
     #
-    # The details are secrets, not variables: a repository variable is shown
-    # on the settings page in plain text, and a host and a path do not need
-    # to be.
-    if: github.ref == 'refs/heads/main' && secrets.DEPLOY_HOST != '' && secrets.DEPLOY_PATH != ''
+    # The switch is a repository variable rather than one of the secrets,
+    # for a reason that is not obvious: GitHub does not allow the secrets
+    # context in a job's "if", so a condition written as
+    # "secrets.DEPLOY_HOST != ''" is rejected outright and the whole run
+    # fails with no jobs at all. A variable can be read there, and this
+    # one says nothing worth keeping secret — it is only ever "true".
+    #
+    # The host, the user and the path stay secrets and are read inside the
+    # steps, where the secrets context is allowed.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     environment:
       name: production
       url: https://noticeboard.cc.cd
