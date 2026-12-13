@@ -20,9 +20,9 @@ updated afterwards.
         v
     Cloudflare  (noticeboard.cc.cd, proxied)
         |
-        |  HTTP  (port 80, from Cloudflare to the server)
+        |  HTTPS  (port 443, from Cloudflare to the server)
         v
-    nginx  (36.50.11.181:80)
+    nginx  (36.50.11.181:443, server_name noticeboard.cc.cd)
         |
         |  unix socket  /run/noticeboard.sock
         v
@@ -32,6 +32,13 @@ updated afterwards.
         +---> /home/dae/notice-boards/media/    (uploaded images and videos)
         +---> /home/dae/notice-boards/staticfiles/  (CSS, JavaScript, icons)
 ```
+
+> **The leg from Cloudflare to this server is HTTPS on port 443**, not plain
+> HTTP. Cloudflare holds the certificate the browser sees, but it still
+> encrypts the leg to the origin. So this server needs a `443` server block
+> of its own — and a certificate to go with it. If it has neither, the
+> request lands in another site's block and the browser gets a bare
+> **HTTP 400**. See 2.10 and 2.11.
 
 **Why a unix socket and not a TCP port.** The socket lives in `/run`, is owned by
 `dae:www-data` and has mode `0660`, so only nginx and the app can reach it.
@@ -45,7 +52,9 @@ the same way.
 
 **One site per socket, unit and nginx file.** If this server also runs other
 sites, each of them has its **own** socket path, its **own** systemd unit names
-and its **own** nginx site file. Never overwrite another site's files:
+and its **own** nginx site file — with **its own `server_name` on both the
+port 80 and the port 443 block**. Never overwrite another site's files, and
+never let two sites share a `server_name`:
 
 | Site | socket | systemd unit | nginx file |
 |---|---|---|---|
@@ -344,9 +353,10 @@ public half did not land in `authorized_keys` — go back two steps.
 
 ### 2.2 Passwordless sudo
 
-The deploy script needs `sudo` for four things: installing the systemd units,
-`daemon-reload`, restarting the service, and reading the logs when something
-goes wrong. Grant exactly those.
+The deploy script needs `sudo` for these things: installing the systemd units
+and the nginx site file, `daemon-reload`, restarting the service, reloading
+nginx, making the directory for the certificate, and reading the logs when
+something goes wrong. Grant exactly those.
 
 **Run this on the server.** It asks for your password once, writes the rule,
 sets the mode and checks the syntax:
@@ -356,9 +366,14 @@ printf '%s\n' \
   'dae ALL=(ALL) NOPASSWD:' \
   ' /usr/bin/cp *' \
   ', /usr/bin/sed -i *' \
+  ', /usr/bin/mkdir -p *' \
+  ', /usr/bin/chmod *' \
+  ', /usr/bin/ln -s *' \
+  ', /usr/sbin/nginx -t' \
   ', /usr/bin/systemctl daemon-reload' \
   ', /usr/bin/systemctl enable *' \
   ', /usr/bin/systemctl restart *' \
+  ', /usr/bin/systemctl reload nginx' \
   ', /usr/bin/journalctl -u noticeboard *' \
   | tr -d '\n' > /tmp/nb-rule && printf '\n' >> /tmp/nb-rule
 sudo cp /tmp/nb-rule /etc/sudoers.d/noticeboard-deploy
@@ -372,11 +387,10 @@ before going on.
 
 > **Why the rule is written in pieces.** A sudoers rule has to be on **one
 > line**, and that line has to **end with a newline**. Written out in full it
-> is 187 characters, which is long enough that a terminal or a chat window
-> will wrap it when it is copied — and if that wrap is saved into the file,
-> the rule becomes a syntax error (`expected path to binary`, `garbage at end
-> of line`). If the newline at the end is missing instead, the error is
-> `missing line terminator at end of file`.
+> is longer than a terminal or a chat window will hold on one line — and if
+> that wrap is saved into the file, the rule becomes a syntax error (`expected
+> path to binary`, `garbage at end of line`). If the newline at the end is
+> missing instead, the error is `missing line terminator at end of file`.
 >
 > The command above avoids both: the pieces are joined into one line with
 > `tr -d '\n'`, the newline is added back with `printf '\n' >>`, and no
@@ -384,17 +398,22 @@ before going on.
 > place. The rule is written to a temporary file first and only copied into
 > place once it is complete, so a half-written file is never left behind.
 
+> **Why `nginx -t` is in the rule.** The deploy script checks the nginx
+> configuration before reloading it. Without the rule, the check asks for a
+> password in the middle of a deploy, and the deploy stops there.
+
 To check it took:
 
 ```bash
 ls -la /etc/sudoers.d/noticeboard-deploy
 sudo -n -u dae sudo -n journalctl -u noticeboard --no-pager -n 1
 sudo -n cp deploy/noticeboard.service /tmp/nb-test.service && echo "cp works" && rm -f /tmp/nb-test.service
+sudo -n nginx -t && echo "nginx check works"
 ```
 
 The first command should show `-r--r-----`, the second should print
-`-- No entries --` rather than asking for a password, and the third should
-print `cp works`.
+`-- No entries --` rather than asking for a password, the third should
+print `cp works`, and the fourth should print `nginx check works`.
 
 > **If the rule is already there but the deploy still asks for a password,**
 > compare it with the one above. The usual cause is the `cp` entry. Sudo
@@ -722,6 +741,8 @@ sign up through the web form.
 
 ### 2.10 nginx
 
+The site file has **two** server blocks: one for port 80 and one for port 443.
+
 ```bash
 ssh cone
 sudo cp /home/dae/notice-boards/deploy/nginx.conf /etc/nginx/sites-available/noticeboard
@@ -748,11 +769,21 @@ And that nginx is serving the site itself:
 curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H 'Host: noticeboard.cc.cd' http://127.0.0.1/
 ```
 
+> **Why the site needs a block on port 443 as well.** Cloudflare holds the
+> certificate the browser sees, but it still talks to this server over HTTPS
+> on **port 443**. Without a server block of its own listening there, the
+> request lands in the block belonging to whatever other site runs on this
+> machine, whose app does not know this hostname and refuses it with
+> `DisallowedHost`. Cloudflare passes that refusal straight on to the browser
+> as a bare **HTTP 400**, with no explanation. This is the single most likely
+> cause of a 400 on a site that "works fine over HTTP".
+
 > **The nginx file must not be edited by hand after certbot runs.** certbot
-> rewrites it in place, adding the `443` block and the certificate lines.
+> rewrites it in place, adding the certificate lines and the redirect.
 > Re-running certbot regenerates those. If you change something else in it,
-> change `deploy/nginx.conf` in the repository as well, so the next deploy
-> does not undo your change.
+> change `deploy/nginx.conf` in the repository as well — and remember that the
+> deploy script installs the site file **once**, so a change in the repository
+> has to be copied across by hand afterwards.
 
 ### 2.11 The TLS certificate
 
@@ -763,23 +794,26 @@ curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -H 'Host: noticeboard.cc.cd' http
 >
 > That means:
 >
-> - **The public address already works over HTTPS** — no certbot run needed
->   for the certificate itself.
-> - **The nginx site only needs to listen on port 80** (2.10). Cloudflare
->   talks to the origin over HTTP.
-> - **Cloudflare's SSL/TLS mode matters.** "Flexible" encrypts the public
->   leg and leaves the leg from Cloudflare to this server in plain HTTP.
->   "Full" encrypts both. Either works with the nginx file above; "Full
->   (strict)" does not, because this server has no certificate for
->   `noticeboard.cc.cd` of its own.
+> - **The public address works over HTTPS** — no certbot run is needed for
+>   the certificate people see.
+> - **But the origin still needs one of its own**, because Cloudflare
+>   connects to this server over HTTPS on port 443 (see 2.10). The deploy
+>   script puts a self-signed certificate in place to start with; certbot
+>   replaces it with a real one.
+> - **Cloudflare's SSL/TLS mode matters.** "Flexible" leaves the leg from
+>   Cloudflare to this server in plain HTTP — the site then works without a
+>   certificate, but the origin leg is unencrypted. "Full" encrypts both and
+>   accepts the self-signed certificate. "Full (strict)" will not accept a
+>   self-signed certificate, so it needs the certbot one.
 > - `DJANGO_BEHIND_PROXY=1` and `DJANGO_HTTPS=1` in the `.env` are what make
 >   the app behave as if it were always on HTTPS. They are already set.
 >
 > To check which mode is on: Cloudflare → **SSL/TLS → Overview**.
 
-If you would rather have this server hold the certificate as well — so that
-the origin is encrypted too, and Cloudflare can be set to "Full (strict)" —
-run certbot and let it rewrite the nginx file:
+The deploy script has already put a self-signed certificate in place, so the
+site works over HTTPS right now. To replace it with a real one — so the origin
+is properly encrypted too and Cloudflare can be set to "Full (strict)" — run
+certbot and let it rewrite the nginx file:
 
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
@@ -787,8 +821,14 @@ sudo certbot --nginx -d noticeboard.cc.cd
 ```
 
 Answer `Y` to "redirect all traffic to HTTPS". certbot rewrites the nginx site
-file in place, adding the `443` server block and the certificate lines. **Do
-not hand-edit those additions** — re-running certbot regenerates them.
+file in place, adding the certificate lines. **Do not hand-edit those
+additions** — re-running certbot regenerates them.
+
+> **The check must be able to reach this server.** certbot's check comes in
+> over HTTPS, because Cloudflare redirects every plain-HTTP request to HTTPS.
+> That is why the self-signed certificate is put in place first: without a
+> `443` block of its own, the check would land in another site's block and
+> be turned away before it ever got here.
 
 certbot also installs a timer that renews the certificate twice a day. Check it:
 
