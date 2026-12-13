@@ -9,6 +9,7 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -4660,8 +4661,36 @@ class GoogleCallbackTests(MediaRootMixin, TestCase):
         page = self.client.post(url, {"email": "BOSS@example.com"})
         self.assertContains(page, "Another account already uses this email address.")
         resp = self.client.post(url, {"email": "gina@example.com"})
+        # Typed in, so nobody has vouched for it: the code comes first.
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertEqual([m.to for m in mail.outbox], [["gina@example.com"]])
+        # Coming back through Google does not get around it, even in a new browser.
+        self.client.logout()
+        resp = self.come_back_from_google()
+        self.assertRedirects(resp, reverse("activation_sent"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+        # With the code entered, Google signs the person in.
+        code = re.search(r"\b\d{6}\b", mail.outbox[0].body).group()
+        resp = self.client.post(reverse("activate"), {"email": "gina@example.com", "code": code})
+        self.assertRedirects(resp, reverse("activation_done"))
+        resp = self.come_back_from_google()
         self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
-        self.assertTrue(get_user_model().objects.filter(email="gina@example.com").exists())
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_cancelling_and_errors_keep_the_design(self):
+        from urllib.parse import parse_qs, urlparse
+
+        start = self.client.post("/accounts/google/login/")
+        state = parse_qs(urlparse(start["Location"]).query)["state"][0]
+        callback = "/accounts/google/login/callback/"
+        cancelled = self.client.get(callback, {"error": "access_denied", "state": state}, follow=True)
+        failed = self.client.get(callback, {"code": "c", "state": "stale"})
+        for page, title in ((cancelled, "Sign-in cancelled"), (failed, "Sign-in did not work")):
+            with self.subTest(title=title):
+                self.assertTemplateUsed(page, "boards/auth_base.html")
+                self.assertContains(page, title, status_code=page.status_code)
+                self.assertContains(page, f'href="{reverse("login")}"', status_code=page.status_code)
 
 
 class SocialSignupJoinsTheRequestFlowTests(MediaRootMixin, TestCase):

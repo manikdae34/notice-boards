@@ -294,6 +294,8 @@ for _provider in [
 
 # A person who arrives through one of these providers has already proved
 # their email address with the provider, so no six-digit code is needed.
+# The exception is a provider that shares no address: the one the person
+# types in instead is proved with the code.
 # The account still waits for an admin to give it a role, as every other
 # signup does.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = False

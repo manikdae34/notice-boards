@@ -1,0 +1,19 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% comment %}
+Shown when the provider's answer is an error, or cannot be used: an old link
+opened again, for instance.
+{% endcomment %}
+{% block title %}{% translate "Sign-in did not work" %}{% endblock %}
+{% block auth_content %}
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status">{% icon "alert" "lg" %}</div>
+  <h1 class="signin-title">{% translate "Sign-in did not work" %}</h1>
+  <p class="signin-sub">{% translate "We could not finish signing you in with that account. Go back and try again, or sign in another way." %}</p>
+  <a class="btn btn-primary btn-block signin-submit" href="{% url 'login' %}">{% translate "Back to sign in" %}</a>
+</div>
+{% endblock %}

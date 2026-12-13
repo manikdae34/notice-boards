@@ -1,0 +1,18 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% comment %}
+Where a person lands after pressing Cancel on the provider's own page.
+{% endcomment %}
+{% block title %}{% translate "Sign-in cancelled" %}{% endblock %}
+{% block auth_content %}
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status">{% icon "user" "lg" %}</div>
+  <h1 class="signin-title">{% translate "Sign-in cancelled" %}</h1>
+  <p class="signin-sub">{% translate "You stopped before finishing, so nothing was changed. You can try again or sign in another way." %}</p>
+  <a class="btn btn-primary btn-block signin-submit" href="{% url 'login' %}">{% translate "Back to sign in" %}</a>
+</div>
+{% endblock %}

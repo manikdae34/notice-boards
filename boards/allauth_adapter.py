@@ -22,7 +22,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 from django.shortcuts import redirect
 
-from .activation import is_activated
+from .activation import ACTIVATION_SESSION_KEY, is_activated
 from .auth import username_from_email
 
 
@@ -133,18 +133,21 @@ class NoticeBoardAccountAdapter(DefaultAccountAdapter):
             user_username(user, username_from_email(email))
 
     def pre_login(self, request, user, *, signup=False, **kwargs):
-        """Keep a brand new account out of the session.
+        """Keep an account out of the session until its address is proved.
 
         allauth signs the person in straight after a sign-up. The app does
         not: the address has to be proved with the six-digit code first, so
         the person is sent to the page that asks for it.
 
-        On the ordinary sign-in path this is not reached, because the app's
-        own backend refuses an account that has not been activated.
+        With a password, a later sign-in does not get this far: the app's own
+        backend refuses an account that has not been activated. Coming back
+        through a provider skips that backend, so every sign-in is checked
+        here, not only the first.
         """
         response = super().pre_login(request, user, signup=signup, **kwargs)
         if response is not None:
             return response
-        if signup and not is_activated(user):
+        if not is_activated(user):
+            request.session[ACTIVATION_SESSION_KEY] = user.email
             return redirect("activation_sent")
         return None

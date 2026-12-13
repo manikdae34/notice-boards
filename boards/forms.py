@@ -590,6 +590,21 @@ class AllauthLoginForm(AllauthBaseLoginForm):
         })
 
 
+def start_activation(request, user):
+    """Lock a new account until its address is proved, and email the code."""
+    _row, code = issue_code(user)
+    request.session[ACTIVATION_SESSION_KEY] = user.email
+    try:
+        send_activation_email(user, code, request)
+        request.session.pop(ACTIVATION_FAILED_KEY, None)
+    except Exception:
+        # The account and its code are kept: a mail server having a bad
+        # day must not destroy an account or leave the address taken by
+        # a ghost. The person is told to ask for a new code.
+        logger.exception("Could not send the activation email to %s", user.email)
+        request.session[ACTIVATION_FAILED_KEY] = True
+
+
 class SocialSignupForm(AllauthSocialSignupForm):
     """The last step of a social sign-up, when the provider's answer falls short.
 
@@ -609,6 +624,17 @@ class SocialSignupForm(AllauthSocialSignupForm):
         if users_with_email(value).exists():
             raise forms.ValidationError(_("Another account already uses this email address."))
         return super().validate_unique_email(value)
+
+    def custom_signup(self, request, user):
+        """Ask for the six-digit code when the address was typed in here.
+
+        The provider vouches only for the address it gave. One typed into
+        this form could be anybody's.
+        """
+        super().custom_signup(request, user)
+        given = self.initial.get("email") or ""
+        if user.email.lower() != given.lower():
+            start_activation(request, user)
 
 
 class AllauthSignupForm(BaseSignupForm):
@@ -665,17 +691,7 @@ class AllauthSignupForm(BaseSignupForm):
         has been proved.
         """
         super().custom_signup(request, user)
-        _row, code = issue_code(user)
-        request.session[ACTIVATION_SESSION_KEY] = user.email
-        try:
-            send_activation_email(user, code, request)
-            request.session.pop(ACTIVATION_FAILED_KEY, None)
-        except Exception:
-            # The account and its code are kept: a mail server having a bad
-            # day must not destroy an account or leave the address taken by
-            # a ghost. The person is told to ask for a new code.
-            logger.exception("Could not send the activation email to %s", user.email)
-            request.session[ACTIVATION_FAILED_KEY] = True
+        start_activation(request, user)
 
 
 class JoinOrganizationForm(forms.Form):

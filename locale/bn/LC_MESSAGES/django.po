@@ -5609,3 +5609,15 @@ msgstr "অন্য ইমেইল দিয়ে সাইন আপ কর�
 #, python-format
 msgid "%(provider)s did not share your email address. Enter it to finish signing up."
 msgstr "%(provider)s আপনার ইমেইল ঠিকানা জানায়নি। সাইন আপ শেষ করতে ঠিকানাটি লিখুন।"
+
+msgid "Sign-in cancelled"
+msgstr "সাইন ইন বাতিল করা হয়েছে"
+
+msgid "You stopped before finishing, so nothing was changed. You can try again or sign in another way."
+msgstr "আপনি শেষ করার আগেই থেমে গেছেন, তাই কিছুই বদলায়নি। আবার চেষ্টা করতে পারেন, অথবা অন্যভাবে সাইন ইন করতে পারেন।"
+
+msgid "Sign-in did not work"
+msgstr "সাইন ইন করা যায়নি"
+
+msgid "We could not finish signing you in with that account. Go back and try again, or sign in another way."
+msgstr "ওই অ্যাকাউন্ট দিয়ে আপনার সাইন ইন শেষ করা যায়নি। ফিরে গিয়ে আবার চেষ্টা করুন, অথবা অন্যভাবে সাইন ইন করুন।"
