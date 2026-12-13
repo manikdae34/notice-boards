@@ -223,9 +223,9 @@ jobs:
       - name: Report the deploy settings
         run: |
           echo "ref:          ${GITHUB_REF}"
-          echo "DEPLOY_HOST:  $([ -n "${{ vars.DEPLOY_HOST }}" ] && echo set || echo empty)"
-          echo "DEPLOY_USER:  $([ -n "${{ vars.DEPLOY_USER }}" ] && echo set || echo empty)"
-          echo "DEPLOY_PATH:  $([ -n "${{ vars.DEPLOY_PATH }}" ] && echo set || echo empty)"
+          echo "DEPLOY_HOST:  $([ -n "${{ secrets.DEPLOY_HOST }}" ] && echo set || echo empty)"
+          echo "DEPLOY_USER:  $([ -n "${{ secrets.DEPLOY_USER }}" ] && echo set || echo empty)"
+          echo "DEPLOY_PATH:  $([ -n "${{ secrets.DEPLOY_PATH }}" ] && echo set || echo empty)"
           echo "SSH key:      $([ -n "${{ secrets.DEPLOY_SSH_KEY }}" ] && echo set || echo empty)"
 
   deploy:
@@ -235,7 +235,11 @@ jobs:
     # Only on main, and only once the server details are filled in. Before
     # that the job skips itself rather than failing on a missing secret, so
     # the checks still run and the branch stays green.
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != '' && vars.DEPLOY_PATH != ''
+    #
+    # The details are secrets, not variables: a repository variable is shown
+    # on the settings page in plain text, and a host and a path do not need
+    # to be.
+    if: github.ref == 'refs/heads/main' && secrets.DEPLOY_HOST != '' && secrets.DEPLOY_PATH != ''
     environment:
       name: production
       url: https://noticeboard.cc.cd
@@ -249,7 +253,7 @@ jobs:
           chmod 700 ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Sync the code to the server
         run: |
@@ -274,16 +278,16 @@ jobs:
             # repository, so it is left where it is rather than deleted and
             # made again on every deploy.
             --exclude 'deploy/certs/' \
-            ./ "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:${{ vars.DEPLOY_PATH }}"
+            ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}"
 
       - name: Run the deploy script on the server
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
-            "bash '${{ vars.DEPLOY_PATH }}/deploy/deploy.sh' '${{ vars.DEPLOY_PATH }}'"
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+            "bash '${{ secrets.DEPLOY_PATH }}/deploy/deploy.sh' '${{ secrets.DEPLOY_PATH }}'"
 
       - name: Smoke test
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "curl -sS -o /dev/null -w 'HTTP %{http_code}\n' --unix-socket /run/noticeboard.sock http://noticeboard.cc.cd/ || true"
 
       - name: Smoke test over the public address
@@ -303,5 +307,5 @@ jobs:
       - name: The service is running
         if: always()
         run: |
-          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
+          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "systemctl is-active noticeboard.socket; systemctl is-active noticeboard; sudo journalctl -u noticeboard --no-pager -n 20 || true"
