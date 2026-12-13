@@ -46,7 +46,7 @@ sudo cp "deploy/${SERVICE_NAME}.socket" "/etc/systemd/system/${SERVICE_NAME}.soc
 sudo sed -i "s|^User=.*|User=${SYSTEM_USER}|" "/etc/systemd/system/${SERVICE_NAME}.service"
 sudo sed -i "s|^SocketUser=.*|SocketUser=${SYSTEM_USER}|" "/etc/systemd/system/${SERVICE_NAME}.socket"
 sudo sed -i "s|^Group=.*|Group=www-data|" "/etc/systemd/system/${SERVICE_NAME}.service"
-sudo sed -i "s|/home/sarker/notice-boards|${APP_DIR}|g" "/etc/systemd/system/${SERVICE_NAME}.service"
+sudo sed -i "s|/home/faisal/notice-boards|${APP_DIR}|g" "/etc/systemd/system/${SERVICE_NAME}.service"
 sudo systemctl daemon-reload
 sudo systemctl enable "${SERVICE_NAME}.socket" "${SERVICE_NAME}"
 

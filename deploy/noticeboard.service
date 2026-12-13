@@ -4,16 +4,16 @@ Requires=noticeboard.socket
 After=network.target
 
 [Service]
-User=sarker
+User=faisal
 # www-data so nginx can read the socket and serve /media/ uploads.
 Group=www-data
-WorkingDirectory=/home/sarker/notice-boards
+WorkingDirectory=/home/faisal/notice-boards
 Environment="PYTHONUNBUFFERED=1"
 # The .env file in the app directory holds the secrets. systemd reads it here
 # so that gunicorn's workers get the same settings as the management commands
 # (migrate, collectstatic) that the deploy script runs.
-EnvironmentFile=-/home/sarker/notice-boards/.env
-ExecStart=/home/sarker/notice-boards/env/bin/gunicorn \
+EnvironmentFile=-/home/faisal/notice-boards/.env
+ExecStart=/home/faisal/notice-boards/env/bin/gunicorn \
           --access-logfile - \
           --error-logfile - \
           --workers 1 \

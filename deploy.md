@@ -4,9 +4,9 @@ How the Notice Board is put on the server at `noticeboard.cc.cd` and how it is
 updated afterwards.
 
 - **Site:** https://noticeboard.cc.cd
-- **Server:** Ubuntu VPS at `117.55.237.32`
-- **App directory:** `/home/sarker/notice-boards`
-- **Service user:** `sarker`
+- **Server:** Ubuntu VPS at `36.50.11.181`
+- **App directory:** `/home/faisal/notice-boards`
+- **Service user:** `faisal`
 - **Runs under:** gunicorn + systemd, behind nginx
 
 ---
@@ -18,19 +18,19 @@ updated afterwards.
         |
         |  HTTPS  (TLS certificate from Let's Encrypt)
         v
-    nginx  (117.55.237.32:80 -> :443)
+    nginx  (36.50.11.181:80 -> :443)
         |
         |  unix socket  /run/noticeboard.sock
         v
     gunicorn  (1 worker, systemd: noticeboard.service)
         |
         +---> PostgreSQL          (database)
-        +---> /home/sarker/notice-boards/media/    (uploaded images and videos)
-        +---> /home/sarker/notice-boards/staticfiles/  (CSS, JavaScript, icons)
+        +---> /home/faisal/notice-boards/media/    (uploaded images and videos)
+        +---> /home/faisal/notice-boards/staticfiles/  (CSS, JavaScript, icons)
 ```
 
 **Why a unix socket and not a TCP port.** The socket lives in `/run`, is owned by
-`sarker:www-data` and has mode `0660`, so only nginx and the app can reach it.
+`faisal:www-data` and has mode `0660`, so only nginx and the app can reach it.
 Nothing on the internet can talk to gunicorn directly, and there is no port to
 firewall.
 
@@ -39,16 +39,21 @@ WhiteNoise. Without an nginx `location` block for `/static/`, every stylesheet
 and script 404s and the site looks broken. The uploads in `/media/` are served
 the same way.
 
-**The shared server.** `117.55.237.32` already serves `cropmap`, `krishokcard`,
-`fcshare` and `jibonjournal`. Each site has its **own** socket path, its **own**
-systemd unit names and its **own** nginx site file. Never overwrite another
-site's files:
+**One site per socket, unit and nginx file.** If this server also runs other
+sites, each of them has its **own** socket path, its **own** systemd unit names
+and its **own** nginx site file. Never overwrite another site's files:
 
 | Site | socket | systemd unit | nginx file |
 |---|---|---|---|
 | notice-boards | `/run/noticeboard.sock` | `noticeboard.service` | `/etc/nginx/sites-available/noticeboard` |
-| jibonjournal | `/run/jibon.sock` | `jibon.service` | `/etc/nginx/sites-available/jibon` |
 | others | their own | their own | their own |
+
+Check what is already on the box before installing anything:
+
+```bash
+ls /etc/nginx/sites-available/
+ls /etc/systemd/system/*.socket
+```
 
 ---
 
@@ -108,9 +113,9 @@ Add these three:
 
 | Name | Value |
 |---|---|
-| `DEPLOY_HOST` | `117.55.237.32` |
-| `DEPLOY_USER` | `sarker` |
-| `DEPLOY_PATH` | `/home/sarker/notice-boards` |
+| `DEPLOY_HOST` | `36.50.11.181` |
+| `DEPLOY_USER` | `faisal` |
+| `DEPLOY_PATH` | `/home/faisal/notice-boards` |
 
 These three are **variables**, not secrets: the host, the user name and the
 directory are not secret, and a variable can be read by the workflow's own
@@ -160,7 +165,26 @@ of this guide (Part 6) is the same list in a shorter form.
 | 2.12 | The alert emails | the server |
 
 `ssh cone` in the steps below is your own alias for this server in
-`~/.ssh/config`. If you do not have one, use `sarker@117.55.237.32` instead.
+`~/.ssh/config`. If you do not have one, use `faisal@36.50.11.181` instead.
+
+> **The alias may still point at the old machine.** If `ssh cone` still lands
+> you on the previous VPS, your `~/.ssh/config` has not been updated. Point it
+> at the new server:
+>
+> ```
+> Host cone
+>     HostName 36.50.11.181
+>     User faisal
+>     IdentityFile ~/.ssh/id_ed25519
+> ```
+>
+> Check which machine you are on before running anything:
+>
+> ```bash
+> ssh cone "hostname && whoami"
+> ```
+>
+> It must print the new server's name and `faisal`.
 
 ### 2.1 The deploy SSH key
 
@@ -191,8 +215,8 @@ ssh-keygen -t ed25519 -C "notice-boards-deploy" -f ~/.ssh/noticeboard_deploy -N 
 It prints something like:
 
 ```
-Your identification has been saved in /home/sarker/.ssh/noticeboard_deploy
-Your public key has been saved in /home/sarker/.ssh/noticeboard_deploy.pub
+Your identification has been saved in /home/faisal/.ssh/noticeboard_deploy
+Your public key has been saved in /home/faisal/.ssh/noticeboard_deploy.pub
 ```
 
 `-N ""` sets an empty passphrase, because the pipeline runs unattended and
@@ -267,7 +291,7 @@ chmod 600 ~/.ssh/noticeboard_deploy
 Check the pair works:
 
 ```bash
-ssh -i ~/.ssh/noticeboard_deploy sarker@117.55.237.32 "echo it works"
+ssh -i ~/.ssh/noticeboard_deploy faisal@36.50.11.181 "echo it works"
 ```
 
 It must print `it works`. If it says `Permission denied (publickey)`, the
@@ -276,7 +300,7 @@ public half did not land in `authorized_keys` — go back two steps.
 > **Delete the private key from the server now.** This is the one real
 > drawback of generating the key on the VPS: while the private half sits in
 > `~/.ssh/noticeboard_deploy`, the server holds a key that can log into
-> itself. Anyone who gets a shell on the box as `sarker` can use it.
+> itself. Anyone who gets a shell on the box as `faisal` can use it.
 >
 > ```bash
 > # on the server
@@ -308,7 +332,7 @@ sudo visudo /etc/sudoers.d/noticeboard-deploy
 with this line:
 
 ```
-sarker ALL=(ALL) NOPASSWD: /usr/bin/cp /etc/systemd/system/noticeboard.service, /usr/bin/cp /etc/systemd/system/noticeboard.socket, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
+faisal ALL=(ALL) NOPASSWD: /usr/bin/cp /etc/systemd/system/noticeboard.service, /usr/bin/cp /etc/systemd/system/noticeboard.socket, /usr/bin/sed -i *, /usr/bin/systemctl daemon-reload, /usr/bin/systemctl enable *, /usr/bin/systemctl restart *, /usr/bin/journalctl -u noticeboard *
 ```
 
 Two things about the paths. They are `/usr/bin/...`, **not** `/bin/...` — on
@@ -320,14 +344,15 @@ And `sed -i` needs the `*` because the script rewrites the `User=` and
 `journalctl` is in the list on purpose. Without it the pipeline cannot read
 the app's log, and the log is the first thing you want when a deploy misbehaves.
 
-> **Already done on this server.** The `sarker` user has a wider sudo rule
-> from the other projects (`cp`, `sed`, `systemctl`, `ln`, `rm`, `nginx`), and
-> the `noticeboard-deploy` rule above has been installed at mode `440`. If you
-> are setting up a fresh server, check it took:
+> **Already done on the old server.** The rule above was installed on the
+> previous VPS (`117.55.237.32`, user `sarker`) at mode `440`. **On this new
+> server it has to be installed again** — the sudoers file did not travel with
+> the change of machine. Install it (the block just above), then check it
+> took:
 >
 > ```bash
 > ls -la /etc/sudoers.d/noticeboard-deploy
-> sudo -n -u sarker sudo -n journalctl -u noticeboard --no-pager -n 1
+> sudo -n -u faisal sudo -n journalctl -u noticeboard --no-pager -n 1
 > ```
 >
 > The first command should show `-r--r-----` and the second should print
@@ -337,7 +362,7 @@ the app's log, and the log is the first thing you want when a deploy misbehaves.
 > editor. To write it from a script instead:
 >
 > ```bash
-> printf '%s\n' 'sarker ALL=(ALL) NOPASSWD: ...' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
+> printf '%s\n' 'faisal ALL=(ALL) NOPASSWD: ...' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
 > sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
 > sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 > ```
@@ -376,7 +401,7 @@ the loopback interface only, so the password never crosses a network.
 Point `noticeboard.cc.cd` at the server:
 
 ```
-noticeboard.cc.cd.   A   117.55.237.32
+noticeboard.cc.cd.   A   36.50.11.181
 ```
 
 Wait for it to spread, then check:
@@ -385,7 +410,7 @@ Wait for it to spread, then check:
 dig +short noticeboard.cc.cd
 ```
 
-It must print `117.55.237.32`. **Let's Encrypt will not issue a certificate for
+It must print `36.50.11.181`. **Let's Encrypt will not issue a certificate for
 a name that does not resolve to this server.**
 
 ### 2.6 The app directory and the code
@@ -396,7 +421,7 @@ way to update it (Part 3).
 
 ```bash
 ssh cone
-cd /home/sarker
+cd /home/faisal
 git clone git@github.com:manikdae34/notice-boards.git
 cd notice-boards
 ```
@@ -414,7 +439,7 @@ cd notice-boards
 > from scratch and want a clean copy:
 >
 > ```bash
-> cd /home/sarker
+> cd /home/faisal
 > mv notice-boards notice-boards.old
 > git clone git@github.com:manikdae34/notice-boards.git
 > ```
@@ -427,13 +452,13 @@ Make the runtime folders. They hold the uploads and the collected static
 files, and they are **not** in the repository:
 
 ```bash
-mkdir -p /home/sarker/notice-boards/{media,staticfiles,backups,logs}
+mkdir -p /home/faisal/notice-boards/{media,staticfiles,backups,logs}
 ```
 
 Check that the clone landed:
 
 ```bash
-ssh cone "ls /home/sarker/notice-boards"
+ssh cone "ls /home/faisal/notice-boards"
 ```
 
 You should see `manage.py`, `requirements.txt`, `boards/`, `config/`,
@@ -450,7 +475,7 @@ You should see `manage.py`, `requirements.txt`, `boards/`, `config/`,
 > history — only the files matter.
 
 ```bash
-ssh cone "ls /home/sarker/notice-boards"
+ssh cone "ls /home/faisal/notice-boards"
 ```
 
 You should see `manage.py`, `requirements.txt`, `boards/`, `config/`,
@@ -465,7 +490,7 @@ file yourself before the first run, do it now:
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 cp deploy/.env.production.example .env
 chmod 600 .env
 nano .env
@@ -494,7 +519,7 @@ DJANGO_DB_PASSWORD=<the password from 2.4>
 DJANGO_DB_HOST=127.0.0.1
 DJANGO_DB_PORT=5432
 
-DJANGO_MEDIA_ROOT=/home/sarker/notice-boards/media
+DJANGO_MEDIA_ROOT=/home/faisal/notice-boards/media
 NOTICEBOARD_MAX_UPLOAD_MB=200
 NOTICEBOARD_POLL_SECONDS=15
 NOTICEBOARD_SITE_URL=https://noticeboard.cc.cd
@@ -530,7 +555,7 @@ env/bin/python -c "from django.core.management.utils import get_random_secret_ke
 Save the file, then check the app can read it:
 
 ```bash
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 env/bin/python manage.py check
 ```
 
@@ -542,8 +567,8 @@ Run the script by hand the first time, so you can read every step:
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
-bash deploy/deploy.sh /home/sarker/notice-boards
+cd /home/faisal/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards
 ```
 
 It does eight things in order:
@@ -580,7 +605,7 @@ for anything the app writes there, but the app's own output goes to
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 env/bin/python manage.py createsuperuser
 ```
 
@@ -592,7 +617,7 @@ sign up through the web form.
 
 ```bash
 ssh cone
-sudo cp /home/sarker/notice-boards/deploy/nginx.conf /etc/nginx/sites-available/noticeboard
+sudo cp /home/faisal/notice-boards/deploy/nginx.conf /etc/nginx/sites-available/noticeboard
 sudo ln -s /etc/nginx/sites-available/noticeboard /etc/nginx/sites-enabled/noticeboard
 sudo nginx -t
 sudo systemctl reload nginx
@@ -650,7 +675,7 @@ Once HTTPS is working, set `DJANGO_HSTS_SECONDS=31536000` in `.env` (2.7) and
 restart the service:
 
 ```bash
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 sed -i 's/^DJANGO_HSTS_SECONDS=.*/DJANGO_HSTS_SECONDS=31536000/' .env
 sudo systemctl restart noticeboard
 ```
@@ -669,11 +694,11 @@ After=network.target
 
 [Service]
 Type=oneshot
-User=sarker
+User=faisal
 Group=www-data
-WorkingDirectory=/home/sarker/notice-boards
-EnvironmentFile=-/home/sarker/notice-boards/.env
-ExecStart=/home/sarker/notice-boards/env/bin/python manage.py send_alert_emails
+WorkingDirectory=/home/faisal/notice-boards
+EnvironmentFile=-/home/faisal/notice-boards/.env
+ExecStart=/home/faisal/notice-boards/env/bin/python manage.py send_alert_emails
 UNIT
 
 sudo tee /etc/systemd/system/noticeboard-alerts.timer >/dev/null <<'UNIT'
@@ -722,24 +747,24 @@ Two steps on the server: pull the code, then run the deploy script.
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 git pull origin main
-bash deploy/deploy.sh /home/sarker/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards
 ```
 
 Or in one line from your own machine:
 
 ```bash
-ssh cone "cd /home/sarker/notice-boards && git pull origin main && bash deploy/deploy.sh /home/sarker/notice-boards"
+ssh cone "cd /home/faisal/notice-boards && git pull origin main && bash deploy/deploy.sh /home/faisal/notice-boards"
 ```
 
 To watch each step of the script, run it on its own:
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 git pull origin main
-bash deploy/deploy.sh /home/sarker/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards
 ```
 
 > **`git pull` is safe here.** The `.env` file, the database, the uploaded
@@ -747,7 +772,7 @@ bash deploy/deploy.sh /home/sarker/notice-boards
 > Check what is ignored before you pull:
 >
 > ```bash
-> cd /home/sarker/notice-boards
+> cd /home/faisal/notice-boards
 > git status --short          # should be empty
 > ```
 >
@@ -771,10 +796,10 @@ deploy script again:
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 git log --oneline -5                       # find the commit before the bad one
 git checkout <that commit>
-bash deploy/deploy.sh /home/sarker/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards
 ```
 
 **Read this before rolling back a release that had migrations.** `migrate` only
@@ -786,9 +811,9 @@ To go back to the tip later:
 
 ```bash
 ssh cone
-cd /home/sarker/notice-boards
+cd /home/faisal/notice-boards
 git checkout main
-bash deploy/deploy.sh /home/sarker/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards
 ```
 
 > `git checkout <commit>` puts the server in a **detached HEAD** state — it is
@@ -813,7 +838,7 @@ bash deploy/deploy.sh /home/sarker/notice-boards
 The database is the only thing that cannot be rebuilt. Back it up:
 
 ```bash
-sudo -u postgres pg_dump noticeboard | gzip > /home/sarker/notice-boards/backups/noticeboard-$(date +%F-%H%M).sql.gz
+sudo -u postgres pg_dump noticeboard | gzip > /home/faisal/notice-boards/backups/noticeboard-$(date +%F-%H%M).sql.gz
 ```
 
 Keep a week of them:
@@ -825,8 +850,8 @@ Description=Back up the Notice Board database
 
 [Service]
 Type=oneshot
-User=sarker
-ExecStart=/bin/bash -c "sudo -u postgres pg_dump noticeboard | gzip > /home/sarker/notice-boards/backups/noticeboard-$(date +\%F-\%H\%M).sql.gz"
+User=faisal
+ExecStart=/bin/bash -c "sudo -u postgres pg_dump noticeboard | gzip > /home/faisal/notice-boards/backups/noticeboard-$(date +\%F-\%H\%M).sql.gz"
 UNIT
 
 sudo tee /etc/systemd/system/noticeboard-backup.timer >/dev/null <<'UNIT'
@@ -855,7 +880,7 @@ gunzip -c backups/noticeboard-2026-01-01-0230.sql.gz | sudo -u postgres psql not
 Copy them somewhere else with `rsync`:
 
 ```bash
-rsync -a --delete /home/sarker/notice-boards/media/ /backup/noticeboard-media/
+rsync -a --delete /home/faisal/notice-boards/media/ /backup/noticeboard-media/
 ```
 
 ### Logs
@@ -875,10 +900,19 @@ sudo systemctl restart noticeboard
 
 ### The server running out of memory
 
-The server has **1 GB of RAM**, and it already hosts several other sites. So
 gunicorn runs with **one worker** (`deploy/noticeboard.service`). Each worker is
 a separate process with its own copy of the app, and gunicorn's usual advice of
-`2 * CPU + 1` workers would not fit in that memory.
+`2 * CPU + 1` workers is a rule of thumb for a machine running nothing else.
+On a small box that also hosts other sites, one worker is the safe choice.
+
+> **Check what the new server actually has.** The previous VPS had 1 GB of RAM
+> and was already running five other sites, which is why the worker count was
+> set to 1. Run this on the new machine before deciding anything:
+>
+> ```bash
+> free -h
+> nproc
+> ```
 
 If the site feels slow with more than one person on it at once, check the memory
 before adding workers:
@@ -899,7 +933,7 @@ If the machine is already swapping, the answer is more memory, not more workers.
 
 ```bash
 df -h /
-du -sh /home/sarker/notice-boards/media /home/sarker/notice-boards/backups
+du -sh /home/faisal/notice-boards/media /home/faisal/notice-boards/backups
 ```
 
 Old backups and old uploads are usually the reason. Keep the media folder under
@@ -935,7 +969,7 @@ Open the workflow run on GitHub and read the failing step.
 The static files were not collected, or nginx is not serving them.
 
 ```bash
-ls /home/sarker/notice-boards/staticfiles/ | head
+ls /home/faisal/notice-boards/staticfiles/ | head
 sudo nginx -t
 grep -n "location /static/" /etc/nginx/sites-available/noticeboard
 ```
@@ -948,7 +982,7 @@ The server thinks the site's address is something other than
 `noticeboard.cc.cd`. Two things must both be true:
 
 ```bash
-grep DJANGO_BEHIND_PROXY /home/sarker/notice-boards/.env   # must be 1
+grep DJANGO_BEHIND_PROXY /home/faisal/notice-boards/.env   # must be 1
 grep X-Forwarded-Host /etc/nginx/sites-available/noticeboard
 ```
 
@@ -965,7 +999,7 @@ until it is — use the password in the meantime.
 `DJANGO_CSRF_TRUSTED_ORIGINS` does not match the address the browser used:
 
 ```bash
-grep DJANGO_CSRF_TRUSTED_ORIGINS /home/sarker/notice-boards/.env
+grep DJANGO_CSRF_TRUSTED_ORIGINS /home/faisal/notice-boards/.env
 ```
 
 It must be the full origin, with the scheme: `https://noticeboard.cc.cd`.
@@ -976,7 +1010,7 @@ It must be the full origin, with the scheme: `https://noticeboard.cc.cd`.
 already secure:
 
 ```bash
-grep DJANGO_BEHIND_PROXY /home/sarker/notice-boards/.env
+grep DJANGO_BEHIND_PROXY /home/faisal/notice-boards/.env
 ```
 
 Check that nginx sends `X-Forwarded-Proto`:
@@ -1002,7 +1036,7 @@ sudo certbot certonly --nginx -d noticeboard.cc.cd
 
 Common causes:
 
-- the name does not resolve to `117.55.237.32` (`dig +short noticeboard.cc.cd`)
+- the name does not resolve to `36.50.11.181` (`dig +short noticeboard.cc.cd`)
 - port 80 is closed, so the check cannot reach the server
 - the nginx site file is not enabled, so there is nothing to answer the check
 
@@ -1021,7 +1055,7 @@ sudo journalctl -u noticeboard | grep -i mail
 ### The display screens do not update
 
 ```bash
-grep NOTICEBOARD_POLL_SECONDS /home/sarker/notice-boards/.env
+grep NOTICEBOARD_POLL_SECONDS /home/faisal/notice-boards/.env
 sudo journalctl -u noticeboard -f
 ```
 
@@ -1036,12 +1070,12 @@ if it is to use push notifications.
 ### The uploads do not show up
 
 ```bash
-ls -la /home/sarker/notice-boards/media/
-grep MEDIA_ROOT /home/sarker/notice-boards/.env
+ls -la /home/faisal/notice-boards/media/
+grep MEDIA_ROOT /home/faisal/notice-boards/.env
 sudo grep -n "location /media/" /etc/nginx/sites-available/noticeboard
 ```
 
-The app writes to `DJANGO_MEDIA_ROOT`; nginx serves `/home/sarker/notice-boards/media/`.
+The app writes to `DJANGO_MEDIA_ROOT`; nginx serves `/home/faisal/notice-boards/media/`.
 The two must be the same folder, and it must be readable by `www-data`.
 
 ### Uploads fail with "413 Request Entity Too Large"
@@ -1069,12 +1103,16 @@ The order matters: each step depends on the one before it.
 
 **On the server** (`ssh cone`):
 
-- [ ] `dig +short noticeboard.cc.cd` prints `117.55.237.32`
+- [ ] `ssh cone "hostname && whoami"` prints the new server and `faisal`
+- [ ] `dig +short noticeboard.cc.cd` prints `36.50.11.181` — the DNS record
+      has to be changed to point at the new machine, and it takes a little
+      while to spread
 - [ ] Python on the server is 3.12 or newer (`python3 --version`)
 - [ ] PostgreSQL has the `noticeboard` user and database (2.4)
 - [ ] The sudoers rule is in place (2.2) — `ls -la /etc/sudoers.d/noticeboard-deploy`
-      shows `-r--r-----`
-- [ ] The code is in `/home/sarker/notice-boards`, cloned from GitHub (2.6)
+      shows `-r--r-----`. **This has to be installed on the new server; it
+      did not travel with the move.**
+- [ ] The code is in `/home/faisal/notice-boards`, cloned from GitHub (2.6)
 - [ ] `git status --short` on the server shows nothing to commit
 - [ ] `.env` is filled in and is mode `600`
 - [ ] `DJANGO_BEHIND_PROXY=1` is in `.env`

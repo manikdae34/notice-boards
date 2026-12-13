@@ -125,10 +125,10 @@ The short version on a Debian-family server:
 
 ```bash
 sudo apt install python3-venv nginx postgresql rsync curl
-git clone git@github.com:manikdae34/notice-boards.git /home/sarker/notice-boards
-cd /home/sarker/notice-boards
-bash deploy/deploy.sh /home/sarker/notice-boards    # stops the first time: fill in .env
-bash deploy/deploy.sh /home/sarker/notice-boards    # then it goes all the way through
+git clone git@github.com:manikdae34/notice-boards.git /home/faisal/notice-boards
+cd /home/faisal/notice-boards
+bash deploy/deploy.sh /home/faisal/notice-boards    # stops the first time: fill in .env
+bash deploy/deploy.sh /home/faisal/notice-boards    # then it goes all the way through
 ```
 
 ## Configuration
