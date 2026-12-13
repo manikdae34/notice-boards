@@ -237,6 +237,7 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new" \
             --exclude '.git/' \
             --exclude '.github/' \
+            --exclude '.puku-cli/' \
             --exclude 'env/' \
             --exclude '.venv/' \
             --exclude '.env' \
@@ -249,6 +250,10 @@ jobs:
             --exclude '*.log' \
             --exclude '__pycache__/' \
             --exclude '.DS_Store' \
+            # The stand-in certificate is made on the server, not in the
+            # repository, so it is left where it is rather than deleted and
+            # made again on every deploy.
+            --exclude 'deploy/certs/' \
             ./ "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}:${{ vars.DEPLOY_PATH }}"
 
       - name: Run the deploy script on the server
