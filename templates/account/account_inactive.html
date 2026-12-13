@@ -1,0 +1,20 @@
+{% extends "boards/auth_base.html" %}
+{% load i18n nb %}
+{% comment %}
+Where a person lands when they sign in through a provider and their account
+has been deactivated. Signing in another way would not help, so the page
+says who can.
+{% endcomment %}
+{% block title %}{% translate "Your account is deactivated" %}{% endblock %}
+{% block auth_content %}
+<div class="auth-card signin-card">
+  <div class="signin-brand">
+    <span class="brand-mark">{% icon "monitor" %}</span>
+    <strong>Notice Board</strong>
+  </div>
+  <div class="auth-status">{% icon "lock" "lg" %}</div>
+  <h1 class="signin-title">{% translate "Your account is deactivated" %}</h1>
+  <p class="signin-sub">{% translate "You cannot sign in with it at the moment. If you think this is a mistake, ask an admin of your organization." %}</p>
+  <a class="btn btn-primary btn-block signin-submit" href="{% url 'login' %}">{% translate "Back to sign in" %}</a>
+</div>
+{% endblock %}

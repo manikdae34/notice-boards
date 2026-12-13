@@ -4678,6 +4678,17 @@ class GoogleCallbackTests(MediaRootMixin, TestCase):
         self.assertRedirects(resp, reverse("dashboard"), fetch_redirect_response=False)
         self.assertIn("_auth_user_id", self.client.session)
 
+    def test_a_deactivated_account_is_told_so(self):
+        self.come_back_from_google(email="gina@gmail.com", email_verified=True)
+        self.client.logout()
+        get_user_model().objects.update(is_active=False)
+        resp = self.come_back_from_google(email="gina@gmail.com", email_verified=True)
+        self.assertRedirects(resp, reverse("account_inactive"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        page = self.client.get(reverse("account_inactive"))
+        self.assertTemplateUsed(page, "boards/auth_base.html")
+        self.assertContains(page, "Your account is deactivated")
+
     def test_cancelling_and_errors_keep_the_design(self):
         from urllib.parse import parse_qs, urlparse
 

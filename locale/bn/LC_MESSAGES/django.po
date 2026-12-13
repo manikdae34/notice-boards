@@ -5621,3 +5621,9 @@ msgstr "সাইন ইন করা যায়নি"
 
 msgid "We could not finish signing you in with that account. Go back and try again, or sign in another way."
 msgstr "ওই অ্যাকাউন্ট দিয়ে আপনার সাইন ইন শেষ করা যায়নি। ফিরে গিয়ে আবার চেষ্টা করুন, অথবা অন্যভাবে সাইন ইন করুন।"
+
+msgid "Your account is deactivated"
+msgstr "আপনার অ্যাকাউন্ট নিষ্ক্রিয় করা আছে"
+
+msgid "You cannot sign in with it at the moment. If you think this is a mistake, ask an admin of your organization."
+msgstr "এই মুহূর্তে এটি দিয়ে সাইন ইন করা যাবে না। ভুল হয়েছে মনে হলে আপনার প্রতিষ্ঠানের একজন অ্যাডমিনকে জানান।"
