@@ -337,7 +337,8 @@ printf '%s\n' \
   ', /usr/bin/systemctl enable *' \
   ', /usr/bin/systemctl restart *' \
   ', /usr/bin/journalctl -u noticeboard *' \
-  | tr -d '\n' | sudo tee /etc/sudoers.d/noticeboard-deploy >/dev/null
+  | tr -d '\n' > /tmp/nb-rule && printf '\n' >> /tmp/nb-rule
+sudo cp /tmp/nb-rule /etc/sudoers.d/noticeboard-deploy
 sudo chmod 440 /etc/sudoers.d/noticeboard-deploy
 sudo visudo -c -f /etc/sudoers.d/noticeboard-deploy
 ```
@@ -347,14 +348,18 @@ sudo will fall back to asking for a password for everything — fix the typo
 before going on.
 
 > **Why the rule is written in pieces.** A sudoers rule has to be on **one
-> line**. Written out in full it is 187 characters, which is long enough that
-> a terminal or a chat window will wrap it when it is copied — and if that
-> wrap is saved into the file, the rule becomes a syntax error
-> (`expected path to binary`, `garbage at end of line`) and sudo quietly
-> ignores the whole file. The command above joins the pieces with `tr -d
-> '\n'`, so the file always gets one unbroken line no matter how the command
-> itself is displayed or wrapped. No individual line of it is long enough to
-> be wrapped in the first place.
+> line**, and that line has to **end with a newline**. Written out in full it
+> is 187 characters, which is long enough that a terminal or a chat window
+> will wrap it when it is copied — and if that wrap is saved into the file,
+> the rule becomes a syntax error (`expected path to binary`, `garbage at end
+> of line`). If the newline at the end is missing instead, the error is
+> `missing line terminator at end of file`.
+>
+> The command above avoids both: the pieces are joined into one line with
+> `tr -d '\n'`, the newline is added back with `printf '\n' >>`, and no
+> individual line of the command is long enough to be wrapped in the first
+> place. The rule is written to a temporary file first and only copied into
+> place once it is complete, so a half-written file is never left behind.
 
 To check it took:
 
