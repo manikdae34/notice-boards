@@ -20,6 +20,61 @@ echo "==> Deploying Notice Board to ${APP_DIR}"
 
 cd "$APP_DIR"
 
+# 0. The nginx site.
+#
+# Cloudflare connects to this server over HTTPS on port 443, so the site
+# needs a server block of its own listening there. That block names a
+# certificate, and on a brand new server there is not one yet — so a
+# self-signed certificate is put in its place to start with. Cloudflare
+# accepts it as long as its SSL mode is "Full" rather than "Full (strict)",
+# and it is what lets certbot's own check reach this server: the check comes
+# in over HTTPS, and without a block of its own it would land in another
+# site's block and be turned away.
+#
+# The site file is installed once and then left alone. Certbot owns it after
+# that: it rewrites the file in place to add the certificate lines and the
+# redirect, and copying the app's own copy over it on every deploy would
+# throw those away and break the site.
+echo "==> Checking the nginx site"
+SITE_NAME="noticeboard"
+NGINX_SITE="/etc/nginx/sites-available/${SITE_NAME}"
+NGINX_LINK="/etc/nginx/sites-enabled/${SITE_NAME}"
+CERT_DIR="/etc/letsencrypt/live/${SITE_NAME}.cc.cd"
+STANDALONE_CERT="${APP_DIR}/deploy/certs/${SITE_NAME}-selfsigned"
+
+if [ ! -f "${CERT_DIR}/fullchain.pem" ]; then
+  echo "==> No certificate yet, making a self-signed one to stand in"
+  mkdir -p "${APP_DIR}/deploy/certs"
+  if [ ! -f "${STANDALONE_CERT}.crt" ]; then
+    openssl req -x509 -newkey rsa:2048 -nodes \
+      -keyout "${STANDALONE_CERT}.key" \
+      -out "${STANDALONE_CERT}.crt" \
+      -days 365 \
+      -subj "/CN=${SITE_NAME}.cc.cd" \
+      -addext "subjectAltName=DNS:${SITE_NAME}.cc.cd" 2>/dev/null
+  fi
+  # The block in the site file names the real certificate, which is not there
+  # yet. Point it at the stand-in for now; certbot puts the real one back
+  # when it runs.
+  sudo mkdir -p "${CERT_DIR}"
+  sudo cp "${STANDALONE_CERT}.crt" "${CERT_DIR}/fullchain.pem"
+  sudo cp "${STANDALONE_CERT}.key" "${CERT_DIR}/privkey.pem"
+  sudo chmod 644 "${CERT_DIR}/fullchain.pem"
+  sudo chmod 600 "${CERT_DIR}/privkey.pem"
+fi
+
+if [ ! -f "${NGINX_SITE}" ]; then
+  echo "==> Installing the nginx site"
+  sudo cp "deploy/nginx.conf" "${NGINX_SITE}"
+else
+  echo "==> The nginx site is already installed, leaving it alone"
+fi
+if [ ! -L "${NGINX_LINK}" ]; then
+  sudo ln -s "${NGINX_SITE}" "${NGINX_LINK}"
+fi
+sudo nginx -t
+sudo systemctl reload nginx
+
 # 1. Virtualenv + dependencies
 if [ ! -d "$VENV_DIR" ]; then
   echo "==> Creating virtualenv"
