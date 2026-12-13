@@ -208,6 +208,26 @@ jobs:
           echo "Translations are up to date."
 
   # ---------------------------------------------------------------- deploy
+  # The deploy job skips itself when the server details are not filled in,
+  # and a skipped job says nothing about why. This one always runs and
+  # prints what it can see, so the reason for the skip is in the log
+  # instead of having to be guessed at.
+  #
+  # The values are printed as "set" or "empty", never as themselves: the
+  # path and the user are not secrets, but there is no reason to print
+  # them into a log that anyone with read access can see.
+  deploy-settings:
+    name: Deploy settings
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the deploy settings
+        run: |
+          echo "ref:          ${GITHUB_REF}"
+          echo "DEPLOY_HOST:  $([ -n "${{ vars.DEPLOY_HOST }}" ] && echo set || echo empty)"
+          echo "DEPLOY_USER:  $([ -n "${{ vars.DEPLOY_USER }}" ] && echo set || echo empty)"
+          echo "DEPLOY_PATH:  $([ -n "${{ vars.DEPLOY_PATH }}" ] && echo set || echo empty)"
+          echo "SSH key:      $([ -n "${{ secrets.DEPLOY_SSH_KEY }}" ] && echo set || echo empty)"
+
   deploy:
     name: Deploy to the Ubuntu server
     needs: [lint, django-checks, test]
