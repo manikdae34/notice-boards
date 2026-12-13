@@ -369,6 +369,8 @@ printf '%s\n' \
   ', /usr/bin/mkdir -p *' \
   ', /usr/bin/chmod *' \
   ', /usr/bin/ln -s *' \
+  ', /usr/bin/rm -rf /etc/letsencrypt/live/noticeboard.cc.cd' \
+  ', /usr/bin/rm -f /etc/letsencrypt/renewal/noticeboard.cc.cd.conf' \
   ', /usr/sbin/nginx -t' \
   ', /usr/bin/systemctl daemon-reload' \
   ', /usr/bin/systemctl enable *' \
@@ -397,6 +399,11 @@ before going on.
 > individual line of the command is long enough to be wrapped in the first
 > place. The rule is written to a temporary file first and only copied into
 > place once it is complete, so a half-written file is never left behind.
+
+> **Why the two `rm` rules name exact paths.** The deploy script clears a
+> stand-in certificate out of certbot's directory so that certbot can issue a
+> real one. Those two rules name the two paths it touches and nothing else —
+> a blanket `rm -rf *` would let anything remove anything.
 
 > **Why `nginx -t` is in the rule.** The deploy script checks the nginx
 > configuration before reloading it. Without the rule, the check asks for a
@@ -821,14 +828,30 @@ sudo certbot --nginx -d noticeboard.cc.cd
 ```
 
 Answer `Y` to "redirect all traffic to HTTPS". certbot rewrites the nginx site
-file in place, adding the certificate lines. **Do not hand-edit those
-additions** — re-running certbot regenerates them.
+file in place, pointing the certificate lines at its own directory. **Do not
+hand-edit those additions** — re-running certbot regenerates them.
 
 > **The check must be able to reach this server.** certbot's check comes in
 > over HTTPS, because Cloudflare redirects every plain-HTTP request to HTTPS.
 > That is why the self-signed certificate is put in place first: without a
 > `443` block of its own, the check would land in another site's block and
 > be turned away before it ever got here.
+
+> **If certbot says "live directory exists for noticeboard.cc.cd",** a
+> certificate of some kind is already sitting in
+> `/etc/letsencrypt/live/noticeboard.cc.cd/`, and certbot will not issue
+> one over it. That happens when a stand-in certificate was put in
+> certbot's own directory by mistake. The deploy script clears that out
+> before it makes a new stand-in, so running the deploy script again fixes
+> it. To do it by hand:
+>
+> ```bash
+> sudo rm -rf /etc/letsencrypt/live/noticeboard.cc.cd
+> sudo rm -f /etc/letsencrypt/renewal/noticeboard.cc.cd.conf
+> ```
+>
+> The stand-in the deploy script makes lives in `/etc/nginx/ssl/`, not in
+> certbot's directory, so it does not get in the way.
 
 certbot also installs a timer that renews the certificate twice a day. Check it:
 

@@ -41,6 +41,7 @@ NGINX_SITE="/etc/nginx/sites-available/${SITE_NAME}"
 NGINX_LINK="/etc/nginx/sites-enabled/${SITE_NAME}"
 CERT_DIR="/etc/nginx/ssl/${SITE_NAME}.cc.cd"
 STANDALONE_CERT="${APP_DIR}/deploy/certs/${SITE_NAME}-selfsigned"
+LETSENCRYPT_DIR="/etc/letsencrypt"
 
 # The site file names a certificate in /etc/nginx/ssl. Until certbot has
 # run, a self-signed one stands in there. It is deliberately NOT put in
@@ -51,6 +52,17 @@ STANDALONE_CERT="${APP_DIR}/deploy/certs/${SITE_NAME}-selfsigned"
 # certbot rewrites the site file in place and points the certificate lines
 # at its own directory. From then on the real certificate is used and the
 # stand-in is left alone.
+#
+# If a stand-in was put in certbot's directory by an earlier version of this
+# script, it is cleared out here so that certbot can issue a real one.
+# Nothing in there belongs to this site yet — certbot has no record of it —
+# so removing it loses nothing.
+if [ -f "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd/fullchain.pem" ] \
+   && [ ! -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf" ]; then
+  echo "==> Clearing a stand-in certificate left in certbot's directory"
+  sudo rm -rf "${LETSENCRYPT_DIR}/live/${SITE_NAME}.cc.cd"
+  sudo rm -f "${LETSENCRYPT_DIR}/renewal/${SITE_NAME}.cc.cd.conf"
+fi
 if [ ! -f "${CERT_DIR}/fullchain.pem" ]; then
   echo "==> No certificate yet, making a self-signed one to stand in"
   mkdir -p "${APP_DIR}/deploy/certs"
