@@ -144,8 +144,9 @@ MIGRATION_MODULES = {
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# SQLite by default. Set DJANGO_DB_ENGINE=postgresql (and `pip install "psycopg[binary]"`)
-# to use PostgreSQL with the DJANGO_DB_* credentials below.
+# SQLite by default. Set DJANGO_DB_ENGINE=postgresql to use PostgreSQL with
+# the DJANGO_DB_* credentials below. The psycopg driver is in
+# requirements.txt, so it is installed either way.
 DB_ENGINE = env("DJANGO_DB_ENGINE", "sqlite3").lower()
 if DB_ENGINE in {"postgres", "postgresql"}:
     DATABASES = {

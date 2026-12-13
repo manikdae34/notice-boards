@@ -144,7 +144,8 @@ What you need to fill in for production: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=0`,
 settings, the `SMS_*` settings if you send alert texts, the `PUSH_VAPID_*`
 settings for push notifications, `NOTICEBOARD_SITE_URL`, the `SOCIAL_*` settings
 if you offer social sign-in, and for PostgreSQL `DJANGO_DB_ENGINE=postgresql`
-plus the `DJANGO_DB_*` credentials (and `pip install "psycopg[binary]"`).
+plus the `DJANGO_DB_*` credentials. The `psycopg` driver is in
+`requirements.txt`, so it installs with everything else.
 
 The app refuses to start with `DJANGO_DEBUG=0` and no secret key. Changing the
 secret key signs everyone out and voids open password-reset links.

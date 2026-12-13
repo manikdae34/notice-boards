@@ -1002,6 +1002,7 @@ Open the workflow run on GitHub and read the failing step.
 | `Host key verification failed` | The server's host key changed | Delete the old line from `~/.ssh/known_hosts` on the runner and re-run |
 | `sudo: a password is required` | The sudoers rule is missing or wrong | Check 2.2 |
 | `env/bin/pip: No such file or directory` | The virtualenv was created without `python3-venv`, so no pip went into it | Check 2.3 |
+| `Error loading psycopg2 or psycopg module` | The PostgreSQL driver is not installed | `env/bin/pip install "psycopg[binary]"` — it is in `requirements.txt`, so `git pull` and re-run the script |
 | `!! The site did not answer` | The service started but the app failed | `sudo journalctl -u noticeboard -n 40` |
 | `nginx: [emerg] ...` | The nginx site file is wrong | `sudo nginx -t` |
 | The tests failed | The commit is broken | Fix it; nothing was deployed |
