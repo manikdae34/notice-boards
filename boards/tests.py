@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import tempfile
+import weakref
 from datetime import timedelta
 from pathlib import Path
 
@@ -3463,6 +3464,28 @@ class AvatarTests(MediaRootMixin, TestCase):
         path = Path(self.admin.photo.path)
         self.admin.delete()
         self.assertFalse(path.exists())
+
+    def test_the_handler_that_removes_the_files_is_still_connected(self):
+        """The signal must hold the handler for as long as the app runs.
+
+        A handler connected with the decorator form is referenced only by the
+        signal's weak reference, and it is collected: the handler then stops
+        running without anything saying so, and the uploaded files pile up on
+        the disk. This checks the connection itself rather than waiting for a
+        file to go missing.
+        """
+        from django.db.models.signals import post_delete
+
+        from . import models
+
+        connected = []
+        for _, receiver, _, _ in post_delete.receivers:
+            # A weak connection stores a weakref, which has to be called to
+            # get at the function; a strong one stores the function itself.
+            if isinstance(receiver, weakref.ReferenceType):
+                receiver = receiver()
+            connected.append(receiver)
+        self.assertIn(models._remove_files_on_delete, connected)
 
     # ---- the form
 

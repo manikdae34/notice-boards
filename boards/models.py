@@ -708,7 +708,6 @@ def _delete_file(field_file):
         field_file.storage.delete(field_file.name)
 
 
-@models.signals.post_delete.connect
 def _remove_files_on_delete(sender, instance, **kwargs):
     """Free disk space when content or a logo record is deleted."""
     if sender is Asset:
@@ -718,3 +717,15 @@ def _remove_files_on_delete(sender, instance, **kwargs):
         _delete_file(instance.extra_logo)
     elif sender is User:
         _delete_file(instance.photo)
+
+
+# The signal is connected by hand rather than with the decorator, because the
+# decorator form replaces the function with the return value of ``connect()``,
+# which is None — leaving the function itself referenced only by the signal's
+# weak reference. It is then collected, the weak reference dies, and the
+# handler quietly stops running: uploaded files are no longer taken off the
+# disk when a person, a logo or a piece of content is deleted.
+#
+# ``weak=False`` makes the signal hold the function strongly, so it stays for
+# as long as the app does.
+models.signals.post_delete.connect(_remove_files_on_delete, weak=False)
