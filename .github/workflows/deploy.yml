@@ -260,6 +260,16 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
+      # The code is copied over with rsync. Everything the server owns for
+      # itself is left out: the .env file, the database, the uploaded media,
+      # the logs and the backups. The stand-in certificate is left out too —
+      # it is made on the server rather than kept in the repository, so
+      # leaving it alone spares it being deleted and made again every time.
+      #
+      # There are no comments inside the command. A comment cannot go there:
+      # the command is continued with a backslash, so a "#" is not the start
+      # of a shell comment but another argument, and rsync refuses to run
+      # when it is given one.
       - name: Sync the code to the server
         run: |
           rsync -avz --delete \
@@ -279,9 +289,6 @@ jobs:
             --exclude '*.log' \
             --exclude '__pycache__/' \
             --exclude '.DS_Store' \
-            # The stand-in certificate is made on the server, not in the
-            # repository, so it is left where it is rather than deleted and
-            # made again on every deploy.
             --exclude 'deploy/certs/' \
             ./ "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}"
 
