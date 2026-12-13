@@ -855,6 +855,21 @@ hand-edit those additions** — re-running certbot regenerates them.
 > The stand-in the deploy script makes lives in `/etc/nginx/ssl/`, not in
 > certbot's directory, so it does not get in the way.
 
+> **The certificate may be in a directory called `noticeboard.cc.cd-0001`.**
+> certbot numbers a certificate when the name it would normally use is
+> already taken — by the stand-in, or by a certificate from an earlier
+> attempt. The number is not a version: the certificate in
+> `noticeboard.cc.cd-0001` is the only one, and it renews in place.
+
+> **After certbot has run, the deploy script never touches the nginx file
+> again.** certbot marks what it has touched with `# managed by Certbot`,
+> and that marker is how the deploy script knows the file is certbot's.
+> Copying the app's own copy over it would take the real certificate off the
+> origin and put the stand-in back, so the deploy script leaves it alone.
+> This means a change to `deploy/nginx.conf` no longer reaches the server
+> once certbot has run — the change has to be made in certbot's file, or the
+> certificate has to be issued again.
+
 certbot also installs a timer that renews the certificate twice a day. Check it:
 
 ```bash
