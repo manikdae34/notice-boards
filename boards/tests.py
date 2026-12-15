@@ -3024,6 +3024,18 @@ class SignInPageTests(MediaRootMixin, TestCase):
         self.assertContains(resp, 'aria-controls="lang-menu-list"')
         self.assertContains(resp, "boards/js/auth.js")
 
+    def test_the_theme_button_is_on_every_auth_page(self):
+        """Light, dark or the device's setting, beside the globe. It is
+        hidden until the script can work it, and is saved under the name the
+        app's own switch uses, so the choice is shared."""
+        for name in ("login", "register", "password_reset", "activate", "activation_sent"):
+            with self.subTest(page=name):
+                self.assertContains(self.client.get(reverse(name)), "data-auth-theme hidden")
+        js = (Path(settings.BASE_DIR) / "boards/static/boards/js/auth.js").read_text()
+        self.assertIn('localStorage.setItem("nb-theme", next)', js)
+        page = self.client.get(reverse("login"), headers={"accept-language": "bn"})
+        self.assertContains(page, 'theme: "থিম"')
+
 
 class AuthCanvasTests(MediaRootMixin, TestCase):
     """The dark canvas beside the auth forms.

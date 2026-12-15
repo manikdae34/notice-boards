@@ -119,6 +119,15 @@
   button usually looks.
   {% endcomment %}
   <div class="lang-menu">
+    {% comment %}
+    Light, dark, or the device's own setting. One button steps through the
+    three, the same choice as the switch inside the app, and the choice is
+    shared with it. The script shows the button: without it, the page keeps
+    whatever was chosen before.
+    {% endcomment %}
+    <button class="lang-menu-button" type="button" data-auth-theme hidden>
+      <svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>
+    </button>
     <button class="lang-menu-button" type="button" data-lang-toggle aria-expanded="false"
             aria-controls="lang-menu-list" aria-label="{% translate 'Language' %}" title="{% translate 'Language' %}">
       {% icon "globe" %}
@@ -150,7 +159,11 @@
     fair: "{% translate 'Fair' %}",
     strong: "{% translate 'Strong' %}",
     match: "{% translate 'The two passwords match.' %}",
-    noMatch: "{% translate 'The two passwords do not match yet.' %}"
+    noMatch: "{% translate 'The two passwords do not match yet.' %}",
+    theme: "{% translate 'Theme' %}",
+    light: "{% translate 'Light' %}",
+    dark: "{% translate 'Dark' %}",
+    system: "{% translate 'System' %}"
   };
 </script>
 <script src="{% static 'boards/js/auth.js' %}"></script>

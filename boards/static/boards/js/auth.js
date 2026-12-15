@@ -11,6 +11,39 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const T = window.NB_AUTH_I18N || {};
 
+  /* ---------- light, dark, or follow the device ---------- */
+  // The head script set the theme before the first paint. This button steps
+  // through the three choices and saves the one picked under the same name
+  // the app uses, so the choice carries over to the app and back.
+  const themeButton = $("[data-auth-theme]");
+  if (themeButton) {
+    const THEMES = ["light", "dark", "system"];
+    const ICON_FOR = { light: "sun", dark: "moon", system: "laptop" };
+    const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const saved = () => {
+      let pref = null;
+      try { pref = localStorage.getItem("nb-theme"); } catch (err) { /* private mode */ }
+      return THEMES.includes(pref) ? pref : "system";
+    };
+    const apply = (pref) => {
+      const dark = pref === "dark" || (pref === "system" && darkQuery.matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      const label = `${T.theme || "Theme"}: ${T[pref] || pref}`;
+      themeButton.setAttribute("aria-label", label);
+      themeButton.setAttribute("title", label);
+      $("use", themeButton).setAttribute("href", `#i-${ICON_FOR[pref]}`);
+    };
+    themeButton.addEventListener("click", () => {
+      const next = THEMES[(THEMES.indexOf(saved()) + 1) % THEMES.length];
+      try { localStorage.setItem("nb-theme", next); } catch (err) { /* private mode */ }
+      apply(next);
+    });
+    darkQuery.addEventListener("change", () => { if (saved() === "system") apply("system"); });
+    window.addEventListener("storage", (e) => { if (e.key === "nb-theme") apply(saved()); });
+    apply(saved());
+    themeButton.hidden = false;
+  }
+
   /* ---------- show / hide password ---------- */
   $$("[data-pw-toggle]").forEach((button) => {
     const input = document.getElementById(button.dataset.pwToggle);
