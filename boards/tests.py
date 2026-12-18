@@ -10,9 +10,10 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.test.client import MULTIPART_CONTENT
 from django.urls import reverse
 from django.utils import timezone
@@ -4987,3 +4988,361 @@ class MigrationOrderTests(MediaRootMixin, TestCase):
             settings.MIGRATION_MODULES["socialaccount"],
             "boards.allauth_migrations.socialaccount")
 
+
+
+class ScreenAddressTests(MediaRootMixin, TestCase):
+    """Custom display-screen addresses and the link shown around the app."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = get_user_model().objects.create_user("screen-admin", password="pw-admin-12345")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+        self.editor = get_user_model().objects.create_user("screen-editor", password="pw-editor-12345")
+        Membership.objects.create(user=self.editor, organization=self.org, role="editor")
+        self.other_org = Organization.objects.create(name="Org B")
+        self.other_admin = get_user_model().objects.create_user("other-screen-admin", password="pw-other-12345")
+        Membership.objects.create(user=self.other_admin, organization=self.other_org, role="admin")
+        self.board = Board.objects.create(organization=self.org, name="Lobby", layout="full")
+        self.client.force_login(self.admin)
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def _board_post(self, **extra):
+        data = {"name": "Lobby", "layout": "full", "orientation": "landscape", "ticker_speed": 80,
+                "clock_locale": "en-GB", "is_active": "on"}
+        data.update(extra)
+        return self.client.post(reverse("board_edit", args=[self.board.pk]), data)
+
+    def test_slug_saved_and_used_for_links_and_data(self):
+        resp = self._board_post(screen_slug="Lobby-TV")
+        self.assertEqual(resp.status_code, 302)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "lobby-tv")
+        self.assertEqual(self.board.get_display_url(), reverse("display_slug", args=["lobby-tv"]))
+        self.assertEqual(self.board.get_display_data_url(), reverse("display_data_slug", args=["lobby-tv"]))
+
+        anon = Client()
+        page = anon.get(reverse("display_slug", args=["lobby-tv"]))
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(reverse("display_data_slug", args=["lobby-tv"]),
+                      page.content.decode().replace("\\u002D", "-"))
+        data = anon.get(reverse("display_data_slug", args=["lobby-tv"]))
+        self.assertEqual(data.status_code, 200)
+        self.assertIn("version", data.json())
+
+        # The private UUID link keeps working for a screen already set up on it.
+        self.assertEqual(anon.get(reverse("display", args=[self.board.token])).status_code, 200)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+
+        self.assertContains(self.client.get(reverse("board_list")), "/display/lobby-tv/")
+        self.assertContains(self.client.get(reverse("board_edit", args=[self.board.pk])), "/display/lobby-tv/")
+
+    def test_legacy_page_polls_legacy_data_even_when_slug_is_set(self):
+        self._board_post(screen_slug="lobby-tv")
+        anon = Client()
+        legacy = anon.get(reverse("display", args=[self.board.token])).content.decode().replace("\\u002D", "-")
+        self.assertIn(f"/display/{self.board.token}/data/", legacy)
+        self.assertNotIn("/display/lobby-tv/data/", legacy)
+        slug_page = anon.get(reverse("display_slug", args=["lobby-tv"])).content.decode().replace("\\u002D", "-")
+        self.assertIn("/display/lobby-tv/data/", slug_page)
+
+    def test_slug_validation_and_global_uniqueness(self):
+        bad_values = ["ab", "Bad_Slug", "bad--slug", "-bad", "bad-", "12345", "data",
+                      "123e4567-e89b-12d3-a456-426614174000"]
+        for value in bad_values:
+            with self.subTest(value=value):
+                resp = self._board_post(screen_slug=value)
+                self.assertEqual(resp.status_code, 200)
+                self.board.refresh_from_db()
+                self.assertEqual(self.board.screen_slug, "")
+
+        other = Board.objects.create(organization=self.other_org, name="Other", layout="full", screen_slug="shared")
+        resp = self._board_post(screen_slug="Shared")
+        self.assertEqual(resp.status_code, 200)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "")
+        self.assertEqual(Board.objects.get(pk=other.pk).screen_slug, "shared")
+
+        # Editing the board while keeping its own address is fine.
+        self.assertEqual(self._board_post(screen_slug="lobby-tv").status_code, 302)
+        self.assertEqual(self._board_post(screen_slug="lobby-tv").status_code, 302)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "lobby-tv")
+
+    def test_changing_and_clearing_slug(self):
+        self._board_post(screen_slug="lobby-tv")
+        self.assertEqual(self._board_post(screen_slug="reception").status_code, 302)
+        anon = Client()
+        self.assertEqual(anon.get(reverse("display_slug", args=["lobby-tv"])).status_code, 404)
+        self.assertEqual(anon.get(reverse("display_slug", args=["reception"])).status_code, 200)
+
+        self.assertEqual(self._board_post(screen_slug="").status_code, 302)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "")
+        self.assertEqual(anon.get(reverse("display_slug", args=["reception"])).status_code, 404)
+        self.assertEqual(anon.get(reverse("display", args=[self.board.token])).status_code, 200)
+
+    def test_older_form_without_slug_keeps_it(self):
+        Board.objects.filter(pk=self.board.pk).update(screen_slug="lobby-tv")
+        self.assertEqual(self._board_post().status_code, 302)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "lobby-tv")
+
+    def test_editor_cannot_change_slug_or_password(self):
+        self.client.force_login(self.editor)
+        page = self.client.get(reverse("board_edit", args=[self.board.pk]))
+        self.assertNotContains(page, 'name="screen_slug"')
+        self.assertNotContains(page, 'id="screen-access"')
+        self.assertNotContains(page, 'name="password1"')
+        resp = self._board_post(screen_slug="taken-over")
+        self.assertEqual(resp.status_code, 302)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "")
+        resp = self.client.post(reverse("board_screen_password", args=[self.board.pk]), {
+            "action": "set", "password1": "Lobby-Tv-Pass-4821", "password2": "Lobby-Tv-Pass-4821"})
+        self.assertEqual(resp.status_code, 403)
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.has_screen_password)
+
+    def test_cross_org_admin_cannot_manage_screen_access(self):
+        self.client.force_login(self.other_admin)
+        self.assertEqual(self._board_post(screen_slug="hijack").status_code, 404)
+        resp = self.client.post(reverse("board_screen_password", args=[self.board.pk]), {
+            "action": "set", "password1": "Lobby-Tv-Pass-4821", "password2": "Lobby-Tv-Pass-4821"})
+        self.assertEqual(resp.status_code, 404)
+        self.board.refresh_from_db()
+        self.assertEqual(self.board.screen_slug, "")
+        self.assertFalse(self.board.has_screen_password)
+
+    def test_duplicate_board_does_not_copy_slug_or_password(self):
+        self._board_post(screen_slug="lobby-tv")
+        self.client.post(reverse("board_screen_password", args=[self.board.pk]), {
+            "action": "set", "password1": "Lobby-Tv-Pass-4821", "password2": "Lobby-Tv-Pass-4821"})
+        self.board.refresh_from_db()
+        old_version = self.board.screen_password_version
+        resp = self.client.post(reverse("board_duplicate", args=[self.board.pk]))
+        self.assertEqual(resp.status_code, 302)
+        copy = Board.objects.exclude(pk=self.board.pk).get()
+        self.assertEqual(copy.screen_slug, "")
+        self.assertEqual(copy.screen_password_hash, "")
+        self.assertIsNone(copy.screen_password_set_at)
+        self.assertNotEqual(copy.screen_password_version, old_version)
+        self.assertNotEqual(copy.token, self.board.token)
+        self.assertTrue(self.board.has_screen_password)
+
+
+class ScreenPasswordTests(MediaRootMixin, TestCase):
+    """Password protection for display screens."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.org = Organization.objects.create(name="Org A")
+        self.admin = get_user_model().objects.create_user("pw-admin", password="pw-admin-12345")
+        Membership.objects.create(user=self.admin, organization=self.org, role="admin")
+        self.editor = get_user_model().objects.create_user("pw-editor", password="pw-editor-12345")
+        Membership.objects.create(user=self.editor, organization=self.org, role="editor")
+        self.other_org = Organization.objects.create(name="Org B")
+        self.other_admin = get_user_model().objects.create_user("pw-other-admin", password="pw-other-12345")
+        Membership.objects.create(user=self.other_admin, organization=self.other_org, role="admin")
+        self.board = Board.objects.create(organization=self.org, name="Lobby", layout="full")
+        self.client.force_login(self.admin)
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
+
+    def _set_password(self, password="Lobby-Tv-Pass-4821", board=None):
+        board = board or self.board
+        return self.client.post(reverse("board_screen_password", args=[board.pk]), {
+            "action": "set", "password1": password, "password2": password})
+
+    def _unlock(self, client, password="Lobby-Tv-Pass-4821", slug=False):
+        url = (reverse("display_slug", args=[self.board.screen_slug]) if slug
+               else reverse("display", args=[self.board.token]))
+        return client.post(url, {"password": password})
+
+    def test_set_password_is_hashed_and_rotates_version(self):
+        before_version = self.board.screen_password_version
+        resp = self._set_password()
+        self.assertEqual(resp.status_code, 302)
+        self.board.refresh_from_db()
+        self.assertTrue(self.board.has_screen_password)
+        self.assertNotEqual(self.board.screen_password_hash, "Lobby-Tv-Pass-4821")
+        self.assertNotIn("Lobby-Tv-Pass-4821", self.board.screen_password_hash)
+        self.assertTrue(self.board.check_screen_password("Lobby-Tv-Pass-4821"))
+        self.assertFalse(self.board.check_screen_password("wrong-password"))
+        self.assertNotEqual(self.board.screen_password_version, before_version)
+        self.assertIsNotNone(self.board.screen_password_set_at)
+        page = self.client.get(reverse("board_edit", args=[self.board.pk]))
+        self.assertContains(page, 'id="screen-access"')
+        self.assertContains(page, "Password on")
+        self.assertContains(self.client.get(reverse("board_list")), "Password on")
+
+    def test_weak_and_mismatched_passwords_are_rejected(self):
+        self._set_password("short")
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.has_screen_password)
+        resp = self.client.post(reverse("board_screen_password", args=[self.board.pk]), {
+            "action": "set", "password1": "Lobby-Tv-Pass-4821", "password2": "Different-Pass-4821"})
+        self.assertEqual(resp.status_code, 302)
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.has_screen_password)
+
+    def test_remove_password_rotates_version_and_opens_screen(self):
+        self._set_password()
+        self.board.refresh_from_db()
+        old_version = self.board.screen_password_version
+        anon = Client()
+        self._unlock(anon)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+        resp = self.client.post(reverse("board_screen_password", args=[self.board.pk]), {"action": "remove"})
+        self.assertEqual(resp.status_code, 302)
+        self.board.refresh_from_db()
+        self.assertFalse(self.board.has_screen_password)
+        self.assertEqual(self.board.screen_password_hash, "")
+        self.assertIsNone(self.board.screen_password_set_at)
+        self.assertNotEqual(self.board.screen_password_version, old_version)
+        fresh = Client()
+        self.assertEqual(fresh.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+
+    def test_locked_screen_page_and_data_endpoint(self):
+        self._set_password()
+        anon = Client()
+        page = anon.get(reverse("display", args=[self.board.token]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "This screen is locked")
+        self.assertContains(page, self.board.name)
+        self.assertNotContains(page, "NB_DISPLAY")
+        data = anon.get(reverse("display_data", args=[self.board.token]))
+        self.assertEqual(data.status_code, 401)
+        self.assertEqual(data.json(), {"locked": True})
+        self.board.refresh_from_db()
+        self.assertIsNone(self.board.last_seen)
+
+        wrong = anon.post(reverse("display", args=[self.board.token]), {"password": "definitely-wrong"})
+        self.assertEqual(wrong.status_code, 200)
+        self.assertContains(wrong, "That password is not right")
+        self.assertNotIn(f"nb_screen_{self.board.pk}", wrong.cookies)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 401)
+
+    def test_correct_password_sets_cookie_and_unlocks(self):
+        self._set_password()
+        anon = Client()
+        resp = self._unlock(anon)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, reverse("display", args=[self.board.token]))
+        name = f"nb_screen_{self.board.pk}"
+        self.assertIn(name, resp.cookies)
+        cookie = resp.cookies[name]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertEqual(int(cookie["max-age"]), settings.NOTICEBOARD_SCREEN_UNLOCK_SECONDS)
+        page = anon.get(reverse("display", args=[self.board.token]))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "NB_DISPLAY")
+        data = anon.get(reverse("display_data", args=[self.board.token]))
+        self.assertEqual(data.status_code, 200)
+        self.assertIn("version", data.json())
+        self.board.refresh_from_db()
+        self.assertIsNotNone(self.board.last_seen)
+
+    def test_cookie_is_per_board_and_revoked_on_password_change(self):
+        self._set_password()
+        other = Board.objects.create(organization=self.org, name="Second", layout="full")
+        self._set_password("Other-Tv-Pass-9876", board=other)
+        anon = Client()
+        self._unlock(anon)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+        self.assertEqual(anon.get(reverse("display_data", args=[other.token])).status_code, 401)
+
+        self._set_password("New-Lobby-Pass-5555")
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 401)
+        self.assertEqual(anon.get(reverse("display", args=[self.board.token])).status_code, 200)
+        self.assertContains(anon.get(reverse("display", args=[self.board.token])), "This screen is locked")
+        self.assertEqual(self._unlock(anon, "New-Lobby-Pass-5555").status_code, 302)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+
+    def test_tampered_cookie_is_rejected(self):
+        self._set_password()
+        anon = Client()
+        self._unlock(anon)
+        anon.cookies[f"nb_screen_{self.board.pk}"] = "not-a-valid-signed-value"
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 401)
+
+    def test_cookie_works_for_both_slug_and_token_link(self):
+        self._set_password()
+        self.client.post(reverse("board_edit", args=[self.board.pk]), {
+            "name": "Lobby", "layout": "full", "orientation": "landscape", "ticker_speed": 80,
+            "clock_locale": "en-GB", "is_active": "on", "screen_slug": "lobby-tv"})
+        anon = Client()
+        slug = reverse("display_slug", args=["lobby-tv"])
+        self.assertContains(anon.get(slug), "This screen is locked")
+        self.assertEqual(anon.post(slug, {"password": "Lobby-Tv-Pass-4821"}).status_code, 302)
+        self.assertEqual(anon.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+        self.assertEqual(anon.get(reverse("display_data_slug", args=["lobby-tv"])).status_code, 200)
+
+    def test_signed_in_members_bypass_but_other_org_does_not(self):
+        self._set_password()
+        # The admin is already signed in on self.client.
+        self.assertContains(self.client.get(reverse("display", args=[self.board.token])), "NB_DISPLAY")
+        self.assertEqual(self.client.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+        # Preview by a signed-in member does not count as a screen heartbeat.
+        self.board.refresh_from_db()
+        self.board.last_seen = None
+        self.board.save(update_fields=["last_seen"])
+        self.assertEqual(self.client.get(reverse("display_data", args=[self.board.token]), {"preview": 1}).status_code, 200)
+        self.board.refresh_from_db()
+        self.assertIsNone(self.board.last_seen)
+
+        self.client.force_login(self.editor)
+        self.assertEqual(self.client.get(reverse("display_data", args=[self.board.token])).status_code, 200)
+
+        self.client.force_login(self.other_admin)
+        page = self.client.get(reverse("display", args=[self.board.token]))
+        self.assertContains(page, "This screen is locked")
+        self.assertEqual(self.client.get(reverse("display_data", args=[self.board.token])).status_code, 401)
+
+        anon = Client()
+        preview = anon.get(reverse("display_data", args=[self.board.token]), {"preview": 1})
+        self.assertEqual(preview.status_code, 401)
+
+    @override_settings(NOTICEBOARD_SCREEN_MAX_ATTEMPTS=2, NOTICEBOARD_SCREEN_BOARD_MAX_ATTEMPTS=100)
+    def test_wrong_passwords_are_throttled(self):
+        self._set_password()
+        anon = Client()
+        for _ in range(2):
+            resp = anon.post(reverse("display", args=[self.board.token]), {"password": "wrong-pass"})
+            self.assertEqual(resp.status_code, 200)
+        blocked = anon.post(reverse("display", args=[self.board.token]), {"password": "Lobby-Tv-Pass-4821"})
+        self.assertEqual(blocked.status_code, 200)
+        self.assertContains(blocked, "Too many wrong attempts")
+        self.assertNotIn(f"nb_screen_{self.board.pk}", blocked.cookies)
+        cache.clear()
+        ok = anon.post(reverse("display", args=[self.board.token]), {"password": "Lobby-Tv-Pass-4821"})
+        self.assertEqual(ok.status_code, 302)
+
+    @override_settings(NOTICEBOARD_ALERT_EMAIL_ASYNC=False)
+    def test_locked_data_request_has_no_heartbeat_or_alert_side_effects(self):
+        self.org.alert_email_enabled = True
+        self.org.alert_email_to = self.org.AlertEmailTo.ADMINS
+        self.org.save()
+        self.admin.email = "boss@example.com"
+        self.admin.save(update_fields=["email"])
+        self.board.alert_active = True
+        self.board.alert_text = "Fire drill"
+        self.board.alert_starts_at = self.board.alert_ends_at = None
+        self.board.alert_notified_at = None
+        self.board.save()
+        self._set_password()
+        anon = Client()
+        resp = anon.get(reverse("display_data", args=[self.board.token]))
+        self.assertEqual(resp.status_code, 401)
+        self.board.refresh_from_db()
+        self.assertIsNone(self.board.last_seen)
+        self.assertIsNone(self.board.alert_notified_at)
+        self.assertEqual(mail.outbox, [])

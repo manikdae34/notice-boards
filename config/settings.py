@@ -377,6 +377,12 @@ NOTICEBOARD_MAX_UPLOAD_MB = env_int("NOTICEBOARD_MAX_UPLOAD_MB", 200)
 NOTICEBOARD_ONLINE_WINDOW = 90
 # How often display screens poll for changes, in seconds.
 NOTICEBOARD_POLL_SECONDS = env_int("NOTICEBOARD_POLL_SECONDS", 15)
+# How long a browser remembers that it unlocked a protected screen (default 30 days).
+NOTICEBOARD_SCREEN_UNLOCK_SECONDS = env_int("NOTICEBOARD_SCREEN_UNLOCK_SECONDS", 30 * 24 * 3600)
+# Wrong screen passwords allowed within the window, per visitor and per board.
+NOTICEBOARD_SCREEN_MAX_ATTEMPTS = env_int("NOTICEBOARD_SCREEN_MAX_ATTEMPTS", 5)
+NOTICEBOARD_SCREEN_BOARD_MAX_ATTEMPTS = env_int("NOTICEBOARD_SCREEN_BOARD_MAX_ATTEMPTS", 25)
+NOTICEBOARD_SCREEN_ATTEMPT_WINDOW = env_int("NOTICEBOARD_SCREEN_ATTEMPT_WINDOW", 300)
 # Public address of this site, e.g. https://notice.example.gov.bd. Used for
 # links in alert emails sent outside a web request (the cron command).
 NOTICEBOARD_SITE_URL = env("NOTICEBOARD_SITE_URL", "").rstrip("/")

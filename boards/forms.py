@@ -16,7 +16,8 @@ from .auth import users_with_email
 from .layouts import zone_count
 from .notifications import send_activation_email
 from . import sms
-from .models import Asset, Board, Membership, Organization, Playlist, PlaylistItem, Profile, RegistrationRequest
+from .models import (Asset, Board, Membership, Organization, Playlist, PlaylistItem, Profile, RegistrationRequest,
+                     validate_screen_slug)
 
 logger = logging.getLogger(__name__)
 
@@ -241,6 +242,61 @@ PlaylistItemFormSet = forms.inlineformset_factory(
     Playlist, PlaylistItem, form=PlaylistItemForm, extra=0, can_delete=True)
 
 
+class ScreenPasswordForm(forms.Form):
+    """Set or change the password that opens one display screen.
+
+    The screen password is shared by everyone who needs to open the TV, so it
+    is checked against Django's normal password rules rather than a user
+    account. The inputs carry ``form="screen-password-form"`` because they sit
+    inside the board's main form on the page while belonging to a separate
+    POST form, since HTML forms cannot be nested.
+    """
+
+    password1 = forms.CharField(
+        label=_("New password"),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password",
+            "form": "screen-password-form",
+        }),
+        help_text=_("At least 8 characters. Everyone who opens the screen will use this password."),
+    )
+    password2 = forms.CharField(
+        label=_("Repeat password"),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password",
+            "form": "screen-password-form",
+        }),
+    )
+
+    def clean_password1(self):
+        password = self.cleaned_data["password1"]
+        try:
+            password_validation.validate_password(password)
+        except forms.ValidationError as exc:
+            raise forms.ValidationError(exc.messages)
+        return password
+
+    def clean(self):
+        data = super().clean()
+        first, second = data.get("password1"), data.get("password2")
+        if first and second and first != second:
+            self.add_error("password2", _("The two passwords do not match."))
+        return data
+
+
+class ScreenUnlockForm(forms.Form):
+    """The password typed on a locked screen."""
+
+    password = forms.CharField(
+        label=_("Screen password"), max_length=128,
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "current-password",
+            "autofocus": True,
+            "inputmode": "text",
+        }),
+    )
+
+
 class BoardForm(forms.ModelForm):
     """Board settings. Editors get a reduced form: what plays, headline, ticker and alert."""
 
@@ -248,10 +304,20 @@ class BoardForm(forms.ModelForm):
                      "alert_active", "alert_text", "alert_starts_at", "alert_ends_at",
                      "alert_sound", "alert_sound_repeat", "alert_volume"}
 
+    # Declared rather than generated from the model so the address can be
+    # tidied (lowercase, no stray spaces) before its validators run.
+    screen_slug = forms.CharField(
+        label=_("Custom screen address"), required=False, max_length=60,
+        widget=forms.TextInput(attrs={"placeholder": "lobby-tv", "autocomplete": "off",
+                                      "autocapitalize": "none", "spellcheck": "false"}),
+        help_text=_("Optional. Lowercase letters, numbers and single hyphens, for example lobby-tv. "
+                    "Leave empty to keep the private default link."),
+    )
+
     class Meta:
         model = Board
         fields = [
-            "name", "location", "layout", "orientation", "is_active",
+            "name", "location", "screen_slug", "layout", "orientation", "is_active",
             "show_header", "title", "show_clock", "show_date", "clock_locale",
             "screen_theme", "dark_from", "dark_until",
             "show_headline", "headline",
@@ -297,6 +363,24 @@ class BoardForm(forms.ModelForm):
     def _keep_current(self, name):
         value = self.cleaned_data.get(name)
         return value if value not in (None, "") else getattr(self.instance, name)
+
+    def clean_screen_slug(self):
+        if "screen_slug" not in self.data:
+            # An older form or API client did not send the field: keep the address.
+            return self.instance.screen_slug or ""
+        value = (self.cleaned_data.get("screen_slug") or "").strip().lower()
+        if not value:
+            return ""
+        try:
+            validate_screen_slug(value)
+        except forms.ValidationError as exc:
+            raise forms.ValidationError(exc.messages)
+        taken = Board.objects.filter(screen_slug=value)
+        if self.instance.pk:
+            taken = taken.exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise forms.ValidationError(_("That screen address is already taken. Choose another one."))
+        return value
 
     def clean_screen_theme(self):
         return self._keep_current("screen_theme")

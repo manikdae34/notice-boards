@@ -25,6 +25,16 @@
           {% include "boards/_field.html" with field=form.name %}
           {% include "boards/_field.html" with field=form.location %}
         </div>
+        <div class="field screen-url-field{% if form.screen_slug.errors %} has-error{% endif %}">
+          <label for="{{ form.screen_slug.id_for_label }}">{{ form.screen_slug.label|capfirst }}</label>
+          <div class="screen-url-input">
+            <span class="screen-url-prefix">/display/</span>
+            {{ form.screen_slug }}
+            <span class="screen-url-suffix">/</span>
+          </div>
+          {% if form.screen_slug.help_text %}<span class="help">{{ form.screen_slug.help_text }}</span>{% endif %}
+          {{ form.screen_slug.errors }}
+        </div>
         <div class="form-row">
           {% include "boards/_field.html" with field=form.orientation %}
           <div class="field" style="justify-content:flex-end">{% translate "Show content on this screen" as hint %}{% include "boards/_switch.html" with field=form.is_active hint=hint %}</div>
@@ -97,6 +107,46 @@
         </div>
       </div>
     </section>
+
+    {% if board.pk %}
+    <section class="card" id="screen-access">
+      <div class="card-head">
+        <div><h2>{% icon "lock" "sm" %} {% translate "Screen access" %}</h2>
+          <p>{% translate "Protect this screen with a password. The link and the password are managed here; signed-in members of your organization can still open and preview it." %}</p></div>
+        {% if board.has_screen_password %}<span class="badge badge-warning">{% icon "lock" "sm" %} {% translate "Password on" %}</span>
+        {% else %}<span class="badge">{% translate "Open link" %}</span>{% endif %}
+      </div>
+      <div class="card-body">
+        {% if board.has_screen_password %}
+        <div class="locked-note" style="margin-bottom:16px">
+          {% icon "lock" "sm" %}
+          <div>{% translate "This screen asks for its password before showing any notices." %}
+            {% if board.screen_password_set_at %}<span class="help" style="display:block">{% blocktranslate with t=board.screen_password_set_at|date:"j M Y, H:i" %}Last changed {{ t }}.{% endblocktranslate %}</span>{% endif %}
+            <span class="help" style="display:block">{% translate "Changing the password locks out every screen already unlocked. Each TV will ask for the new password on its next check." %}</span>
+          </div>
+        </div>
+        <h3 style="margin-bottom:10px">{% translate "Change password" %}</h3>
+        <div class="form-row">
+          {% include "boards/_field.html" with field=screen_password_form.password1 %}
+          {% include "boards/_field.html" with field=screen_password_form.password2 %}
+        </div>
+        <div class="form-actions" style="border-top:0;padding-top:0;margin-top:6px;justify-content:flex-start">
+          <button class="btn" type="submit" form="screen-password-form">{% icon "check" "sm" %} {% translate "Change password" %}</button>
+          <button class="btn btn-danger" type="submit" form="screen-password-remove-form">{% icon "trash" "sm" %} {% translate "Remove password" %}</button>
+        </div>
+        {% else %}
+        <p class="small muted" style="margin-top:0">{% translate "Anyone with the link can view this screen right now. Add a password to ask for it first." %}</p>
+        <div class="form-row">
+          {% include "boards/_field.html" with field=screen_password_form.password1 %}
+          {% include "boards/_field.html" with field=screen_password_form.password2 %}
+        </div>
+        <div class="form-actions" style="border-top:0;padding-top:0;margin-top:6px;justify-content:flex-start">
+          <button class="btn btn-primary" type="submit" form="screen-password-form">{% icon "lock" "sm" %} {% translate "Set password" %}</button>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
     {% endif %}
 
     <section class="card">
@@ -167,8 +217,8 @@
     </div>
     {% if board.pk %}
     <div class="card"><div class="card-body">
-      <h3 style="margin-bottom:6px">{% translate "Screen link" %}</h3>
-      <p class="small muted">{% translate "Open this on the screen's browser and press F11 for full screen. Keep it private: anyone with the link can view this board." %}</p>
+      <h3 style="margin-bottom:6px">{% translate "Screen link" %}{% if board.has_screen_password %} <span class="badge badge-warning">{% icon "lock" "sm" %} {% translate "Password on" %}</span>{% endif %}</h3>
+      <p class="small muted">{% if board.has_screen_password %}{% translate "Open this on the screen's browser and press F11 for full screen. The screen asks for its password on any device that is not already unlocked." %}{% else %}{% translate "Open this on the screen's browser and press F11 for full screen. Keep it private: anyone with the link can view this board." %}{% endif %}</p>
       <div class="copy-link"><code>{{ request.scheme }}://{{ request.get_host }}{{ board.get_display_url }}</code>
         <button class="btn btn-sm btn-ghost btn-icon" type="button" data-copy="{{ request.scheme }}://{{ request.get_host }}{{ board.get_display_url }}" title="{% translate 'Copy screen link' %}">{% icon "copy" "sm" %}</button></div>
     </div></div>
@@ -185,6 +235,8 @@
 </div>
 </form>
 {% if board.pk and not limited %}
+<form id="screen-password-form" method="post" action="{% url 'board_screen_password' board.pk %}">{% csrf_token %}<input type="hidden" name="action" value="set"></form>
+<form id="screen-password-remove-form" method="post" action="{% url 'board_screen_password' board.pk %}" data-confirm="{% translate 'Remove the screen password? Anyone with the link will be able to view this screen.' %}" data-confirm-button="{% translate 'Remove password' %}">{% csrf_token %}<input type="hidden" name="action" value="remove"></form>
 <form id="delete-form" method="post" action="{% url 'board_delete' board.pk %}" data-confirm="{% blocktranslate with name=board.name %}Delete the board “{{ name }}”? The screen showing it will go blank.{% endblocktranslate %}">{% csrf_token %}</form>
 {% endif %}
 {{ zone_counts|json_script:"zone-counts" }}

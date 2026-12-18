@@ -22,6 +22,7 @@ urlpatterns = [
     path("push/test/", views_push.test, name="push_test"),
     path("sw.js", views_push.service_worker, name="service_worker"),
     path("boards/<int:pk>/duplicate/", views.board_duplicate, name="board_duplicate"),
+    path("boards/<int:pk>/screen-password/", views.board_screen_password, name="board_screen_password"),
 
     path("notice-sets/", views.playlist_list, name="playlist_list"),
     path("notice-sets/new/", views.playlist_create, name="playlist_create"),
@@ -55,6 +56,11 @@ urlpatterns = [
     path("account/passkeys/", views_passkeys.passkey_add, name="passkey_add"),
     path("account/passkeys/<int:pk>/remove/", views_passkeys.passkey_remove, name="passkey_remove"),
 
+    # The token routes come first: Django's <slug:slug> converter would also
+# match a UUID, and the default link must keep working for screens already
+# set up in a building.
     path("display/<uuid:token>/", views.display, name="display"),
     path("display/<uuid:token>/data/", views.display_data, name="display_data"),
+    path("display/<slug:slug>/", views.display_slug, name="display_slug"),
+    path("display/<slug:slug>/data/", views.display_data_slug, name="display_data_slug"),
 ]

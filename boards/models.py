@@ -1,12 +1,15 @@
 import hashlib
 import json
 import os
+import re
 import uuid
 import datetime
 from datetime import timedelta
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q, Sum
@@ -18,6 +21,35 @@ from .avatars import colour_for, ring_for
 from .layouts import LAYOUT_CHOICES, zone_count
 
 hex_color = RegexValidator(r"^#[0-9a-fA-F]{6}$", _("Use a colour like #1f3a5f."))
+
+SCREEN_SLUG_MIN = 3
+SCREEN_SLUG_MAX = 60
+SCREEN_SLUG_RESERVED = {
+    "admin", "api", "data", "display", "edit", "login", "logout", "media",
+    "new", "preview", "settings", "static",
+}
+_SCREEN_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_UUID_SHAPE_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+
+
+def validate_screen_slug(value):
+    """A custom screen address: lowercase letters, digits and single hyphens."""
+    if not value:
+        return
+    if len(value) < SCREEN_SLUG_MIN:
+        raise ValidationError(
+            _("Use at least %(n)s characters for the screen address.") % {"n": SCREEN_SLUG_MIN})
+    if len(value) > SCREEN_SLUG_MAX:
+        raise ValidationError(
+            _("Keep the screen address to %(n)s characters or fewer.") % {"n": SCREEN_SLUG_MAX})
+    if not _SCREEN_SLUG_RE.match(value):
+        raise ValidationError(
+            _("Use lowercase letters, numbers and single hyphens only, with no hyphen at either end."))
+    if value in SCREEN_SLUG_RESERVED:
+        raise ValidationError(_("That screen address is reserved. Choose another one."))
+    if value.isdigit() or _UUID_SHAPE_RE.match(value):
+        raise ValidationError(_("That screen address is reserved. Choose another one."))
+
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"}
 VIDEO_EXTENSIONS = {".mp4", ".webm", ".ogg", ".mov"}
@@ -613,6 +645,14 @@ class Board(models.Model):
     name = models.CharField(_("name"), max_length=200)
     location = models.CharField(_("location"), max_length=200, blank=True)
     token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    screen_slug = models.SlugField(
+        _("custom screen address"), max_length=SCREEN_SLUG_MAX, blank=True, default="",
+        validators=[validate_screen_slug],
+        help_text=_("Optional. Use lowercase letters, numbers and hyphens, for example lobby-tv. "
+                    "Leave empty to keep the private default link."))
+    screen_password_hash = models.CharField(_("screen password hash"), max_length=256, blank=True, editable=False)
+    screen_password_version = models.UUIDField(default=uuid.uuid4, editable=False)
+    screen_password_set_at = models.DateTimeField(_("screen password changed"), null=True, blank=True, editable=False)
     layout = models.CharField(_("layout"), max_length=20, choices=LAYOUT_CHOICES, default="full")
     orientation = models.CharField(_("orientation"), max_length=10, choices=Orientation.choices,
                                    default=Orientation.LANDSCAPE)
@@ -681,6 +721,10 @@ class Board(models.Model):
         ordering = ["name"]
         verbose_name = _("notice board")
         verbose_name_plural = _("notice boards")
+        constraints = [
+            models.UniqueConstraint(fields=["screen_slug"], condition=~Q(screen_slug=""),
+                                    name="uniq_board_screen_slug"),
+        ]
 
     def __str__(self):
         return self.name
@@ -689,7 +733,35 @@ class Board(models.Model):
         return reverse("board_edit", args=[self.pk])
 
     def get_display_url(self):
+        """The public link people should use: the custom address when there is one."""
+        if self.screen_slug:
+            return reverse("display_slug", args=[self.screen_slug])
         return reverse("display", args=[self.token])
+
+    def get_display_data_url(self):
+        """The polling URL that goes with get_display_url(), for links and tests."""
+        if self.screen_slug:
+            return reverse("display_data_slug", args=[self.screen_slug])
+        return reverse("display_data", args=[self.token])
+
+    @property
+    def has_screen_password(self):
+        return bool(self.screen_password_hash)
+
+    def set_screen_password(self, raw_password):
+        """Keep only a slow hash, and make every screen that was unlocked ask again."""
+        self.screen_password_hash = make_password(raw_password)
+        self.screen_password_version = uuid.uuid4()
+        self.screen_password_set_at = timezone.now()
+
+    def clear_screen_password(self):
+        """Make the link public again, and revoke every screen that was unlocked."""
+        self.screen_password_hash = ""
+        self.screen_password_version = uuid.uuid4()
+        self.screen_password_set_at = None
+
+    def check_screen_password(self, raw_password):
+        return bool(self.screen_password_hash) and check_password(raw_password, self.screen_password_hash)
 
     @property
     def is_online(self):

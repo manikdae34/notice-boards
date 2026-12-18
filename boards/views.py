@@ -17,11 +17,11 @@ from django.utils.translation import gettext as _, ngettext
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from .forms import (BoardForm, FileAssetForm, OrganizationForm, PlaylistForm, PlaylistItemFormSet, TextAssetForm,
-                    UploadForm)
+from .forms import (BoardForm, FileAssetForm, OrganizationForm, PlaylistForm, PlaylistItemFormSet,
+                    ScreenPasswordForm, ScreenUnlockForm, TextAssetForm, UploadForm)
 from .layouts import LAYOUTS, grid_style, layouts_for_picker, zone_count, zone_names
 from .models import AlertEvent, Asset, Board, Playlist, PlaylistItem, Profile
-from . import notifications, push, sms
+from . import notifications, push, screen_access, sms
 from .services import build_display_payload
 from .tenancy import admin_required, org_required
 from .views_passkeys import passkeys_of
@@ -184,6 +184,7 @@ def _board_form_page(request, board):
     return render(request, "boards/board_form.html", {
         "form": form,
         "board": board,
+        "screen_password_form": ScreenPasswordForm(),
         "layouts": layouts_for_picker(),
         "zone_counts": {k: zone_count(k) for k in LAYOUTS},
         "has_playlists": request.org.playlists.exists(),
@@ -300,12 +301,43 @@ def board_duplicate(request, pk):
     copy.name = _("%(name)s (copy)") % {"name": source.name}
     copy.last_seen = None
     copy.last_seen_ip = None
+    # A copy gets its own address and its own access: it must never inherit
+    # the original's custom URL or screen password.
+    copy.screen_slug = ""
+    copy.screen_password_hash = ""
+    copy.screen_password_version = uuid.uuid4()
+    copy.screen_password_set_at = None
     copy.stop_alert()  # a copy should never come up already showing an emergency alert
     copy.save()
     for zone in zones:
         copy.zones.create(index=zone.index, playlist_id=zone.playlist_id)
     messages.success(request, _("Board duplicated. It has its own screen link."))
     return redirect("board_edit", copy.pk)
+
+
+@admin_required
+@require_POST
+def board_screen_password(request, pk):
+    """Set, change or remove the password that opens this screen."""
+    board = get_object_or_404(Board, pk=pk, organization=request.org)
+    if request.POST.get("action") == "remove":
+        board.clear_screen_password()
+        board.save(update_fields=["screen_password_hash", "screen_password_version",
+                                  "screen_password_set_at", "updated_at"])
+        messages.success(request, _("Screen password removed. Anyone with the link can view this screen again."))
+        return redirect("board_edit", board.pk)
+    form = ScreenPasswordForm(request.POST)
+    if form.is_valid():
+        board.set_screen_password(form.cleaned_data["password1"])
+        board.save(update_fields=["screen_password_hash", "screen_password_version",
+                                  "screen_password_set_at", "updated_at"])
+        messages.success(request, _("Screen password saved. Every screen already unlocked will ask for it "
+                                    "on its next check."))
+    else:
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+    return redirect("board_edit", board.pk)
 
 
 # ---------------------------------------------------------------- alert history
@@ -596,20 +628,57 @@ def alert_sms_test(request):
 
 # ---------------------------------------------------------------- public display
 
-@never_cache
-def display(request, token):
-    board = get_object_or_404(Board.objects.select_related("organization"), token=token)
+def _locked_page(request, board, error="", status=200):
+    """The small standalone page shown while a protected screen is locked."""
+    return render(request, "boards/display_locked.html", {
+        "board": board,
+        "error": error,
+        "remember_days": max(1, settings.NOTICEBOARD_SCREEN_UNLOCK_SECONDS // 86400),
+    }, status=status)
+
+
+def _unlock_screen(request, board):
+    ip = screen_access.client_ip(request)
+    if screen_access.attempts_exceeded(board, ip):
+        return _locked_page(request, board,
+                            _("Too many wrong attempts. Wait a few minutes and try again."))
+    form = ScreenUnlockForm(request.POST)
+    if form.is_valid() and board.check_screen_password(form.cleaned_data["password"]):
+        screen_access.clear_attempts(board, ip)
+        response = redirect(request.get_full_path())
+        return screen_access.set_unlock_cookie(response, request, board)
+    screen_access.record_failed_attempt(board, ip)
+    error = (_("That password is not right. Try again.") if form.is_valid()
+             else _("Enter the screen password."))
+    return _locked_page(request, board, error)
+
+
+def _display_page(request, board, by_slug):
+    if not board.has_screen_password or screen_access.is_unlocked(request, board):
+        if request.method == "POST":
+            return redirect(request.get_full_path())
+    elif request.method == "POST":
+        return _unlock_screen(request, board)
+    else:
+        return _locked_page(request, board)
+    # The page polls the endpoint that belongs to the address it was opened
+    # with. An older TV still using the private token link therefore keeps
+    # working even after a custom address is set or changed.
+    data_name = "display_data_slug" if by_slug else "display_data"
+    data_arg = board.screen_slug if by_slug else board.token
     return render(request, "boards/display.html", {
         "board": board,
-        "api_url": request.build_absolute_uri(f"/display/{token}/data/"),
+        "api_url": request.build_absolute_uri(reverse(data_name, args=[data_arg])),
         "preview": bool(request.GET.get("preview")),
         "poll_seconds": settings.NOTICEBOARD_POLL_SECONDS,
     })
 
 
-@never_cache
-def display_data(request, token):
-    board = get_object_or_404(Board.objects.select_related("organization"), token=token)
+def _display_data(request, board):
+    # A locked screen must not receive content, count as online, or trigger
+    # alert emails/texts/push notifications.
+    if not screen_access.is_unlocked(request, board):
+        return JsonResponse({"locked": True}, status=401)
     preview = bool(request.GET.get("preview"))
     if not preview:
         Board.objects.filter(pk=board.pk).update(last_seen=timezone.now(),
@@ -623,3 +692,27 @@ def display_data(request, token):
         return JsonResponse({"version": payload["version"], "unchanged": True,
                              "poll_seconds": payload["poll_seconds"], "server_time": payload["server_time"]})
     return JsonResponse(payload, json_dumps_params={"ensure_ascii": False})
+
+
+@never_cache
+def display(request, token):
+    board = get_object_or_404(Board.objects.select_related("organization"), token=token)
+    return _display_page(request, board, by_slug=False)
+
+
+@never_cache
+def display_slug(request, slug):
+    board = get_object_or_404(Board.objects.select_related("organization"), screen_slug=slug)
+    return _display_page(request, board, by_slug=True)
+
+
+@never_cache
+def display_data(request, token):
+    board = get_object_or_404(Board.objects.select_related("organization"), token=token)
+    return _display_data(request, board)
+
+
+@never_cache
+def display_data_slug(request, slug):
+    board = get_object_or_404(Board.objects.select_related("organization"), screen_slug=slug)
+    return _display_data(request, board)

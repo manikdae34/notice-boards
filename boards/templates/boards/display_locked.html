@@ -1,0 +1,53 @@
+{% load static i18n %}{% get_current_language as LANG %}<!DOCTYPE html>
+<html lang="{{ LANG }}" class="is-locked">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% translate "Screen locked" %} · {{ board.name }}</title>
+  <link rel="icon" href="{% static 'boards/img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="{% static 'boards/css/display.css' %}">
+</head>
+<body class="is-locked">
+  <main class="lock-wrap">
+    <form class="lock-card" method="post" novalidate>
+      {% csrf_token %}
+      <div class="lock-brand">
+        {% if board.organization.logo %}<img src="{{ board.organization.logo.url }}" alt="">{% endif %}
+        <div>
+          <strong>{{ board.organization.name }}</strong>
+          <span>{{ board.name }}</span>
+        </div>
+      </div>
+      <div class="lock-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"></circle></svg>
+      </div>
+      <h1>{% translate "This screen is locked" %}</h1>
+      <p class="lock-lede">{% blocktranslate with name=board.name %}Enter the screen password to show “{{ name }}”.{% endblocktranslate %}</p>
+      {% if error %}<div class="lock-error" role="alert">{{ error }}</div>{% endif %}
+      <label class="lock-label" for="id_password">{% translate "Screen password" %}</label>
+      <div class="lock-input">
+        <input type="password" name="password" id="id_password" autocomplete="current-password" autofocus required maxlength="128" placeholder="{% translate 'Password' %}">
+        <button type="button" class="lock-show" data-show="{% translate 'Show' %}" data-hide="{% translate 'Hide' %}" aria-label="{% translate 'Show password' %}">{% translate "Show" %}</button>
+      </div>
+      <button class="lock-submit" type="submit">{% translate "Unlock screen" %}</button>
+      <p class="lock-help">{% blocktranslate with days=remember_days %}This device will stay unlocked for {{ days }} days.{% endblocktranslate %} {% translate "Ask your administrator if you do not know the password." %}</p>
+    </form>
+  </main>
+  <script>
+    (function () {
+      var button = document.querySelector(".lock-show");
+      var input = document.getElementById("id_password");
+      if (!button || !input) return;
+      button.addEventListener("click", function () {
+        var show = input.type === "password";
+        input.type = show ? "text" : "password";
+        button.textContent = show ? button.dataset.hide : button.dataset.show;
+        button.setAttribute("aria-label", show ? button.dataset.hide : button.dataset.show);
+        input.focus();
+      });
+    })();
+  </script>
+</body>
+</html>

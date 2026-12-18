@@ -356,7 +356,9 @@
       const url = cfg.api + "?v=" + encodeURIComponent(version || "") + (cfg.preview ? "&preview=1" : "");
       const sentAt = Date.now();
       const res = await fetch(url, { cache: "no-store" });
-      if (res.status === 404) { location.reload(); return; }
+      // 401/403: the screen was locked (or its password changed) while open.
+      // Reload so the browser shows the password page. 404: the address is gone.
+      if (res.status === 401 || res.status === 403 || res.status === 404) { location.reload(); return; }
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       syncClock(data.server_time, sentAt);

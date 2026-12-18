@@ -9,6 +9,7 @@ Built for government offices and workplaces where a notice has to reach every sc
 ## Features
 
 - **Screens update themselves** — boards poll every 15 s and re-render only the parts that changed. The last good content is cached in the browser, so screens keep working through network drops and reboots.
+- **Custom screen addresses and passwords** — give a board a friendly link such as `/display/lobby-tv/` (the private UUID link keeps working too), and optionally protect it with a screen password. A locked screen asks once per device and remembers the device; changing the password locks every screen out again.
 - **Eight layouts, up to four zones each** — split a screen into zones and give every zone its own notice set. A layout is picked from a picture, not from guesswork.
 - **Live preview** — the board editor shows the saved version beside the form. You see what the screen will look like before you save.
 - **Content library** — drag-and-drop upload of images, video and text notices, with tags, per-organization storage quota, and a search that reads the text inside a notice.
@@ -29,7 +30,7 @@ Built for government offices and workplaces where a notice has to reach every sc
 
 ### The screen itself
 
-This is what a display shows. It needs no login — the link's token is the secret — so a TV or a cheap mini-PC needs nothing but a browser.
+This is what a display shows. It needs no login — the link's token is the secret unless you add a screen password — so a TV or a cheap mini-PC needs nothing but a browser.
 
 ![A board on a screen, showing a notice with the organization's branding, clock and date](docs/screenshots/display-screen.png)
 
@@ -394,6 +395,28 @@ Screens load `/display/<token>/` (no login, the token is the secret) and poll
 last good content is cached in the browser so screens keep working through
 network drops and reboots, and each poll doubles as a heartbeat for the
 online/offline status on the dashboard.
+
+A board can also have a **custom screen address** — an optional slug such as
+`lobby-tv`, which makes the link `/display/lobby-tv/` and
+`/display/lobby-tv/data/`. The private UUID link stays usable for a TV that
+was already set up with it; changing the custom address makes the old custom
+address stop working. Custom addresses are unique across all organizations.
+
+A board can be protected with a **screen password**, managed by an
+organization admin under the board's *Screen access* card. While it is set,
+both the display page and its data endpoint stay locked: the page shows a
+password prompt, and an unauthenticated poll gets `401` with no content,
+heartbeat or alert side effects. A correct password sets a signed, HttpOnly
+cookie for that board for 30 days (`NOTICEBOARD_SCREEN_UNLOCK_SECONDS`), so a
+TV does not ask every time it polls. Changing or removing the password
+invalidates every unlocked screen. Signed-in members of the board's
+organization can still open and preview their own boards without typing the
+screen password. Wrong attempts are rate-limited per visitor and per board
+(`NOTICEBOARD_SCREEN_MAX_ATTEMPTS`, `NOTICEBOARD_SCREEN_BOARD_MAX_ATTEMPTS`,
+`NOTICEBOARD_SCREEN_ATTEMPT_WINDOW`). The password is stored only as a slow
+Django password hash. Note that media files under `/media/` are still served
+directly by nginx, and a device that already fetched content may keep showing
+its offline cache until its next check.
 
 Each board has a **screen theme**: *Dark* (the default), *Light*, or
 *Automatic*. Automatic is light by day and dark between two times you pick,

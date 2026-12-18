@@ -19,9 +19,12 @@
     <div class="body">
       <div class="row-between">
         <h2><a href="{% url 'board_edit' b.pk %}" style="color:inherit">{{ b.name }}</a></h2>
-        {% if not b.is_active %}<span class="badge">{% translate "Off" %}</span>
-        {% elif b.is_online %}<span class="badge badge-success"><span class="dot on"></span> {% translate "Online" %}</span>
-        {% else %}<span class="badge"><span class="dot"></span> {% translate "Offline" %}</span>{% endif %}
+        <div class="board-badges">
+          {% if b.has_screen_password %}<span class="badge badge-warning" title="{% translate 'Screen password is on' %}">{% icon "lock" "sm" %} {% translate "Password on" %}</span>{% endif %}
+          {% if not b.is_active %}<span class="badge">{% translate "Off" %}</span>
+          {% elif b.is_online %}<span class="badge badge-success"><span class="dot on"></span> {% translate "Online" %}</span>
+          {% else %}<span class="badge"><span class="dot"></span> {% translate "Offline" %}</span>{% endif %}
+        </div>
       </div>
       <div class="small muted">{% if b.location %}{{ b.location }} · {% endif %}{% if b.last_seen %}{% blocktranslate with t=b.last_seen|naturaltime %}seen {{ t }}{% endblocktranslate %}{% else %}{% translate "never connected" %}{% endif %}</div>
       {% with state=b.alert_state %}
